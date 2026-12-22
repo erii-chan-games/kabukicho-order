@@ -14,6 +14,7 @@
     },
     seats: 8, maxTasks: 5,                  // 席の数・注文カードのさいだい枚数
     firstOrder: [0.4, 1.4],                 // すわってから最初の注文まで（秒）
+    noOtoshi: 0.1,                          // お通しを断るお客さんの割合（最初からドリンクを頼む）
     angryLeave: 2,                          // 時間切れがこの回数になったら怒って帰る
     life: { normal: 30, rare: 43 },        // 注文が消えるまでの秒数
     firstCustomer: 0.6,                     // 最初のお客さんが来るまで
@@ -47,7 +48,7 @@
     champ: { corkHold: 0.8, glasses: [2, 4], rate: 0.55, great: [0.62, 0.92], good: [0.45, 0.98], ice2: 30 },   // ice2: 氷2このグラス1つごとの減点
     cheki: { period: 0.85, blink: 0.2, late: 0.2 },
     soft: { rate: 0.34, tapMin: 0.02, serve: 0.90, full: 0.98 },       // ソフトドリンク：serve以上ではなすと提供、full以上は「いれすぎ！」
-    shot: { rate: 0.8, great: [0.75, 1.0], good: [0.60, 0.75], manteki: 0.99, mantekiBonus: 50 }, // ボーナスのショット（1秒ちょっとでいっぱい）。あふれなければ多いほどいい。manteki以上はまんテキボーナス
+    shot: { rate: 0.8, great: [0.75, 1.0], good: [0.60, 0.75], manteki: 0.97, mantekiBonus: 50 }, // ボーナスのショット（1秒ちょっとでいっぱい）。あふれなければ多いほどいい。manteki以上はまんテキボーナス
     dish: { plates: 10, stroke: 36, turn: 6, click: 0.5, every: 10 },  // 皿洗い：お通しをevery回出すごとに発生。片道strokeドットのひとなでで1まい（5往復で完了）。turnドットもどると折り返し
     shotEvery: 3                                                         // 3こ同時に出す・同じメニューを3れんぞくでショットが1つ追加
   };
@@ -162,14 +163,15 @@
     var seat = free[Math.floor(Math.random() * free.length)];
     var look = S.randomLook();
     var c = { id: uid++, look: look, spr: S.personSprites(look), seat: seat, x: V.DOOR_X, state: 'in', t: 0, mood: 'idle',
-      want: st.M.want[0] + Math.floor(Math.random() * (st.M.want[1] - st.M.want[0] + 1)), done: 0, strikes: 0, orderT: rnd(CFG.firstOrder[0], CFG.firstOrder[1]), task: null, fx: null };
+      want: st.M.want[0] + Math.floor(Math.random() * (st.M.want[1] - st.M.want[0] + 1)), noOtoshi: Math.random() < CFG.noOtoshi, done: 0, strikes: 0, orderT: rnd(CFG.firstOrder[0], CFG.firstOrder[1]), task: null, fx: null };
     st.seats[seat] = c;
     st.cust.push(c);
     A.sfx('bell');
     return true;
   }
   function makeTask(c, forced) {
-    var menu = forced || (c.orders ? pickMenu() : 'otoshi');
+    var menu = forced || (c.orders || c.noOtoshi ? pickMenu() : 'otoshi');
+    if (!c.orders && c.noOtoshi && !forced) addPop(V.seatX(c.seat), SHOP_Y + 26, 'お通しなしで', '#ffffff', 9);
     c.orders = (c.orders || 0) + 1;
     var def = K.defs[menu];
     var life = def.rare ? CFG.life.rare : CFG.life.normal;
