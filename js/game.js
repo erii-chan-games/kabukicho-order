@@ -368,7 +368,8 @@
       if (T.kosa) bonus = CFG.kosaBonus;
       if (st.streak.menu === T.menu) { st.streak.n++; st.streakCust.push(T.cust); } else { st.streak = { menu: T.menu, n: 1 }; st.streakCust = [T.cust]; }
       // 同じメニュー3れんぞく（てきぱき2回）でショット
-      if (T.menu !== 'shot' && st.streak.n % CFG.shotEvery === 0) queueShot(st.streakCust.slice(-CFG.shotEvery));
+      // お通しはショットの条件にしない（3つたまるのを待つ作戦になってしまうので）
+      if (T.menu !== 'shot' && T.menu !== 'otoshi' && st.streak.n % CFG.shotEvery === 0) queueShot(st.streakCust.slice(-CFG.shotEvery));
       // お通し10回ごとに皿洗い
       if (T.menu === 'otoshi') { st.otoshiN++; if (st.otoshiN % CFG.dish.every === 0) st.queue.push({ menu: 'dish' }); }
       if (st.streak.n >= 2) teki = Math.min(CFG.streak.max, CFG.streak.per * (st.streak.n - 1));
@@ -387,7 +388,7 @@
     if (st.flash && st.flash.t === 0 && st.flash.batch === st.t) {
       var F = st.flash; F.grades.push(grade); F.gain += gain; F.lines = F.lines.concat(lines); F.custs.push(T.cust);
       // 3こ同時に出せたらショット
-      if (F.grades.length === CFG.shotEvery && F.grades.every(function (g) { return g === 'great' || g === 'good'; })) queueShot(F.custs);
+      if (T.menu !== 'otoshi' && F.grades.length === CFG.shotEvery && F.grades.every(function (g) { return g === 'great' || g === 'good'; })) queueShot(F.custs);
       if (grade === 'fail' || F.grade === 'fail') F.note = 'うまくいかないのもあった…';
       else F.note = 'まとめて提供！';
       var order = { great: 3, good: 2, miss: 1.5, fail: 1 };
