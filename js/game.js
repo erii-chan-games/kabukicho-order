@@ -48,13 +48,13 @@
     cheki: { period: 0.85, blink: 0.2, late: 0.2 },
     soft: { rate: 0.34, tapMin: 0.02, serve: 0.90, full: 0.98 },       // ソフトドリンク：serve以上ではなすと提供、full以上は「いれすぎ！」
     shot: { rate: 0.8, great: [0.75, 0.90], good: [0.60, 0.99] },      // ボーナスのショット（1秒ちょっとでいっぱい）
-    dish: { plates: 10, perPlate: 280, click: 0.17, every: 10 },        // 皿洗い：お通しをevery回出すごとに発生。指でなでた長さperPlateで1まい
+    dish: { plates: 10, stroke: 70, click: 0.5, every: 10 },           // 皿洗い：お通しをevery回出すごとに発生。片道strokeドットのひとなでで1まい（5往復で完了）
     shotEvery: 3                                                         // 3こ同時に出す・同じメニューを3れんぞくでショットが1つ追加
   };
   G.CFG = CFG;
   K.setConfig(CFG);
 
-  var SHORT = { greentea: '緑茶', cola: 'コーラ', oolongtea: 'ウーロン茶', shot: 'ショット', dish: '皿洗い', dogfind: '犬さがし', beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロン', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
+  var SHORT = { greentea: '緑茶', cola: 'コーラ', oolongtea: 'ウーロン茶', shot: 'ショット', dish: '皿洗い', dogfind: '犬さがし', beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロンハイ', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
   var SOURS = { lemon: 1, midori: 1, oolong: 1 };
 
   // ================= 画面 =================
@@ -646,7 +646,7 @@
       rr(ctx, r.x + 1, r.y + 3, r.w, r.h, 6, 'rgba(0,0,0,0.35)');
       rr(ctx, r.x, r.y + lift, r.w, r.h, 6, T.def.rare ? '#fff0b8' : '#fff6fa', on ? '#ff4fa0' : (T.def.rare ? '#c8902a' : '#8a6a9a'), on ? 3 : 1.5);
       K.sprite(ctx, S.icon[T.def.icon], r.x + r.w / 2 - 15, r.y + 2 + lift, 2);
-      text(ctx, SHORT[T.menu], r.x + r.w / 2, r.y + 38 + lift, 9, '#2a1418', 'center');
+      text(ctx, SHORT[T.menu], r.x + r.w / 2, r.y + 38 + lift, SHORT[T.menu].length >= 5 ? (SHORT[T.menu].length >= 6 ? 7.5 : 8.5) : 9, '#2a1418', 'center');
       if (T.def.rare) text(ctx, '★', r.x + 7, r.y + 10 + lift, 10, '#c8902a', 'center');
       if (T.kosa) { rr(ctx, r.x + r.w - 22, r.y + 1 + lift, 22, 11, 3, '#e0242c'); text(ctx, '濃いめ', r.x + r.w - 11, r.y + 10 + lift, 7, '#ffffff', 'center'); }
       var p = Math.max(0, T.life / T.max);

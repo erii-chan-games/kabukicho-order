@@ -1158,7 +1158,7 @@
   // ---------------- 内勤さんの皿洗い（お通し10回ごとに発生） ----------------
   D.dish = {
     name: '皿洗い', icon: 'dish', staff: true, scoreKey: 'dish',
-    how: ['スポンジでお皿をごしごし（指でなでなで）', '10まい洗ったら完了！（パソコンはクリックでもOK）'],
+    how: ['スポンジでお皿をごしごし（ひとなでで1まい）', '10まい洗ったら完了！（パソコンはクリックでもOK）'],
     init: function (T) { T.s = { washed: 0, prog: 0, last: null, sp: null, bubbles: [], done: [] }; },
     update: function (T, dt, api) {
       var s = T.s;
@@ -1213,10 +1213,22 @@
       s.sp = { x: px, y: py };
       if (s.washed >= C.dish.plates) return;
       if (!hit({ x: k.x - 10, y: k.y - 10, w: k.w + 20, h: k.h + 20 }, px, py)) { s.last = null; return; }
-      var d = click ? 0 : (s.last ? Math.hypot(px - s.last.x, py - s.last.y) : 0);
-      s.prog += click ? C.dish.click : d / C.dish.perPlate;
+      // 片道ひとなで（stroke ドットくらい）で1まい。向きが変わったら次のお皿
+      var d = 0;
+      if (click) s.prog += C.dish.click;
+      else if (s.last) {
+        var dx = px - s.last.x, dy = py - s.last.y, ax = Math.abs(dx) >= Math.abs(dy), v = ax ? dx : dy;
+        d = Math.abs(v);
+        if (d > 0.5) {
+          var dir = (ax ? 'x' : 'y') + (v > 0 ? '+' : '-');
+          if (dir !== s.dir) { s.dir = dir; s.run = 0; s.counted = false; if (s.prog < 1) s.prog = 0; }
+          s.run = (s.run || 0) + d;
+          if (!s.counted) s.prog = Math.min(1, s.run / C.dish.stroke);
+          if (!s.counted && s.run >= C.dish.stroke) s.counted = true;
+        }
+      }
       if ((click || d > 3) && Math.random() < (click ? 1 : d / 30)) s.bubbles.push({ x: px + (Math.random() - 0.5) * 20, y: py, r: 2 + Math.random() * 3, t: 0 });
-      while (s.prog >= 1 && s.washed < C.dish.plates) { s.prog -= 1; s.washed++; s.done.push({ t: 0 }); api.sfx('clink'); }
+      if (s.prog >= 1 && s.washed < C.dish.plates) { s.prog = 0; s.washed++; s.done.push({ t: 0 }); api.sfx('clink'); }
       s.last = { x: px, y: py };
     },
     down: function (T, px, py, api, B) { T.s.last = null; this.rub(T, px, py, api, B, true); },
