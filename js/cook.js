@@ -909,7 +909,7 @@
     geo: function (B) {
       var a = areas(B), M = a.M, cx = a.cx, cy = M.y + M.h / 2 - 6;
       return { a: a, open: { cx: cx - 30, cy: cy }, hid: { cx: cx + 30, cy: cy },
-        hi: { x: B.x + 6, y: cy - 34, w: 58, h: 68 }, lo: { x: B.x + B.w - 64, y: cy - 34, w: 58, h: 68 } };
+        lo: { x: B.x + 6, y: cy - 34, w: 58, h: 68 }, hi: { x: B.x + B.w - 64, y: cy - 34, w: 58, h: 68 } }; // 左LOW・右HIGH
     },
     draw: function (x, T, B, t) {
       var g = this.geo(B), s = T.s;
