@@ -48,7 +48,7 @@
     cheki: { period: 0.85, blink: 0.2, late: 0.2 },
     soft: { rate: 0.34, tapMin: 0.02, serve: 0.90, full: 0.98 },       // ソフトドリンク：serve以上ではなすと提供、full以上は「いれすぎ！」
     shot: { rate: 0.8, great: [0.75, 0.90], good: [0.60, 0.99] },      // ボーナスのショット（1秒ちょっとでいっぱい）
-    dish: { plates: 10, stroke: 70, click: 0.5, every: 10 },           // 皿洗い：お通しをevery回出すごとに発生。片道strokeドットのひとなでで1まい（5往復で完了）
+    dish: { plates: 10, stroke: 36, turn: 6, click: 0.5, every: 10 },  // 皿洗い：お通しをevery回出すごとに発生。片道strokeドットのひとなでで1まい（5往復で完了）。turnドットもどると折り返し
     shotEvery: 3                                                         // 3こ同時に出す・同じメニューを3れんぞくでショットが1つ追加
   };
   G.CFG = CFG;

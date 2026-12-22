@@ -917,7 +917,7 @@
       var s = T.s;
       if (!s.pick) return;
       s.t += dt;
-      if (s.t > 1.0 && !s.done) {
+      if (s.t > 0.55 && !s.done) {
         s.done = true;
         if (s.hid === s.open) api.finish(T, 'miss', '同じ数字…ひきわけ');
         else if ((s.hid > s.open) === (s.pick === 'hi')) api.finish(T, 'great', 'あたり！');
@@ -932,7 +932,7 @@
     draw: function (x, T, B, t) {
       var g = this.geo(B), s = T.s;
       playCard(x, g.open.cx, g.open.cy, 50, 76, s.open, s.su1, false);
-      playCard(x, g.hid.cx, g.hid.cy, 50, 76, s.hid, s.su2, !s.pick, s.pick ? Math.min(1, s.t / 0.5) : null);
+      playCard(x, g.hid.cx, g.hid.cy, 50, 76, s.hid, s.su2, !s.pick, s.pick ? Math.min(1, s.t / 0.25) : null);
       text(x, '表', g.open.cx, g.open.cy + 56, 11, '#d8c8e8', 'center');
       text(x, 'ふせたカード', g.hid.cx, g.hid.cy + 56, 11, '#d8c8e8', 'center');
       [['hi', 'HIGH', '大きい', '#e0242c', '▲'], ['lo', 'LOW', '小さい', '#2a6ad8', '▼']].forEach(function (b) {
@@ -1158,7 +1158,7 @@
   // ---------------- 内勤さんの皿洗い（お通し10回ごとに発生） ----------------
   D.dish = {
     name: '皿洗い', icon: 'dish', staff: true, scoreKey: 'dish',
-    how: ['スポンジでお皿をごしごし（ひとなでで1まい）', '10まい洗ったら完了！（パソコンはクリックでもOK）'],
+    how: ['画面をなでてお皿をごしごし（ひとなでで1まい）', '10まい洗ったら完了！（パソコンはクリックでもOK）'],
     init: function (T) { T.s = { washed: 0, prog: 0, last: null, sp: null, bubbles: [], done: [] }; },
     update: function (T, dt, api) {
       var s = T.s;
@@ -1212,28 +1212,33 @@
       var g = this.geo(B), s = T.s, k = g.sink;
       s.sp = { x: px, y: py };
       if (s.washed >= C.dish.plates) return;
-      if (!hit({ x: k.x - 10, y: k.y - 10, w: k.w + 20, h: k.h + 20 }, px, py)) { s.last = null; return; }
-      // 片道ひとなで（stroke ドットくらい）で1まい。向きが変わったら次のお皿
+      // 調理画面のどこをなでてもOK。片道ひとなで（stroke ドットくらい）で1まい。逆向きに少しもどったら次のお皿
       var d = 0;
       if (click) s.prog += C.dish.click;
       else if (s.last) {
-        var dx = px - s.last.x, dy = py - s.last.y, ax = Math.abs(dx) >= Math.abs(dy), v = ax ? dx : dy;
-        d = Math.abs(v);
-        if (d > 0.5) {
-          var dir = (ax ? 'x' : 'y') + (v > 0 ? '+' : '-');
-          if (dir !== s.dir) { s.dir = dir; s.run = 0; s.counted = false; if (s.prog < 1) s.prog = 0; }
-          s.run = (s.run || 0) + d;
-          if (!s.counted) s.prog = Math.min(1, s.run / C.dish.stroke);
-          if (!s.counted && s.run >= C.dish.stroke) s.counted = true;
+        var dx = px - s.last.x, dy = py - s.last.y;
+        d = Math.hypot(dx, dy);
+        if (d > 0.3) {
+          if (!s.dv) { if (d > 2) { s.dv = { x: dx / d, y: dy / d }; s.run = 0; s.back = 0; s.counted = false; } }
+          else {
+            var along = dx * s.dv.x + dy * s.dv.y;
+            if (along >= 0) { s.run += d; s.back = 0; }
+            else {
+              s.back += -along;
+              if (s.back > C.dish.turn) { s.dv = { x: -s.dv.x, y: -s.dv.y }; s.run = s.back; s.back = 0; s.counted = false; s.prog = 0; }
+            }
+            if (!s.counted) s.prog = Math.min(1, s.run / C.dish.stroke);
+            if (!s.counted && s.run >= C.dish.stroke) s.counted = true;
+          }
         }
       }
       if ((click || d > 3) && Math.random() < (click ? 1 : d / 30)) s.bubbles.push({ x: px + (Math.random() - 0.5) * 20, y: py, r: 2 + Math.random() * 3, t: 0 });
       if (s.prog >= 1 && s.washed < C.dish.plates) { s.prog = 0; s.washed++; s.done.push({ t: 0 }); api.sfx('clink'); }
       s.last = { x: px, y: py };
     },
-    down: function (T, px, py, api, B) { T.s.last = null; this.rub(T, px, py, api, B, true); },
+    down: function (T, px, py, api, B) { T.s.last = null; T.s.dv = null; this.rub(T, px, py, api, B, true); },
     move: function (T, px, py, api, B) { this.rub(T, px, py, api, B, false); },
-    up: function (T) { T.s.last = null; }
+    up: function (T) { T.s.last = null; T.s.dv = null; }
   };
 
   // ---------------- ボードゲーム：犬さがし ----------------
@@ -1263,15 +1268,15 @@
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   D.dogfind = {
     name: '犬さがし', icon: 'dogfind',
-    how: ['左と右、どちらにもいるワンちゃんが1ぴきだけ', 'そのワンちゃんをタップ！ちがう子だと失敗'],
+    how: ['左と右、どちらにもいるワンちゃんが1ぴきだけ', 'そのワンちゃんをタップ！ちがう子だと失敗'], per: 5,
     init: function (T) {
-      var kinds = shuffle(Array.from({ length: DOG_SHAPES.length * DOG_COLS.length }, function (_, i) { return i; })).slice(0, 13);
-      var common = kinds[0], csz = 0.82 + Math.random() * 0.3;
+      var kinds = shuffle(Array.from({ length: DOG_SHAPES.length * DOG_COLS.length }, function (_, i) { return i; })).slice(0, this.per * 2 - 1);
+      var common = kinds[0], csz = 0.82 + Math.random() * 0.3, n = this.per;
       function side(list) {
-        var slots = shuffle([0, 1, 2, 3, 4, 5, 6]), rot = Math.random() * PI * 2;
+        var slots = shuffle(Array.from({ length: n }, function (_, i) { return i; })), rot = Math.random() * PI * 2;
         return list.map(function (k, i) { return { kind: k, slot: slots[i], rot: rot, sz: k === common ? csz : 0.78 + Math.random() * 0.38 }; });
       }
-      T.s = { common: common, L: side([common].concat(kinds.slice(1, 7))), R: side([common].concat(kinds.slice(7, 13))) };
+      T.s = { common: common, L: side([common].concat(kinds.slice(1, n))), R: side([common].concat(kinds.slice(n, n * 2 - 1))) };
     },
     geo: function (B) {
       var a = areas(B), M = a.M, rad = Math.min(62, M.w / 4 - 3, M.h / 2 - 6), cy = M.y + M.h / 2 - 4;
@@ -1279,11 +1284,11 @@
     },
     pos: function (c, rad, d) {
       if (d.slot === 0) return { x: c.cx, y: c.cy };
-      var an = d.rot + (d.slot - 1) * PI / 3;
-      return { x: c.cx + Math.cos(an) * rad * 0.62, y: c.cy + Math.sin(an) * rad * 0.62 };
+      var an = d.rot + (d.slot - 1) * PI * 2 / (this.per - 1);
+      return { x: c.cx + Math.cos(an) * rad * 0.6, y: c.cy + Math.sin(an) * rad * 0.6 };
     },
     draw: function (x, T, B) {
-      var g = this.geo(B), s = T.s, self = this, base = g.rad * 0.5;
+      var g = this.geo(B), s = T.s, self = this, base = g.rad * 0.56;
       [['L', g.L], ['R', g.R]].forEach(function (pr) {
         var c = pr[1];
         ellp(x, c.cx, c.cy + 3, g.rad, g.rad, 'rgba(0,0,0,0.3)');
@@ -1293,7 +1298,7 @@
       text(x, 'おなじ子はどれ？', g.a.cx, g.a.btn.y + 18, 13, '#ffc2d6', 'center', 'middle');
     },
     down: function (T, px, py, api, B) {
-      var g = this.geo(B), s = T.s, self = this, best = null, bd = 1e9, base = g.rad * 0.5;
+      var g = this.geo(B), s = T.s, self = this, best = null, bd = 1e9, base = g.rad * 0.56;
       [['L', g.L], ['R', g.R]].forEach(function (pr) {
         s[pr[0]].forEach(function (d) { var p = self.pos(pr[1], g.rad, d), dd = Math.hypot(px - p.x, py - p.y); if (dd < base * d.sz * 0.62 && dd < bd) { bd = dd; best = d; } });
       });
