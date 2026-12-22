@@ -7,10 +7,11 @@
 
   // お店の絵の大きさ（ドット）
   V.SW = 270; V.SH = 132;
-  V.COUNTER_TOP = 78; V.FLOOR = 131; V.SEAT = 93;
+  V.COUNTER_TOP = 78; V.FLOOR = 131; V.SEAT = 90;
   V.DOOR_X = 11;          // 入口（左）
   V.STAFF_X = 247;        // 奥のドア（右）
-  V.seatX = function (i) { return 47 + i * 50; };
+  V.SEATS = 8;
+  V.seatX = function (i) { return 40 + i * 29; };
 
   var BOOK = ['#8a2a22', '#a8382a', '#6a2418', '#c8902a', '#7a4a22', '#4a2a1a', '#2a4a32', '#2a2a4a', '#b8682a', '#9a3a2a', '#d8a84a'];
 
@@ -92,19 +93,19 @@
   function stoolLegs(x, sx) {
     rect(x, sx - 1, V.SEAT + 2, 2, V.FLOOR - V.SEAT - 4, '#2a2228');
     rect(x, sx - 1, V.SEAT + 2, 1, V.FLOOR - V.SEAT - 4, '#5a5058');
-    ell(x, sx, 117, 6, 1.6, '#3a3036'); ell(x, sx, 117, 4.5, 0.8, '#5e4030');
-    ell(x, sx, V.FLOOR - 2, 7, 2, '#1a1418');
+    ell(x, sx, 116, 5, 1.4, '#3a3036');
+    ell(x, sx, V.FLOOR - 2, 6, 1.8, '#1a1418');
   }
   function stoolSeat(x, sx) {
-    ell(x, sx, V.SEAT + 1, 9, 3.4, '#4a3024');
-    ell(x, sx, V.SEAT, 9, 3, '#7a5444');
-    ell(x, sx - 2, V.SEAT - 0.6, 5, 1.4, '#8e6656');
+    ell(x, sx, V.SEAT + 1, 10, 3.4, '#4a3024');
+    ell(x, sx, V.SEAT, 10, 3, '#7a5444');
+    ell(x, sx - 2, V.SEAT - 0.6, 5.5, 1.4, '#8e6656');
   }
   function stoolBack(x, sx) {
     // 低めのせもたれ（お客さんの腰のあたり）
-    rect(x, sx - 8, V.SEAT - 5, 16, 5, '#6a4838');
-    rect(x, sx - 8, V.SEAT - 5, 16, 1, '#8e6656');
-    rect(x, sx - 8, V.SEAT - 1, 16, 1, '#4a3024');
+    rect(x, sx - 9, V.SEAT - 5, 18, 5, '#6a4838');
+    rect(x, sx - 9, V.SEAT - 5, 18, 1, '#8e6656');
+    rect(x, sx - 9, V.SEAT - 1, 18, 1, '#4a3024');
   }
   V.stoolLegs = stoolLegs; V.stoolSeat = stoolSeat; V.stoolBack = stoolBack;
 
@@ -162,12 +163,12 @@
 
   // ふきだし（メニューのアイコン）
   V.drawBubble = function (x, cx, y, icon, rare, blink) {
-    var w = 20, h = 18, X = Math.round(cx - w / 2);
+    var w = 18, h = 17, X = Math.round(cx - w / 2);
     rect(x, X - 1, y - 1, w + 2, h + 2, rare ? '#c8902a' : '#2a1418');
     rect(x, X, y, w, h, rare ? '#fff2c0' : '#ffffff');
     poly(x, [cx - 3, y + h, cx + 3, y + h, cx, y + h + 4], rare ? '#c8902a' : '#2a1418');
     poly(x, [cx - 2, y + h - 0.5, cx + 2, y + h - 0.5, cx, y + h + 2.5], rare ? '#fff2c0' : '#ffffff');
-    if (!blink) x.drawImage(icon, X + 2, y + 1);
+    if (!blink) x.drawImage(icon, X + 1, y + 1);
   };
 
   // 小さいハートとぷんぷん

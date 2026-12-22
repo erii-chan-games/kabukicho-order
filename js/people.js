@@ -4,6 +4,8 @@
   var TD = window.TD, S = TD.S;
   var ell = TD.ell, rect = TD.rect, poly = TD.poly;
   var INK = '#2a1a1e';
+  var PS = 1.35; // お客さん・キャストの大きさ
+  S.PS = PS;
 
   var SKINS = ['#fbe0d0', '#f6d2b8', '#eec3a2', '#e2b08c'];
   var HAIRS_M = ['#2a2024', '#3e2c24', '#5a3a28', '#1e2230', '#6a5a50'];
@@ -96,7 +98,7 @@
   S.personSprites = function (L) {
     if (L._spr) return L._spr;
     var opt = { outline: '#2a1418', threshold: 110 };
-    function mk(o) { return TD.pix(16, 27, function (x) { drawPerson(x, L, o); }, opt); }
+    function mk(o) { return TD.pix(Math.ceil(16 * PS), Math.ceil(27 * PS), function (x) { x.scale(PS, PS); drawPerson(x, L, o); }, opt); }
     var spr = { walk: {}, back: mk({ view: 'back', sit: true }) };
     ['idle', 'joy', 'sad', 'mad'].forEach(function (f) { spr.walk[f] = [mk({ step: 1, face: f }), mk({ step: 0, face: f }), mk({ step: -1, face: f }), mk({ step: 0, face: f })]; });
     L._spr = spr;
@@ -164,7 +166,7 @@
     var c = CASTS[i];
     if (c._spr) return c._spr;
     var opt = { outline: '#2a1418', threshold: 110 };
-    function mk(o) { return TD.pix(18, 30, function (x) { drawCast(x, c, o); }, opt); }
+    function mk(o) { return TD.pix(Math.ceil(18 * PS), Math.ceil(30 * PS), function (x) { x.scale(PS, PS); drawCast(x, c, o); }, opt); }
     c._spr = { walk: [mk({ step: 1 }), mk({}), mk({ step: -1 }), mk({})], idle: mk({}), joy: mk({ face: 'joy' }), blink: mk({ face: 'blink' }) };
     return c._spr;
   };

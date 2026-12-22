@@ -256,14 +256,14 @@
     return img;
   };
   // お店の奥に立っている小さいえりいちゃん（0.42倍）。目は1ドット
-  var SS = 0.42;
+  var SS = 0.6;
   function faceS(x, f) {
     var P = function (a, b, w, h, c) { rect(x, a, b, w || 1, h || 1, c); };
-    var D = '#2a1a1e', L = 10, Rr = 15, Y = 7;
+    var D = '#2a1a1e', L = 15, Rr = 21, Y = 10;
     if (f === 'joy' || f === 'blink') { P(L, Y + 1, 2, 1, D); P(Rr, Y + 1, 2, 1, D); }
-    else { P(L, Y, 1, 2, D); P(Rr + 1, Y, 1, 2, D); }
-    P(L - 1, Y + 3, 1, 1, '#ff9fb0'); P(Rr + 2, Y + 3, 1, 1, '#ff9fb0');
-    P(13, Y + 3, 1, 1, '#b8384a');
+    else { P(L, Y, 2, 2, D); P(Rr, Y, 2, 2, D); P(L, Y, 1, 1, '#ffffff'); P(Rr, Y, 1, 1, '#ffffff'); }
+    P(L - 2, Y + 3, 2, 1, '#ff9fb0'); P(Rr + 2, Y + 3, 2, 1, '#ff9fb0');
+    P(18, Y + 4, 2, 1, '#b8384a');
   }
   var scache = {};
   // arms: down|wave|dakko, f: idle|joy|blink

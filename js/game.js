@@ -8,9 +8,14 @@
   var CFG = {
     time: 120,                 // 制限時間（秒）
     modes: {
-      easy: { name: 'ゆったり平日のリリロゼ', short: 'ゆったり平日', gap: [6.5, 9.5], bpm: 128 },
-      busy: { name: 'いそがし華金休日のリリロゼ', short: 'いそがし華金', gap: [3.2, 5.0], bpm: 144 }
+      easy: { name: 'ゆったり平日のリリロゼ', short: 'ゆったり平日', gap: [4.0, 6.5], bpm: 128 },
+      busy: { name: 'いそがし華金休日のリリロゼ', short: 'いそがし華金', gap: [2.0, 3.5], bpm: 144 }
     },
+    seats: 8, maxTasks: 5,                  // 席の数・注文カードのさいだい枚数
+    want: [2, 4],                           // ひとりのお客さんが頼む数（これだけ出したら満足して帰る）
+    firstOrder: [0.4, 1.4],                 // すわってから最初の注文まで（秒）
+    nextOrder: [2.5, 6.5],                  // 出してから次の注文まで（秒）
+    angryLeave: 2,                          // 時間切れがこの回数になったら怒って帰る
     life: { normal: 24, rare: 40 },        // 注文が消えるまでの秒数
     firstCustomer: 0.6,                     // 最初のお客さんが来るまで
     noSpawnLast: 6,                         // のこりこの秒数になったら新しいお客さんは来ない
@@ -27,8 +32,8 @@
     kosaBonus: 40,                          // 濃いめを成功させたときのボーナス
     streak: { per: 20, max: 100 },          // てきぱきボーナス：同じメニュー連続 (n-1)×per、上限max
     walk: 64,                               // お客さんの歩く速さ（ドット/秒）
-    beer: { rate: 0.42, great: [0.75, 0.85], good: [0.70, 0.90] },
-    sour: { rate: 0.34, tapMin: 0.02, great: 0.04, good: 0.09 },
+    beer: { rate: 0.42, great: [0.72, 0.80], good: [0.60, 0.72], minPour: 0.08 }, // 手をはなしたときの金色の量。0.80より上は泡があふれる
+    sour: { rate: 0.34, tapMin: 0.02, great: 0.04, good: 0.09, serve: 0.90, full: 0.95 }, // serve以上ではなすと提供、full以上は「いれすぎ！」
     otoshi: { great: 5, good: [4, 6] },
     chacha: { drag: 1 / 650, click: 0.08, angerDrag: 1 / 240, angerClick: 0.22, angerDecay: 0.12 },
     shar: { great: [2.6, 3.4], good: [2.0, 4.0] },
@@ -51,7 +56,7 @@
   var FONT = K.FONT, text = K.text, rr = K.rr;
 
   function cookBox() { return { x: 4, y: COOK_Y, w: W - 8, h: H - COOK_Y - 6 }; }
-  function slotRect(i) { return { x: 24 + i * 50, y: CARD_Y, w: 46, h: CARD_H }; }
+  function slotRect(i) { return { x: 5 + i * 52, y: CARD_Y, w: 48, h: CARD_H }; }
 
   var view = { x: 0, y: 0, s: 1 };
   function resize() {
@@ -72,7 +77,7 @@
   }
 
   // ================= 状態 =================
-  var st = { mode: 'title', t: 0, cust: [], tasks: [], cast: [], pops: [], sel: null, seats: [null, null, null, null, null], door: 0 };
+  var st = { mode: 'title', t: 0, cust: [], tasks: [], cast: [], pops: [], sel: null, seats: [], door: 0 };
   G.state = function () { return st; };
   var uid = 1;
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -86,7 +91,7 @@
 
   function reset(mode) {
     st.modeKey = mode; st.M = CFG.modes[mode];
-    st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [null, null, null, null, null];
+    st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [];
     st.score = 0; st.left = CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
     st.stats = { great: 0, good: 0, fail: 0, expire: 0, served: 0 };
@@ -102,7 +107,7 @@
   };
   G.toTitle = function () {
     endHold();
-    st.mode = 'title'; st.cust = []; st.tasks = []; st.sel = null; st.seats = [null, null, null, null, null]; st.flash = null; st.photo = null;
+    st.mode = 'title'; st.cust = []; st.tasks = []; st.sel = null; st.seats = []; st.flash = null; st.photo = null;
     hide('result'); hide('hud'); show('title');
     refreshBest();
     A.bgmTempo(CFG.modes.easy.bpm);
@@ -110,7 +115,7 @@
 
   // ================= お客さん =================
   function pickMenu() {
-    var rareOn = st.tasks.filter(function (t) { return t.def.rare; }).length + st.cust.filter(function (c) { return c.state !== 'sit' && c.state !== 'gone' && c.state !== 'out' && c.state !== 'down' && K.defs[c.menu].rare; }).length;
+    var rareOn = st.tasks.filter(function (t) { return t.def.rare; }).length;
     if (st.elapsed > CFG.rareFrom && rareOn < CFG.maxRare && Math.random() < CFG.rareChance) return CFG.rare[Math.floor(Math.random() * CFG.rare.length)];
     var tot = 0, k;
     for (k in CFG.weights) tot += CFG.weights[k];
@@ -120,21 +125,22 @@
   }
   function spawnCustomer() {
     var free = [];
-    for (var i = 0; i < 5; i++) if (!st.seats[i]) free.push(i);
+    for (var i = 0; i < CFG.seats; i++) if (!st.seats[i]) free.push(i);
     if (!free.length) return false;
     var seat = free[Math.floor(Math.random() * free.length)];
     var look = S.randomLook();
-    var menu = pickMenu();
-    var c = { id: uid++, look: look, spr: S.personSprites(look), seat: seat, x: V.DOOR_X, state: 'in', t: 0, menu: menu, kosa: SOURS[menu] && Math.random() < CFG.kosaChance, mood: 'idle', hops: 0 };
+    var c = { id: uid++, look: look, spr: S.personSprites(look), seat: seat, x: V.DOOR_X, state: 'in', t: 0, mood: 'idle',
+      want: CFG.want[0] + Math.floor(Math.random() * (CFG.want[1] - CFG.want[0] + 1)), done: 0, strikes: 0, orderT: rnd(CFG.firstOrder[0], CFG.firstOrder[1]), task: null, fx: null };
     st.seats[seat] = c;
     st.cust.push(c);
     A.sfx('bell');
     return true;
   }
   function makeTask(c) {
-    var def = K.defs[c.menu];
+    var menu = pickMenu();
+    var def = K.defs[menu];
     var life = def.rare ? CFG.life.rare : CFG.life.normal;
-    var T = { id: uid++, menu: c.menu, def: def, seat: c.seat, cust: c, life: life, max: life, kosa: !!c.kosa, born: st.elapsed };
+    var T = { id: uid++, menu: menu, def: def, seat: c.seat, cust: c, life: life, max: life, kosa: !!SOURS[menu] && Math.random() < CFG.kosaChance, born: st.elapsed };
     def.init(T);
     c.task = T;
     st.tasks.push(T);
@@ -144,15 +150,34 @@
     c.state = 'down'; c.t = 0; c.mood = mood; c.task = null;
     c.moodT = 0;
   }
+  // 注文が終わったあと：満足したら帰る、まだなら次の注文を考える
+  function afterOrder(c, kind) {
+    c.task = null;
+    c.fx = { kind: kind, t: 0 };
+    if (kind === 'mad') c.strikes++;
+    else c.done++;
+    if (c.strikes >= CFG.angryLeave) leave(c, 'mad');
+    else if (c.done + c.strikes >= c.want) leave(c, c.strikes ? 'idle' : 'joy');
+    else c.orderT = rnd(CFG.nextOrder[0], CFG.nextOrder[1]);
+  }
   function updateCustomers(dt) {
     st.cust.forEach(function (c) {
       c.t += dt;
+      if (c.fx) { c.fx.t += dt; if (c.fx.t > 1.2) c.fx = null; }
       var sx2 = V.seatX(c.seat);
       if (c.state === 'in') {
         c.x = Math.min(sx2, c.x + CFG.walk * dt);
         if (c.x >= sx2) { c.state = 'hop'; c.t = 0; }
       } else if (c.state === 'hop') {
-        if (c.t >= 0.35) { c.state = 'sit'; c.t = 0; makeTask(c); }
+        if (c.t >= 0.35) { c.state = 'sit'; c.t = 0; }
+      } else if (c.state === 'sit') {
+        if (!c.task && st.mode === 'play') {
+          c.orderT -= dt;
+          if (c.orderT <= 0) {
+            if (st.tasks.length < CFG.maxTasks) makeTask(c);
+            else c.orderT = 0.6;
+          }
+        }
       } else if (c.state === 'down') {
         c.moodT += dt;
         if (c.t >= 0.6) { c.state = 'out'; c.t = 0; if (st.seats[c.seat] === c) st.seats[c.seat] = null; }
@@ -266,11 +291,11 @@
       F.grade = F.grades.reduce(function (a, b) { return order[a] <= order[b] ? a : b; });
     } else st.flash = { grade: grade, grades: [grade], note: note, gain: gain, lines: lines, t: 0, name: T.def.name, batch: st.t };
     var c = T.cust;
-    addPop(V.seatX(T.seat), SHOP_Y + 52, (gain >= 0 ? '+' : '') + gain, gain >= 0 ? '#ffe07a' : '#ff7a8a', 12);
-    leave(c, grade === 'fail' ? 'sad' : 'joy');
-    if (grade === 'great') { c.hearts = 2; st.erii.joyT = 1.2; st.cast.forEach(function (k) { if (k.state === 'stay') k.joyT = 1; }); }
-    else if (grade === 'good') c.hearts = 1;
+    addPop(V.seatX(T.seat), SHOP_Y + 38, (gain >= 0 ? '+' : '') + gain, gain >= 0 ? '#ffe07a' : '#ff7a8a', 12);
+    if (grade === 'great') { st.erii.joyT = 1.2; st.cast.forEach(function (k) { if (k.state === 'stay') k.joyT = 1; }); }
+    c.hearts = grade === 'great' ? 2 : (grade === 'good' ? 1 : 0);
     removeTask(T);
+    afterOrder(c, grade === 'fail' ? 'sad' : 'joy');
   }
   function expire(T) {
     if (T.done) return;
@@ -281,18 +306,18 @@
     st.stats.expire++;
     st.streak = { menu: null, n: 0 };
     A.sfx('expire');
-    addPop(V.seatX(T.seat), SHOP_Y + 52, String(pen), '#ff7a8a', 12);
-    leave(T.cust, 'mad');
-    T.def.up && T.def.up(T, api);
+    addPop(V.seatX(T.seat), SHOP_Y + 38, String(pen), '#ff7a8a', 12);
+    if (st.sel === T.id) T.def.up(T, api, group(T));
     st.tasks = st.tasks.filter(function (x) { return x !== T; });
     if (st.sel === T.id) st.sel = null;
+    afterOrder(T.cust, 'mad');
   }
 
   // ================= 入力 =================
   var ptr = { id: null, target: null };
   function endHold() {
     var T = selTask();
-    if (T && ptr.target === 'cook') { T.def.up(T, api); T.btnDown = false; }
+    if (T && ptr.target === 'cook') { T.def.up(T, api, group(T)); T.btnDown = false; }
     ptr.target = null;
     A.pour(false);
   }
@@ -305,15 +330,14 @@
       if (st.mode !== 'play') return;
       if (y >= SHOP_Y && y < CARD_Y - 2) {
         var best = null, bd = 99;
-        st.tasks.forEach(function (T) { var d = Math.abs(V.seatX(T.seat) - x); if (d < 22 && d < bd) { bd = d; best = T; } });
+        st.tasks.forEach(function (T) { var d = Math.abs(V.seatX(T.seat) - x); if (d < 15 && d < bd) { bd = d; best = T; } });
         if (best) select(best);
         ptr.target = null;
       } else if (y >= CARD_Y - 2 && y < CARD_Y + CARD_H + 2) {
         for (var i = 0; i < 5; i++) {
           var r = slotRect(i);
           if (x >= r.x - 2 && x <= r.x + r.w + 2) {
-            var T = st.tasks.filter(function (t) { return t.seat === i; })[0];
-            if (T) select(T);
+            if (st.tasks[i]) select(st.tasks[i]);
           }
         }
         ptr.target = null;
@@ -329,7 +353,7 @@
       var T3 = selTask();
       if (T3 && T3.def.move) T3.def.move(T3, x, y, api, cookBox());
     } else if (type === 'up') {
-      if (ptr.target === 'cook') { var T4 = selTask(); if (T4) { T4.def.up(T4, api); T4.btnDown = false; } }
+      if (ptr.target === 'cook') { var T4 = selTask(); if (T4) { T4.def.up(T4, api, group(T4)); T4.btnDown = false; } }
       ptr.target = null;
     }
   };
@@ -400,9 +424,9 @@
     endHold();
     st.mode = 'end'; st.endT = 0; st.shown = false;
     A.sfx('end');
-    st.tasks.forEach(function (T) { T.done = true; leave(T.cust, 'joy'); });
+    st.tasks.forEach(function (T) { T.done = true; });
     st.tasks = []; st.sel = null;
-    st.cust.forEach(function (c) { if (c.state === 'in') { c.state = 'out'; } });
+    st.cust.forEach(function (c) { if (c.state === 'in') c.state = 'out'; else if (c.state === 'sit' || c.state === 'hop') leave(c, 'joy'); });
   }
 
   // ================= 描く =================
@@ -417,21 +441,21 @@
       if (c.state === 'off') return;
       var spr = S.castSprites(c.i);
       var img = c.walk > 0 ? spr.walk[Math.floor(c.walk * 6) % 4] : (c.joyT > 0 ? spr.joy : ((t + c.i) % 3.4 < 0.14 ? spr.blink : spr.idle));
-      x.drawImage(img, Math.round(c.x - img.width / 2), V.COUNTER_TOP - 20 - (c.walk > 0 && Math.floor(c.walk * 6) % 2 ? 1 : 0));
+      x.drawImage(img, Math.round(c.x - img.width / 2), V.COUNTER_TOP - 29 - (c.walk > 0 && Math.floor(c.walk * 6) % 2 ? 1 : 0));
     });
     var e = st.erii, T = selTask();
     var arms = T && T.menu === 'chacha' ? 'dakko' : (e.joyT > 0.6 ? 'wave' : 'down');
     var ef = e.joyT > 0 ? 'joy' : (t % 3.1 < 0.14 ? 'blink' : 'idle');
     var eimg = S.eriiSmall(arms, ef, e.walk > 0 ? (Math.floor(e.walk * 5) % 2 ? 1 : -1) : 0);
-    x.drawImage(eimg, Math.round(e.x - eimg.width / 2), V.COUNTER_TOP - 19 - (e.walk > 0 && Math.floor(e.walk * 5) % 2 ? 1 : 0));
+    x.drawImage(eimg, Math.round(e.x - eimg.width / 2), V.COUNTER_TOP - 26 - (e.walk > 0 && Math.floor(e.walk * 5) % 2 ? 1 : 0));
     x.drawImage(V.counter, 0, 0);
     // スツールとすわっているお客さん
-    for (var i = 0; i < 5; i++) { V.stoolLegs(x, V.seatX(i)); V.stoolSeat(x, V.seatX(i)); }
+    for (var i = 0; i < CFG.seats; i++) { V.stoolLegs(x, V.seatX(i)); V.stoolSeat(x, V.seatX(i)); }
     st.cust.forEach(function (c) {
       var sxx = V.seatX(c.seat);
       if (c.state === 'sit' || c.state === 'hop' || c.state === 'down') {
         var p = c.state === 'hop' ? Math.min(1, c.t / 0.35) : (c.state === 'down' ? Math.max(0, 1 - Math.max(0, c.t - 0.3) / 0.3) : 1);
-        var floorTop = V.FLOOR - 28, seatTop = V.SEAT - 21;
+        var floorTop = V.FLOOR - 38, seatTop = V.SEAT - 28;
         var yy = floorTop + (seatTop - floorTop) * p - Math.sin(p * Math.PI) * 6;
         var img = p > 0.6 ? c.spr.back : c.spr.walk[c.mood === 'idle' ? 'idle' : c.mood][1];
         x.drawImage(img, Math.round(sxx - img.width / 2), Math.round(yy));
@@ -445,9 +469,9 @@
       if (c.state !== 'in' && c.state !== 'out') return;
       var f = c.state === 'in' ? 'idle' : c.mood;
       var fr = c.spr.walk[f][Math.floor(c.t * 8) % 4];
-      x.drawImage(fr, Math.round(c.x - fr.width / 2), V.FLOOR - 28 - (Math.floor(c.t * 8) % 2));
-      if (c.state === 'out' && c.mood === 'mad') V.anger(x, Math.round(c.x + 7), V.FLOOR - 30);
-      if (c.state === 'out' && c.mood === 'joy' && c.hearts) V.heart(x, Math.round(c.x + 6), V.FLOOR - 33 - (Math.floor(c.t * 4) % 2));
+      x.drawImage(fr, Math.round(c.x - fr.width / 2), V.FLOOR - 38 - (Math.floor(c.t * 8) % 2));
+      if (c.state === 'out' && c.mood === 'mad') V.anger(x, Math.round(c.x + 9), V.FLOOR - 40);
+      if (c.state === 'out' && c.mood === 'joy') V.heart(x, Math.round(c.x + 8), V.FLOOR - 43 - (Math.floor(c.t * 4) % 2));
     });
     // ふきだし・気持ち
     var selGrp = group(selTask()).map(function (m) { return m.id; });
@@ -455,14 +479,15 @@
       var sxx = V.seatX(c.seat);
       if (c.state === 'sit' && c.task) {
         var Tt = c.task, low = Tt.life < 5 && Math.floor(st.t * 5) % 2 === 0;
-        V.drawBubble(x, sxx, 48, S.icon[Tt.def.icon], Tt.def.rare, false);
-        if (Tt.kosa) { TD.rect(x, sxx + 6, 46, 7, 5, '#e0242c'); TD.rect(x, sxx + 8, 47, 3, 3, '#ffffff'); }
-        if (selGrp.indexOf(Tt.id) >= 0) { TD.rect(x, sxx - 11, 45, 22, 1, '#ff4fa0'); TD.rect(x, sxx - 11, 68, 22, 1, '#ff4fa0'); }
-        if (low) V.drop(x, sxx + 9, 62);
-      } else if (c.state === 'down') {
-        var yy2 = 58 - c.moodT * 14;
-        if (c.mood === 'joy') { V.heart(x, sxx - 3, Math.round(yy2)); if (c.hearts > 1) V.heart(x, sxx + 5, Math.round(yy2 - 4)); }
-        else if (c.mood === 'mad') V.anger(x, sxx, Math.round(yy2));
+        V.drawBubble(x, sxx, 42, S.icon[Tt.def.icon], Tt.def.rare, false);
+        if (Tt.kosa) { TD.rect(x, sxx + 5, 40, 7, 5, '#e0242c'); TD.rect(x, sxx + 7, 41, 3, 3, '#ffffff'); }
+        if (selGrp.indexOf(Tt.id) >= 0) { TD.rect(x, sxx - 10, 39, 20, 1, '#ff4fa0'); TD.rect(x, sxx - 10, 61, 20, 1, '#ff4fa0'); }
+        if (low) V.drop(x, sxx + 9, 56);
+      }
+      if (c.fx && (c.state === 'sit' || c.state === 'down')) {
+        var yy2 = 56 - c.fx.t * 14;
+        if (c.fx.kind === 'joy') { V.heart(x, sxx - 3, Math.round(yy2)); if (c.hearts > 1) V.heart(x, sxx + 5, Math.round(yy2 - 4)); }
+        else if (c.fx.kind === 'mad') V.anger(x, sxx, Math.round(yy2));
         else V.drop(x, sxx + 2, Math.round(yy2));
       }
     });
@@ -480,12 +505,11 @@
   function drawCards() {
     ctx.fillStyle = '#24142e'; ctx.fillRect(0, CARD_Y - 3, W, CARD_H + 6);
     var grpIds = group(selTask()).map(function (m) { return m.id; });
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < CFG.maxTasks; i++) {
       var r = slotRect(i);
-      var T = st.tasks.filter(function (t) { return t.seat === i; })[0];
+      var T = st.tasks[i];
       if (!T) {
-        ctx.setLineDash([3, 3]); rr(ctx, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 6, null, st.seats[i] ? '#b8a0c8' : '#5a4a6a', 1.5); ctx.setLineDash([]);
-        if (st.seats[i]) text(ctx, '…', r.x + r.w / 2, r.y + r.h / 2 + 4, 14, '#b8a0c8', 'center');
+        ctx.setLineDash([3, 3]); rr(ctx, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 6, null, '#5a4a6a', 1.5); ctx.setLineDash([]);
         continue;
       }
       var on = grpIds.indexOf(T.id) >= 0, lift = on ? -3 : 0;
@@ -509,7 +533,7 @@
     if (st.mode === 'title') {
       text(ctx, 'カードをえらんで、注文をつくろう', B.x + B.w / 2, B.y + B.h / 2, 13, '#d8c8e8', 'center', 'middle');
     } else if (!T) {
-      var msg = st.tasks.length ? '↑ カードをタップして注文をつくろう' : (st.mode === 'play' ? 'お客さんを待っています…' : '');
+      var msg = st.tasks.length ? '↑ カードをタップして注文をつくろう' : (st.mode === 'play' ? (st.cust.some(function (c) { return c.state === 'sit'; }) ? 'つぎの注文を待っています…' : 'お客さんを待っています…') : '');
       text(ctx, msg, B.x + B.w / 2, B.y + B.h / 2, 13, '#d8c8e8', 'center', 'middle');
     } else {
       var grp = group(T);
