@@ -1164,7 +1164,7 @@
       var s = T.s;
       s.bubbles = s.bubbles.filter(function (b) { b.t += dt; return b.t < 0.8; });
       s.done = s.done.filter(function (d) { d.t += dt; return d.t < 0.6; });
-      if (s.washed >= C.dish.plates && !s.fin) { s.fin = true; api.finish(T, 'great', 'お皿、ぴかぴか！'); }
+      if (s.washed >= C.dish.plates && !s.fin) { s.fin = true; api.finish(T, 'great', 'お皿、きれいになった！'); }
     },
     geo: function (B) {
       var a = areas(B), M = a.M;
