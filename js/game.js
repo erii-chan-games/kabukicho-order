@@ -96,6 +96,10 @@
   function rnd(a, b) { return a + Math.random() * (b - a); }
   function lsGet(k, d) { try { var v = window.localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { try { window.localStorage.removeItem(k); } catch (e) {} }
+  // ベストスコアの保存先。点数のつけかたを変えたら番号を上げて、前の記録は消す
+  var BEST_KEY = 'eto_best3_';
+  ['eto_best_', 'eto_best2_'].forEach(function (old) { lsDel(old + 'easy'); lsDel(old + 'busy'); });
 
   function initCast() {
     st.erii = { x: 150, tx: 150, walk: 0, joyT: 0 };
@@ -776,7 +780,7 @@
   function rankOf(mode, sc) { var r = RANKS[mode], out = r[0][1]; r.forEach(function (x) { if (sc >= x[0]) out = x[1]; }); return out; }
   function showResult() {
     A.sfx('result');
-    var key = 'eto_best_' + st.modeKey, best = +lsGet(key, 0), nb = st.score > best;
+    var key = BEST_KEY + st.modeKey, best = +lsGet(key, 0), nb = st.score > best;
     if (nb) lsSet(key, st.score);
     $('r-diff').textContent = st.M.name;
     $('r-great').textContent = st.stats.great;
@@ -793,7 +797,25 @@
     hide('hud'); show('result');
   }
   function refreshBest() {
-    ['easy', 'busy'].forEach(function (k) { var b = +lsGet('eto_best_' + k, 0); $('best-' + k).textContent = b ? 'ベスト ' + b : ''; });
+    var any = false;
+    ['easy', 'busy'].forEach(function (k) { var b = +lsGet(BEST_KEY + k, 0); if (b) any = true; $('best-' + k).textContent = b ? 'ベスト ' + b : ''; });
+    var rb = $('reset-best'); if (rb) { rb.style.display = any ? '' : 'none'; rb.textContent = 'ベストスコアを消す'; rb.dataset.armed = ''; }
+  }
+  // ベストスコアを消す：1回目のタップで確認、3秒以内にもう1回で消す
+  function bindResetBest() {
+    var rb = $('reset-best'); if (!rb) return;
+    var timer = null;
+    rb.addEventListener('click', function () {
+      if (rb.dataset.armed === '1') {
+        clearTimeout(timer);
+        ['easy', 'busy'].forEach(function (k) { lsDel(BEST_KEY + k); });
+        A.unlock(); A.sfx('pop');
+        refreshBest();
+        return;
+      }
+      rb.dataset.armed = '1'; rb.textContent = 'ほんとうに消す？（もう1回タップ）';
+      timer = setTimeout(function () { rb.dataset.armed = ''; rb.textContent = 'ベストスコアを消す'; }, 3000);
+    });
   }
 
   // ================= DOM =================
@@ -816,6 +838,7 @@
     resize();
     window.addEventListener('resize', resize);
     bindInput();
+    bindResetBest();
     $('btn-easy').addEventListener('click', function () { A.unlock(); G.start('easy'); });
     $('btn-busy').addEventListener('click', function () { A.unlock(); G.start('busy'); });
     $('again').addEventListener('click', function () { A.unlock(); G.start(st.modeKey); });
