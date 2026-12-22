@@ -85,16 +85,81 @@
     if (L >= c.good[0]) return ['good', 'すくなすぎ！', 0.2];
     return ['fail', '少なすぎ…', 0.16];
   }
+  // ジョッキのかたむき：はじめは45度、注ぐにつれてまっすぐに
+  function beerAngle(f) { return C.beer.tilt * Math.max(0, 1 - f / C.beer.upright); }
+  // かたむいたジョッキの中で、量 frac のときの水面の高さ（画面のy）
+  // ジョッキの右下のかどを軸にまわす（かたむけても台より下にしずまない）
+  function rotPts(ox, oy, L, Rt, Bt, Tp, a) {
+    var c = Math.cos(a), sn = Math.sin(a);
+    return [[L, Bt], [Rt, Bt], [Rt, Tp], [L, Tp]].map(function (p) { return [ox + p[0] * c - p[1] * sn, oy + p[0] * sn + p[1] * c]; });
+  }
+  function areaBelow(pts, Y) {
+    var out = [], n = pts.length;
+    for (var i = 0; i < n; i++) {
+      var A = pts[i], Bp = pts[(i + 1) % n], ia = A[1] >= Y, ib = Bp[1] >= Y;
+      if (ia) out.push(A);
+      if (ia !== ib) { var tt = (Y - A[1]) / (Bp[1] - A[1]); out.push([A[0] + (Bp[0] - A[0]) * tt, Y]); }
+    }
+    var ar = 0;
+    for (var k = 0; k < out.length; k++) { var P = out[k], Q = out[(k + 1) % out.length]; ar += P[0] * Q[1] - Q[0] * P[1]; }
+    return Math.abs(ar) / 2;
+  }
+  function levelY(pts, total, frac) {
+    var ys = pts.map(function (p) { return p[1]; }), lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
+    if (frac <= 0) return hi;
+    if (frac >= 1) return lo;
+    for (var i = 0; i < 30; i++) { var mid = (lo + hi) / 2; if (areaBelow(pts, mid) / total < frac) hi = mid; else lo = mid; }
+    return (lo + hi) / 2;
+  }
+  function drawMug(x, mug, f, fo, ang, pouring, srv, t) {
+    ang = -ang; // 左へかたむける（左下のかどが軸）
+    var ox = mug.x, oy = mug.y + mug.h, iw = mug.w - 8, ih = mug.h - 8;
+    var L = 4, Rt = mug.w - 4, Bt = -4, Tp = -4 - ih;
+    var pts = rotPts(ox, oy, L, Rt, Bt, Tp, ang), total = iw * ih;
+    var wy = levelY(pts, total, Math.min(1, f)), fy = levelY(pts, total, Math.min(1, f + fo));
+    var cx0 = mug.x + mug.w / 2;
+    // 中身（水面は水平）
+    x.save(); x.translate(ox, oy); x.rotate(ang);
+    x.beginPath(); x.rect(L, Tp, iw, ih); x.clip();
+    x.rotate(-ang); x.translate(-ox, -oy);
+    x.fillStyle = 'rgba(230,246,255,0.12)'; x.fillRect(ox - 120, oy - 200, 260, 220);
+    if (f > 0) { x.fillStyle = '#f4b632'; x.fillRect(ox - 120, wy, 260, oy - wy + 20); }
+    if (fo > 0) { x.fillStyle = '#fffaf0'; x.fillRect(ox - 120, fy, 260, wy - fy + 1.5); for (var q = 0; q < 6; q++) ellp(x, ox - 30 + q * 20, wy + 1, 9, 2, '#f2e6c8'); }
+    if (f > 0.03) for (var k = 0; k < 6; k++) { var by = oy - ((t * 30 + k * 23) % Math.max(1, oy - wy)); ellp(x, cx0 - 20 + k * 8, by, 1.2, 1.2, '#ffe27a'); }
+    x.restore();
+    // ジョッキ
+    x.save(); x.translate(ox, oy); x.rotate(ang);
+    var hs = mug.w / 60;
+    rr(x, 0, -mug.h, mug.w, mug.h, 6, null, INK, 2.5);
+    rr(x, 2, -mug.h + 2, mug.w - 4, mug.h - 4, 5, null, 'rgba(220,240,255,0.8)', 2);
+    x.lineWidth = 6 * hs; x.strokeStyle = 'rgba(220,240,255,0.85)';
+    var T0 = -mug.h, R0 = mug.w;
+    x.beginPath(); x.moveTo(R0, T0 + 18 * hs); x.quadraticCurveTo(R0 + 18 * hs, T0 + 22 * hs, R0 + 16 * hs, T0 + 44 * hs); x.quadraticCurveTo(R0 + 14 * hs, T0 + 62 * hs, R0, T0 + 64 * hs); x.stroke();
+    x.restore();
+    // 泡があふれる
+    if (f + fo > 1.0) {
+      var over = Math.min(0.2, f + fo - 1) * ih;
+      ellp(x, cx0, mug.y + 2, mug.w / 2 + 2, 4 + over * 0.6, '#fffaf0', INK, 1.5);
+      rr(x, mug.x + 3, mug.y + 2, 6, 8 + over * 1.6, 3, '#fffaf0'); rr(x, mug.x + mug.w - 12, mug.y + 2, 6, 6 + over * 2, 3, '#fffaf0');
+    }
+    // 流れるビール（そそぎ口はジョッキの真ん中の上）
+    if (pouring) {
+      var A = pts[0], Bq = pts[1], tt = (cx0 - A[0]) / ((Bq[0] - A[0]) || 1), bottom = A[1] + (Bq[1] - A[1]) * Math.max(0, Math.min(1, tt));
+      var endY = f > 0.005 ? Math.min(wy, bottom) : bottom;
+      x.fillStyle = '#f4b632'; x.fillRect(cx0 - 2, srv.y + 46, 4, Math.max(0, endY - (srv.y + 46)));
+    }
+  }
+
   D.beer = {
     name: 'ビール', icon: 'beer', batch: 3,
     how: function (T, grp) { return [grp && grp.length > 1 ? 'サーバー長おしで' + grp.length + 'はいいっしょに注げる' : 'サーバーを長おしするとビールが出ます', 'はなすと泡があがってそのまま提供']; },
-    init: function (T) { T.s = { fill: 0, foam: 0, hold: false, serve: null }; },
+    init: function (T) { T.s = { fill: 0, foam: 0, hold: false, serve: null, ang: null }; },
     update: function (T, dt, api, grp) {
       var s = T.s;
       if (s.serve) {
         s.serve.t += dt;
         var p = Math.min(1, s.serve.t / 0.55), e = 1 - (1 - p) * (1 - p);
-        s.serve.list.forEach(function (it) { it.m.s.foam = it.g[2] * e; });
+        s.serve.list.forEach(function (it) { it.m.s.foam = it.g[2] * e; it.m.s.ang = beerAngle(it.m.s.fill) * Math.max(0, 1 - s.serve.t / 0.2); });
         if (s.serve.t >= 0.75) {
           var list = s.serve.list; s.serve = null;
           list.forEach(function (it) { if (!it.m.done) api.finish(it.m, it.g[0], it.g[1]); });
@@ -103,15 +168,15 @@
       }
       if (!s.hold || !grp) return;
       var over = [];
-      grp.forEach(function (m) { m.s.fill += C.beer.rate * dt; if (m.s.fill > 1.0) over.push(m); });
+      grp.forEach(function (m) { m.s.fill += C.beer.rate * dt; m.s.ang = beerAngle(m.s.fill); if (m.s.fill > 1.0) over.push(m); });
       if (over.length) { s.hold = false; api.pour(false); over.forEach(function (m) { api.finish(m, 'fail', 'あふれた…'); }); }
     },
     geo: function (B, n) {
       var a = areas(B), M = a.M, cx = a.cx;
       n = n || 1;
-      var srv = n > 1 ? { x: cx + 20, y: M.y + 16, w: 58, h: M.h - 20 } : { x: cx - 4, y: M.y + 16, w: 80, h: M.h - 20 };
-      var mw = [64, 42, 30][n - 1], mh = [92, 72, 60][n - 1], step = [0, 60, 44][n - 1];
-      var left = n > 1 ? B.x + 10 : cx - 96;
+      var srv = n > 1 ? { x: cx + 42, y: M.y + 16, w: 54, h: M.h - 20 } : { x: cx + 32, y: M.y + 16, w: 62, h: M.h - 20 };
+      var mw = [60, 38, 26][n - 1], mh = [88, 66, 52][n - 1], step = [0, 76, 52][n - 1];
+      var left = n > 1 ? B.x + (n === 2 ? 54 : 42) : cx - 50;
       var mugs = [];
       for (var i = 0; i < n; i++) mugs.push({ x: left + i * step, y: M.y + M.h - mh - 6, w: mw, h: mh });
       return { a: a, mugs: mugs, srv: srv };
@@ -141,26 +206,8 @@
       x.restore();
       if (!s.hold && !s.serve && grp.every(function (m) { return m.s.fill === 0; })) text(x, 'ここを長おし', srv.x + srv.w / 2, srv.y + srv.h / 2 + 10, 11, '#ff4fa0', 'center', 'middle');
       grp.forEach(function (m, i) {
-        var mug = g.mugs[i], f = m.s.fill, fo = m.s.foam || 0;
-        var ix = mug.x + 4, iw = mug.w - 8, ib = mug.y + mug.h - 4, ih = mug.h - 8;
-        var lv = Math.min(1, f) * ih, top = Math.min(1.0, f + fo) * ih;
-        x.save(); x.beginPath(); x.rect(ix, mug.y + 4, iw, ih); x.clip();
-        x.fillStyle = '#f4b632'; x.fillRect(ix, ib - lv, iw, lv);
-        for (var k = 0; k < 6; k++) { var by = ib - ((t * 30 + k * 23) % Math.max(1, lv)); if (lv > 4) ellp(x, ix + 6 + (k * 8) % Math.max(8, iw - 8), by, 1.2, 1.2, '#ffe27a'); }
-        if (fo > 0) { x.fillStyle = '#fffaf0'; x.fillRect(ix, ib - top, iw, top - lv + 2); for (var q = 0; q < 4; q++) ellp(x, ix + iw * (q + 0.5) / 4, ib - lv + 1, iw / 7, 2, '#f2e6c8'); }
-        x.restore();
-        // 泡があふれる
-        if (f + fo > 1.0) {
-          var over = Math.min(0.2, f + fo - 1) * ih;
-          ellp(x, mug.x + mug.w / 2, mug.y + 2, mug.w / 2 + 2, 4 + over * 0.6, '#fffaf0', INK, 1.5);
-          rr(x, mug.x + 3, mug.y + 2, 6, 8 + over * 1.6, 3, '#fffaf0'); rr(x, mug.x + mug.w - 12, mug.y + 2, 6, 6 + over * 2, 3, '#fffaf0');
-        }
-        rr(x, mug.x, mug.y, mug.w, mug.h, 6, null, INK, 2.5);
-        rr(x, mug.x + 2, mug.y + 2, mug.w - 4, mug.h - 4, 5, null, 'rgba(220,240,255,0.8)', 2);
-        var hs = mug.w / 60;
-        x.lineWidth = 6 * hs; x.strokeStyle = 'rgba(220,240,255,0.85)';
-        x.beginPath(); x.moveTo(mug.x + mug.w, mug.y + 18 * hs); x.quadraticCurveTo(mug.x + mug.w + 18 * hs, mug.y + 22 * hs, mug.x + mug.w + 16 * hs, mug.y + 44 * hs); x.quadraticCurveTo(mug.x + mug.w + 14 * hs, mug.y + 62 * hs, mug.x + mug.w, mug.y + 64 * hs); x.stroke();
-        if (s.hold) { x.fillStyle = '#f4b632'; x.fillRect(mug.x + mug.w / 2 - 2, srv.y + 46, 4, ib - lv - (srv.y + 46)); }
+        var mug = g.mugs[i], f = m.s.fill, fo = m.s.foam || 0, ang = m.s.ang == null ? beerAngle(f) : m.s.ang;
+        drawMug(x, mug, f, fo, ang, s.hold, srv, t);
       });
       text(x, 'はなすと提供', B.x + B.w - 10, g.a.btn.y + 20, 11, '#d8c8e8', 'right', 'middle');
     },
