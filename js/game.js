@@ -332,10 +332,21 @@
   function selTask() { if (!st.sel) return null; for (var i = 0; i < st.tasks.length; i++) if (st.tasks[i].id === st.sel) return st.tasks[i]; return null; }
   G.selTask = selTask;
   // まとめてつくれる注文（ビール・お通し）のグループ
+  // つくりはじめたかどうか（ビールは注ぎはじめた、お通しは1回でも盛った）
+  function started(m) { return m.menu === 'beer' ? (m.s.fill > 0 || !!m.s.serve) : (m.menu === 'otoshi' ? m.s.n > 0 : false); }
   function group(T) {
     if (!T || !T.def.batch) return T ? [T] : [];
-    var others = st.tasks.filter(function (x) { return x !== T && !x.done && x.menu === T.menu; }).sort(function (a, b) { return a.life - b.life; }).slice(0, T.def.batch - 1);
-    return [T].concat(others).sort(function (a, b) { return a.seat - b.seat; });
+    var list;
+    if (T.lockId) {
+      // つくりはじめたまとめは、そのときのメンバーのまま（あとから来た注文は入れない）
+      list = st.tasks.filter(function (x) { return !x.done && x.lockId === T.lockId; });
+      if (list.indexOf(T) < 0) list.push(T);
+    } else {
+      var others = st.tasks.filter(function (x) { return x !== T && !x.done && x.menu === T.menu && !x.lockId; }).sort(function (a, b) { return a.life - b.life; }).slice(0, T.def.batch - 1);
+      list = [T].concat(others);
+      if (list.some(started)) { var lid = T.id; list.forEach(function (m) { m.lockId = lid; }); }
+    }
+    return list.sort(function (a, b) { return a.seat - b.seat; });
   }
   G.group = group;
   function select(T) {
