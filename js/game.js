@@ -115,7 +115,9 @@
   // ================= お客さん =================
   function pickMenu() {
     var rareOn = st.tasks.filter(function (t) { return t.def.rare; }).length;
-    if (st.elapsed > CFG.rareFrom && rareOn < CFG.maxRare && Math.random() < CFG.rareChance) return CFG.rare[Math.floor(Math.random() * CFG.rare.length)];
+    // 同じレアは同時に2つ出さない
+    var rareOk = CFG.rare.filter(function (k) { return !st.tasks.some(function (t) { return t.menu === k; }); });
+    if (st.elapsed > CFG.rareFrom && rareOn < CFG.maxRare && rareOk.length && Math.random() < CFG.rareChance) return rareOk[Math.floor(Math.random() * rareOk.length)];
     var tot = 0, k;
     for (k in CFG.weights) tot += CFG.weights[k];
     var r = Math.random() * tot;
@@ -293,8 +295,10 @@
     var c = T.cust;
     addPop(V.seatX(T.seat), SHOP_Y + 38, (gain >= 0 ? '+' : '') + gain, gain >= 0 ? '#ffe07a' : '#ff7a8a', 12);
     if (grade === 'great') { st.erii.joyT = 1.2; st.cast.forEach(function (k) { if (k.state === 'stay') k.joyT = 1; }); }
-    // シャンパンはお店じゅうで拍手
+    // シャンパンはお店じゅうで拍手。ほかの注文の待ち時間も満タンにもどる
     if (T.menu === 'champ' && grade !== 'fail') {
+      st.tasks.forEach(function (o) { if (o !== T && !o.done) o.life = o.max; });
+      if (st.tasks.length > 1) addPop(W / 2, CARD_Y + 24, 'みんなの待ち時間が回復！', '#9ae8ff', 13);
       setTimeout(function () { A.sfx('applause', grade === 'great' ? 2 : 1); }, 150);
       st.cust.forEach(function (o) { if (o !== c && o.state === 'sit' && !o.fx && (grade === 'great' || Math.random() < 0.5)) { o.fx = { kind: 'joy', t: -Math.random() * 0.4 }; o.hearts = 1; } });
       if (grade === 'great') for (var q = 0; q < 46; q++) st.confetti.push({ x: rnd(10, W - 10), y: COOK_Y + rnd(-10, 30), vx: rnd(-30, 30), vy: rnd(-90, -20), r: rnd(0, 6.28), c: ['#ff4fa0', '#ffe07a', '#5ad8ff', '#8ad87a', '#ffffff'][q % 5], t: 0 });
