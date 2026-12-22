@@ -1,4 +1,4 @@
-// audio.js : 効果音と、おしゃれでいそがしいBGM（このゲームのためのオリジナル曲・WebAudioでその場で鳴らす）
+// audio.js : 効果音と、BGM3曲（どれもこのゲームのためのオリジナル曲・WebAudioでその場で鳴らす。毎回ランダム）
 (function () {
   'use strict';
   var TD = window.TD;
@@ -93,10 +93,7 @@
   var CH = { Bb: [58, 62, 65, 69], Gm: [55, 58, 62, 65], Cm: [55, 58, 60, 63], F: [57, 60, 63, 65], Eb: [58, 62, 63, 67], D: [54, 57, 60, 62], C: [55, 58, 60, 64], G: [55, 59, 62, 65] };
   var ROOT = { Bb: 34, Gm: 43, Cm: 36, F: 41, Eb: 39, D: 38, C: 36, G: 43 };
   var PROG = [['Bb'], ['Gm'], ['Cm'], ['F'], ['Bb'], ['Gm'], ['Cm', 'F'], ['Bb'], ['Eb'], ['D'], ['Gm'], ['C'], ['Cm'], ['F'], ['Bb', 'G'], ['Cm', 'F']];
-  var BASE_BPM = 136;
-  var bgm = { on: false, timer: null, next: 0, step: 0, loop: 0, e8: 60 / BASE_BPM / 2, bpm: BASE_BPM };
-
-  function scheduleBar(bar, t0, loop) {
+  function bar1(bar, t0, loop) {
     var e8 = bgm.e8, prog = PROG[bar];
     for (var k = 0; k < 8; k++) {
       var t = t0 + k * e8;
@@ -127,12 +124,139 @@
       tt += d * e8;
     }
   }
+
+  // ---- 楽器（2曲目・3曲目用） ----
+  // ギラッとしたスーパーソウ（のこぎり波を少しずつずらして3枚かさねる）
+  function saw3(t, n, dur, vol, dest, lp, at) {
+    var g = ac.createGain(), f = ac.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = lp || 3200;
+    [-14, 0, 14].forEach(function (d) {
+      var o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq(n); o.detune.value = d;
+      o.connect(f); o.start(t); o.stop(t + dur + 0.12);
+    });
+    at = at || 0.008;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + at);
+    g.gain.setValueAtTime(vol * 0.8, t + Math.max(at, dur - 0.05)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.1);
+    f.connect(g); g.connect(dest);
+  }
+  // ピアノっぽいポロン
+  function ping(t, n, vol, dest, dur) {
+    dur = dur || 0.3;
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'triangle'; o.frequency.value = freq(n);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * 1.3, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function snare(t, vol, dest) {
+    nz(t, 0.13, vol, 'bandpass', 1900, dest);
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(230, t); o.frequency.exponentialRampToValueAtTime(150, t + 0.06);
+    g.gain.setValueAtTime(vol * 0.9, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.1);
+  }
+  function hardKick(t, vol, dest) { kick(t, vol, dest); nz(t, 0.012, vol * 0.35, 'highpass', 3000, dest); }
+  function play(n, d, e8, t, fn) { var tt = t; for (var i = 0; i < n.length; i += 2) { if (n[i]) fn(tt, n[i], n[i + 1]); tt += n[i + 1] * e8; } }
+
+  // ---- 2曲目「きらきら☆カウンター」（ニ長調・BPM180くらい・アイドルソングの王道っぽく。このゲームのためのオリジナル曲） ----
+  var D5_ = 74, E5_ = 76, Fs5_ = 78, G5_ = 79, A5_ = 81, B5_ = 83, Cs6 = 85, D6_ = 86, E6_ = 88, B4_ = 71, Cs5 = 73;
+  var MEL2 = [
+    [Fs5_, 1, G5_, 1, A5_, 2, A5_, 1, B5_, 1, A5_, 2], [E5_, 2, Cs5, 1, E5_, 1, A5_, 3, R, 1],
+    [D5_, 1, E5_, 1, Fs5_, 2, Fs5_, 1, A5_, 1, B5_, 2], [A5_, 1, Fs5_, 1, E5_, 1, Cs5, 1, E5_, 4],
+    [D5_, 1, D5_, 1, G5_, 2, B5_, 1, A5_, 1, G5_, 2], [Fs5_, 1, G5_, 1, A5_, 2, D6_, 2, A5_, 2],
+    [G5_, 1, Fs5_, 1, E5_, 2, B4_, 1, E5_, 1, G5_, 2], [A5_, 2, Cs6, 2, E5_, 2, R, 2],
+    [D6_, 2, B5_, 1, A5_, 1, B5_, 2, D6_, 2], [Cs6, 1, B5_, 1, A5_, 2, E5_, 2, A5_, 2],
+    [A5_, 1, B5_, 1, Cs6, 2, A5_, 1, Fs5_, 1, A5_, 2], [B5_, 3, A5_, 1, Fs5_, 2, D5_, 2],
+    [G5_, 1, A5_, 1, B5_, 2, D6_, 1, B5_, 1, A5_, 2], [A5_, 1, B5_, 1, Cs6, 2, E6_, 2, Cs6, 2],
+    [D6_, 3, A5_, 1, Fs5_, 2, A5_, 2], [D6_, 4, A5_, 1, B5_, 1, Cs6, 2]
+  ];
+  var CH2 = { D: [62, 66, 69], A: [61, 64, 69], Bm: [62, 66, 71], Fsm: [61, 66, 69], G: [62, 67, 71], Em: [64, 67, 71] };
+  var RT2 = { D: 38, A: 45, Bm: 35, Fsm: 42, G: 43, Em: 40 };
+  var PROG2 = [['D'], ['A'], ['Bm'], ['Fsm'], ['G'], ['D'], ['Em'], ['A'], ['G'], ['A'], ['Fsm'], ['Bm'], ['G'], ['A'], ['D'], ['D', 'A']];
+  function bar2(bar, t0, loop) {
+    var e8 = bgm.e8, prog = PROG2[bar], chorus = bar >= 8;
+    for (var k = 0; k < 8; k++) {
+      var t = t0 + k * e8, cn = prog[prog.length > 1 && k >= 4 ? 1 : 0], ch = CH2[cn], rt = RT2[cn];
+      // オクターブではねるベース
+      osc('square', t, k % 2 ? rt + 12 : rt, e8 * 0.7, 0.07, bgmGain, { lp: 900, rel: 0.03 });
+      // 4つ打ち＋うらのオープンハイハット
+      if (k % 2 === 0) kick(t, 0.5, bgmGain);
+      nz(t, k % 2 ? 0.09 : 0.03, k % 2 ? 0.06 : 0.04, 'highpass', 8000, bgmGain);
+      // サビはうらで「ハイ！ハイ！」っぽいクラップ
+      if (chorus && k % 2) nz(t, 0.07, 0.07, 'bandpass', 1300, bgmGain);
+      // コード：Aメロはうらでチャカチャカ、サビはのばす
+      if (!chorus && k % 2) ch.forEach(function (n) { pluck(t, n, 0.022, bgmGain); });
+    }
+    if (chorus) { var hc = PROG2[bar]; hc.forEach(function (cn, i) { CH2[cn].forEach(function (n) { saw3(t0 + i * 4 * e8 * (hc.length > 1 ? 1 : 0), n, (hc.length > 1 ? 4 : 8) * e8 * 0.95, 0.012, bgmGain, 1800, 0.03); }); }); }
+    snare(t0 + 2 * e8, 0.14, bgmGain); snare(t0 + 6 * e8, 0.14, bgmGain);
+    if (bar === 7 || bar === 15) { snare(t0 + 6.5 * e8, 0.1, bgmGain); snare(t0 + 7 * e8, 0.12, bgmGain); snare(t0 + 7.5 * e8, 0.14, bgmGain); }
+    // メロディ（キラキラのシンセ。サビはオクターブ上のベルもかさねる）
+    play(MEL2[bar], 0, e8, t0, function (tt, n, d) {
+      osc('square', tt, n, d * e8 * 0.85, 0.045, bgmGain, { vib: d >= 3, lp: 3600, rel: 0.04 });
+      if (chorus || loop % 2 === 1) osc('sine', tt, n + 12, d * e8 * 0.5, 0.035, bgmGain, { rel: 0.08 });
+    });
+  }
+
+  // ---- 3曲目「ローズ・オーバードライブ」（ロ短調・BPM200くらい・アートコアっぽいゴリゴリ。このゲームのためのオリジナル曲） ----
+  var As5 = 82, Fs6 = 90;
+  var MEL3 = [
+    [Fs5_, 2, B5_, 2, D6_, 2, Cs6, 2], [B5_, 4, R, 2, G5_, 2], [A5_, 2, D6_, 2, Fs6, 2, E6_, 2], [Cs6, 4, R, 4],
+    [Fs5_, 2, B5_, 2, D6_, 2, E6_, 2], [Fs6, 4, E6_, 2, D6_, 2], [E6_, 2, D6_, 2, B5_, 2, G5_, 2], [As5, 4, R, 4],
+    [B5_, 2, A5_, 1, B5_, 1, D6_, 2, B5_, 2], [Cs6, 2, A5_, 2, E5_, 1, A5_, 1, Cs6, 2],
+    [D6_, 1, Cs6, 1, D6_, 2, Fs6, 2, E6_, 2], [D6_, 3, Cs6, 1, B5_, 4],
+    [B5_, 1, Cs6, 1, D6_, 2, E6_, 2, D6_, 2], [Cs6, 1, D6_, 1, E6_, 2, A5_, 2, Cs6, 2],
+    [B5_, 2, Fs6, 2, E6_, 1, D6_, 1, Cs6, 2], [As5, 4, Cs6, 2, Fs6, 2]
+  ];
+  var CH3 = { Bm: [59, 62, 66], G: [59, 62, 67], D: [62, 66, 69], A: [61, 64, 69], Em: [59, 64, 67], Fs: [61, 66, 70] };
+  var RT3 = { Bm: 35, G: 31, D: 38, A: 33, Em: 40, Fs: 30 };
+  var PROG3 = ['Bm', 'G', 'D', 'A', 'Bm', 'G', 'Em', 'Fs', 'G', 'A', 'D', 'Bm', 'G', 'A', 'Bm', 'Fs'];
+  var ARP = [0, 1, 2, 3, 1, 2, 3, 2, 0, 1, 2, 3, 2, 3, 1, 2];
+  function bar3(bar, t0, loop) {
+    var e8 = bgm.e8, e16 = e8 / 2, cn = PROG3[bar], ch = CH3[cn], rt = RT3[cn], full = bar >= 8;
+    var tones = [ch[0] + 12, ch[1] + 12, ch[2] + 12, ch[0] + 24];
+    for (var k = 0; k < 16; k++) {
+      var t = t0 + k * e16;
+      // かけあがるピアノ（16分）
+      ping(t, tones[ARP[k]], full ? 0.022 : 0.03, bgmGain, 0.22);
+      // 16分のハイハット
+      nz(t, 0.02, k % 4 === 2 ? 0.05 : 0.025, 'highpass', 9000, bgmGain);
+      // うらうちのゴリッとしたベース
+      if (k % 4 === 2) osc('sawtooth', t, rt + 12, e16 * 1.6, 0.075, bgmGain, { lp: 700, rel: 0.02 });
+    }
+    // ハードなキック（ときどきタタッとたたみかける）
+    [0, 4, 8, 12].forEach(function (k) { hardKick(t0 + k * e16, 0.6, bgmGain); });
+    if (bar % 2 === 1) hardKick(t0 + 14 * e16, 0.45, bgmGain);
+    if (bar % 4 === 2) hardKick(t0 + 10 * e16, 0.4, bgmGain);
+    snare(t0 + 4 * e16, 0.17, bgmGain); snare(t0 + 12 * e16, 0.17, bgmGain);
+    // 区切りはスネア連打
+    if (bar === 7 || bar === 15) for (var r = 8; r < 16; r++) snare(t0 + r * e16, 0.05 + (r - 8) * 0.016, bgmGain);
+    if (full) {
+      // ストリングスっぽいパッド
+      ch.forEach(function (n) { saw3(t0, n, 8 * e8 * 0.95, 0.01, bgmGain, 1400, 0.06); });
+      // スーパーソウのリード
+      play(MEL3[bar], 0, e8, t0, function (tt, n, d) { saw3(tt, n, d * e8 * 0.9, 0.022, bgmGain, 4200); });
+    } else {
+      // ベルの合図
+      play(MEL3[bar], 0, e8, t0, function (tt, n, d) { osc('sine', tt, n, d * e8 * 0.7, 0.05, bgmGain, { rel: 0.1 }); if (loop % 2) osc('square', tt, n - 12, d * e8 * 0.5, 0.02, bgmGain, { lp: 2400 }); });
+    }
+  }
+
+  // ---- 3曲から毎回ランダム ----
+  // base は曲本来のテンポ。モードやラスト20秒の「いそぎ」は、1曲目のテンポにあわせた倍率でみんなに効く
+  var TRACKS = [
+    { name: 'リリロゼ・オーダー', base: 136, max: 170, play: bar1 },
+    { name: 'きらきら☆カウンター', base: 172, max: 200, play: bar2 },
+    { name: 'ローズ・オーバードライブ', base: 192, max: 216, play: bar3 }
+  ];
+  var BASE_BPM = 136;
+  var bgm = { on: false, timer: null, next: 0, step: 0, loop: 0, track: 0, factor: 1, e8: 60 / BASE_BPM / 2 };
+  function setE8() { var tr = TRACKS[bgm.track]; bgm.e8 = 60 / Math.min(tr.max, tr.base * bgm.factor) / 2; }
+
   function pump() {
     if (!bgm.on || !ac) return;
     var now = ac.currentTime;
     while (bgm.next < now + 0.5) {
       if (bgm.next < now - 0.2) bgm.next = now + 0.05;
-      scheduleBar(bgm.step, bgm.next, bgm.loop);
+      TRACKS[bgm.track].play(bgm.step, bgm.next, bgm.loop);
       bgm.next += 8 * bgm.e8;
       bgm.step++;
       if (bgm.step >= 16) { bgm.step = 0; bgm.loop++; }
@@ -142,6 +266,8 @@
     var c = A.ctx(); if (!c) return;
     if (bgm.on && !fromTop) return;
     if (bgm.on) { clearInterval(bgm.timer); }
+    if (fromTop || bgm.track == null) bgm.track = Math.floor(Math.random() * TRACKS.length);
+    setE8();
     bgm.on = true; bgm.next = c.currentTime + 0.12; bgm.step = 0; bgm.loop = 0;
     bgmGain.gain.cancelScheduledValues(c.currentTime);
     bgmGain.gain.setTargetAtTime(0.8, c.currentTime, 0.2);
@@ -154,7 +280,10 @@
     bgmGain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.15);
   };
   A.bgmOn = function () { return bgm.on; };
-  A.bgmTempo = function (bpm) { bgm.bpm = bpm; bgm.e8 = 60 / bpm / 2; };
+  // 1曲目のテンポで指定（ほかの曲は同じ倍率でかわる）
+  A.bgmTempo = function (bpm) { bgm.factor = bpm / BASE_BPM; setE8(); };
+  A.bgmName = function () { return TRACKS[bgm.track].name; };
+  A._tracks = TRACKS; A._bgm = bgm; // テスト用
 
   // ---- 効果音 ----
   function sweep(type, f0, f1, t0, dur, vol) {
