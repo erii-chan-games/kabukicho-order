@@ -233,7 +233,7 @@
   function sour(id, name, icon, aName, bName, aCol, bCol) {
     return {
       name: name, icon: icon,
-      how: function (T) { return [aName.join('') + 'と' + bName.join('') + 'を ' + (T.kosa ? '1:2（濃いめ）' : '1:3') + ' で注ぐ', '9わり以上で手をはなすと提供。入れすぎ注意']; },
+      how: function (T) { return [aName.join('') + 'と' + bName.join('') + 'を ' + (T.kosa ? '1:2（濃いめ）' : '1:3') + ' で注ぐ', '9わり以上で手をはなすと提供。なみなみは入れすぎ']; },
       init: function (T) { T.s = { a: 0, b: 0, hold: null }; },
       target: function (T) { return T.kosa ? 1 / 3 : 1 / 4; },
       update: function (T, dt, api) {
@@ -313,7 +313,7 @@
   D.lemon = sour('lemon', 'レモンサワー', 'lemon', ['レモン', 'サワーの素'], ['炭酸水'], '#f2dc4a', '#dff2ff');
   D.midori = sour('midori', '緑ハイ', 'midori', ['しょうちゅう'], ['緑茶'], '#f2eedc', '#8cc04a');
   D.oolong = sour('oolong', 'ウーロンハイ', 'oolong', ['しょうちゅう'], ['ウーロン', '茶'], '#f2eedc', '#b0602a');
-  D.lemon.how = function (T) { return ['素と炭酸水を ' + (T.kosa ? '1:2（濃いめ）' : '1:3') + ' で注ぐ', '9わり以上で手をはなすと提供。入れすぎ注意']; };
+  D.lemon.how = function (T) { return ['素と炭酸水を ' + (T.kosa ? '1:2（濃いめ）' : '1:3') + ' で注ぐ', '9わり以上で手をはなすと提供。なみなみは入れすぎ']; };
 
   // ③ お通し（ならんでいるお通しはまとめて盛れる）
   D.otoshi = {

@@ -7,20 +7,19 @@
   // ================= 設定（ここをいじると遊びごこちが変わります） =================
   var CFG = {
     time: 120,                 // 制限時間（秒）
+    // gap=来店の間かく、next=出してから次の注文まで、want=ひとりが頼む数（秒・品）
     modes: {
-      easy: { name: 'ゆったり平日のリリロゼ', short: 'ゆったり平日', gap: [4.0, 6.5], bpm: 128 },
-      busy: { name: 'いそがし華金休日のリリロゼ', short: 'いそがし華金', gap: [2.0, 3.5], bpm: 144 }
+      easy: { name: 'ゆったり平日のリリロゼ', short: 'ゆったり平日', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128 },
+      busy: { name: 'いそがし華金休日のリリロゼ', short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144 }
     },
     seats: 8, maxTasks: 5,                  // 席の数・注文カードのさいだい枚数
-    want: [2, 4],                           // ひとりのお客さんが頼む数（これだけ出したら満足して帰る）
     firstOrder: [0.4, 1.4],                 // すわってから最初の注文まで（秒）
-    nextOrder: [2.5, 6.5],                  // 出してから次の注文まで（秒）
     angryLeave: 2,                          // 時間切れがこの回数になったら怒って帰る
-    life: { normal: 24, rare: 40 },        // 注文が消えるまでの秒数
+    life: { normal: 30, rare: 48 },        // 注文が消えるまでの秒数
     firstCustomer: 0.6,                     // 最初のお客さんが来るまで
     noSpawnLast: 6,                         // のこりこの秒数になったら新しいお客さんは来ない
     // 注文の出やすさ（通常）
-    weights: { beer: 30, lemon: 16, otoshi: 14, midori: 10, oolong: 10, cheki: 7 },
+    weights: { beer: 30, lemon: 16, midori: 10, oolong: 10, cheki: 7 }, // お通しは、どのお客さんも最初に1回
     rare: ['chacha', 'shar', 'champ'],
     rareChance: 0.16, rareFrom: 10, maxRare: 1,
     kosaChance: 0.18,                       // サワー・ハイが「濃いめ」になる確率
@@ -33,7 +32,7 @@
     streak: { per: 20, max: 100 },          // てきぱきボーナス：同じメニュー連続 (n-1)×per、上限max
     walk: 64,                               // お客さんの歩く速さ（ドット/秒）
     beer: { rate: 0.42, great: [0.72, 0.80], good: [0.60, 0.72], minPour: 0.08, tilt: Math.PI / 4, upright: 0.8 }, // tilt=はじめのかたむき、upright=この量でまっすぐになる // 手をはなしたときの金色の量。0.80より上は泡があふれる
-    sour: { rate: 0.34, tapMin: 0.02, great: 0.04, good: 0.09, serve: 0.90, full: 0.95 }, // serve以上ではなすと提供、full以上は「いれすぎ！」
+    sour: { rate: 0.34, tapMin: 0.02, great: 0.04, good: 0.09, serve: 0.90, full: 0.98 }, // serve以上ではなすと提供、full以上は「いれすぎ！」
     otoshi: { great: 5, good: [4, 6] },
     chacha: { drag: 1 / 650, click: 0.08, angerDrag: 1 / 240, angerClick: 0.22, angerDecay: 0.12 },
     shar: { great: [2.6, 3.4], good: [2.0, 4.0] },
@@ -130,14 +129,15 @@
     var seat = free[Math.floor(Math.random() * free.length)];
     var look = S.randomLook();
     var c = { id: uid++, look: look, spr: S.personSprites(look), seat: seat, x: V.DOOR_X, state: 'in', t: 0, mood: 'idle',
-      want: CFG.want[0] + Math.floor(Math.random() * (CFG.want[1] - CFG.want[0] + 1)), done: 0, strikes: 0, orderT: rnd(CFG.firstOrder[0], CFG.firstOrder[1]), task: null, fx: null };
+      want: st.M.want[0] + Math.floor(Math.random() * (st.M.want[1] - st.M.want[0] + 1)), done: 0, strikes: 0, orderT: rnd(CFG.firstOrder[0], CFG.firstOrder[1]), task: null, fx: null };
     st.seats[seat] = c;
     st.cust.push(c);
     A.sfx('bell');
     return true;
   }
   function makeTask(c) {
-    var menu = pickMenu();
+    var menu = c.orders ? pickMenu() : 'otoshi';
+    c.orders = (c.orders || 0) + 1;
     var def = K.defs[menu];
     var life = def.rare ? CFG.life.rare : CFG.life.normal;
     var T = { id: uid++, menu: menu, def: def, seat: c.seat, cust: c, life: life, max: life, kosa: !!SOURS[menu] && Math.random() < CFG.kosaChance, born: st.elapsed };
@@ -158,7 +158,7 @@
     else c.done++;
     if (c.strikes >= CFG.angryLeave) leave(c, 'mad');
     else if (c.done + c.strikes >= c.want) leave(c, c.strikes ? 'idle' : 'joy');
-    else c.orderT = rnd(CFG.nextOrder[0], CFG.nextOrder[1]);
+    else c.orderT = rnd(st.M.next[0], st.M.next[1]);  // 出してから次の注文まで（秒、モードごと）
   }
   function updateCustomers(dt) {
     st.cust.forEach(function (c) {
@@ -297,6 +297,7 @@
     removeTask(T);
     afterOrder(c, grade === 'fail' ? 'sad' : 'joy');
   }
+  G._finish = function (T, g) { finish(T, g || 'great', ''); }; // テスト用
   function expire(T) {
     if (T.done) return;
     T.done = true;
