@@ -321,7 +321,23 @@
   S.drawLillySign = drawLillySign;
   S.drawChaFront = drawChaFront; S.drawSharFront = drawSharFront; S.drawShar = drawShar;
   S.CHA_PAL_F = CHA_PAL_F; S.SHAR_PAL_F = SHAR_PAL_F; S.SHAR_PAL = SHAR_PAL;
+  // お店の床を歩く小さいシャルとチャチャ（k 倍）
+  function smallFrames(drawFn, w, h, pal, outline, k) {
+    var out = { run: [], sit: [] }, N = 6;
+    for (var f = 0; f < N; f++) {
+      var a = (f / N) * PI * 2, sn = Math.sin(a), c = Math.cos(a);
+      out.run.push(TD.pix(Math.ceil(w * k), Math.ceil(h * k), function (x) {
+        x.scale(k, k);
+        drawFn(x, { legs: [Math.round(-sn * 2.5), Math.round(sn * 2.5), Math.round(sn * 2.5), Math.round(-sn * 2.5)], lift: [Math.max(0, Math.round(c * 2)), Math.max(0, Math.round(-c * 2)), Math.max(0, Math.round(-c * 2)), Math.max(0, Math.round(c * 2))], bob: Math.round(-Math.abs(sn) * 1.2), ear: sn * 0.35, tail: Math.round(c) });
+      }, { palette: pal, outline: outline }));
+    }
+    for (var q = 0; q < 2; q++) out.sit.push(TD.pix(Math.ceil(w * k), Math.ceil(h * k), function (x) { x.scale(k, k); drawFn(x, { kind: 'sit', legs: [1, 2, 0, 0], bob: 0, tail: q ? -2 : 1, happy: true }); }, { palette: pal, outline: outline }));
+    out.runL = out.run.map(TD.flip); out.sitL = out.sit.map(TD.flip);
+    return out;
+  }
   S.buildReal = function () {
+    S.walkShar = smallFrames(drawShar, 38, 30, SHAR_PAL, '#6d5a66', 0.8);
+    S.walkCha = smallFrames(drawChacha, 32, 26, CHA_PAL, '#3d1a08', 0.8);
     S.shar = dogFrames(drawShar, 38, 30, SHAR_PAL, '#6d5a66');
     S.chacha = dogFrames(drawChacha, 32, 26, CHA_PAL, '#3d1a08');
     S.sharBack = framesTop(drawSharTop, 22, 32, SHAR_PAL_T, '#6d5a66');

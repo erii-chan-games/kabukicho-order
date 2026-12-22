@@ -78,7 +78,7 @@
   }
 
   // ================= 状態 =================
-  var st = { mode: 'title', confetti: [], t: 0, cust: [], tasks: [], cast: [], pops: [], sel: null, seats: [], door: 0 };
+  var st = { mode: 'title', confetti: [], dogs: [], t: 0, cust: [], tasks: [], cast: [], pops: [], sel: null, seats: [], door: 0 };
   G.state = function () { return st; };
   var uid = 1;
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -203,6 +203,23 @@
     // 入口のドア
     var near = st.cust.some(function (c) { return (c.state === 'in' || c.state === 'out') && c.x < 34; });
     st.door += ((near ? 1 : 0) - st.door) * Math.min(1, dt * 10);
+  }
+
+  // ================= ときどき歩くシャルとチャチャ（見た目だけ） =================
+  function updateDogs(dt) {
+    st.dogT = (st.dogT == null ? 8 : st.dogT) - dt;
+    if (st.dogT <= 0 && st.dogs.length < 2) {
+      st.dogT = rnd(12, 24);
+      var kind = Math.random() < 0.5 ? 'shar' : 'cha', dir = Math.random() < 0.5 ? 1 : -1;
+      st.dogs.push({ kind: kind, dir: dir, x: dir > 0 ? -20 : W + 20, t: 0, sitAt: Math.random() < 0.5 ? rnd(60, W - 60) : null, sitT: 0, speed: rnd(30, 42) });
+      if (Math.random() < 0.25) st.dogs.push({ kind: kind === 'shar' ? 'cha' : 'shar', dir: dir, x: dir > 0 ? -50 : W + 50, t: 0, sitAt: null, sitT: 0, speed: 38 });
+    }
+    st.dogs.forEach(function (d) {
+      d.t += dt;
+      if (d.sitAt != null && Math.abs(d.x - d.sitAt) < 2 && d.sitT < 1.8) { d.sitT += dt; return; }
+      d.x += d.dir * d.speed * dt;
+    });
+    st.dogs = st.dogs.filter(function (d) { return d.x > -60 && d.x < W + 60; });
   }
 
   // ================= キャスト =================
@@ -401,6 +418,7 @@
   G.step = function (dt) {
     st.t += dt;
     updateCast(dt);
+    updateDogs(dt);
     st.pops = st.pops.filter(function (p) { p.t += dt; return p.t < 1.1; });
     st.confetti = st.confetti.filter(function (p) { p.t += dt; p.vy += 120 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 6; return p.t < 2.2 && p.y < H; });
     if (st.flash) { st.flash.t += dt; if (st.flash.t > 1.1) st.flash = null; }
@@ -496,6 +514,13 @@
       x.drawImage(fr, Math.round(c.x - fr.width / 2), V.FLOOR - 38 - (Math.floor(c.t * 8) % 2));
       if (c.state === 'out' && c.mood === 'mad') { V.anger(x, Math.round(c.x + 9), V.FLOOR - 40); if (c.rage) { V.anger(x, Math.round(c.x - 8), V.FLOOR - 44); V.anger(x, Math.round(c.x + 1), V.FLOOR - 48 - (Math.floor(c.t * 6) % 2)); } }
       if (c.state === 'out' && c.mood === 'joy') V.heart(x, Math.round(c.x + 8), V.FLOOR - 43 - (Math.floor(c.t * 4) % 2));
+    });
+    // シャルとチャチャ
+    st.dogs.forEach(function (d) {
+      var F = d.kind === 'shar' ? S.walkShar : S.walkCha, sitting = d.sitT > 0 && d.sitT < 1.8;
+      var arr = sitting ? (d.dir > 0 ? F.sit : F.sitL) : (d.dir > 0 ? F.run : F.runL);
+      var img = arr[Math.floor(d.t * (sitting ? 3 : 10)) % arr.length];
+      x.drawImage(img, Math.round(d.x - img.width / 2), V.FLOOR + 1 - img.height);
     });
     // ふきだし・気持ち
     var selGrp = group(selTask()).map(function (m) { return m.id; });
