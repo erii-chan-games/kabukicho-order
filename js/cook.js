@@ -405,7 +405,7 @@
   // ④ チャチャだっこ（レア）
   D.chacha = {
     name: 'チャチャだっこ', icon: 'chacha', rare: true,
-    how: ['チャチャを指でなでなで（PCはクリックでもOK）', 'えりいちゃんの頭をなでると、おこられちゃう'],
+    how: ['チャチャを指でなでなでしてあげよう', '（パソコンはクリックでもOK）'],
     init: function (T) { T.s = { prog: 0, anger: 0, joyT: 0, last: null, on: null, hearts: [], punT: 0, blink: 0 }; },
     update: function (T, dt, api) {
       var s = T.s;
@@ -447,9 +447,11 @@
         text(x, '♥', B.x + 68 + i * 20, by + 13, 18, '#4a3a5a', 'center', 'middle');
         if (fill > 0) { x.save(); x.beginPath(); x.rect(B.x + 59 + i * 20, by + 2, 18 * fill, 24); x.clip(); text(x, '♥', B.x + 68 + i * 20, by + 13, 18, '#ff4f8a', 'center', 'middle'); x.restore(); }
       }
-      text(x, 'ごきげん', B.x + 8, by + 30, 11, '#c8b8d8');
-      rr(x, B.x + 60, by + 23, 96, 8, 3, '#2a1a3a', '#8a7a9a', 1);
-      rr(x, B.x + 60, by + 23, 96 * (1 - Math.min(1, s.anger)), 8, 3, s.anger > 0.6 ? '#ff5a5a' : '#8ad87a');
+      if (s.anger > 0.02) { // かくし：さわったときだけ出る
+        text(x, 'ごきげん', B.x + 8, by + 30, 11, '#c8b8d8');
+        rr(x, B.x + 60, by + 23, 96, 8, 3, '#2a1a3a', '#8a7a9a', 1);
+        rr(x, B.x + 60, by + 23, 96 * (1 - Math.min(1, s.anger)), 8, 3, s.anger > 0.6 ? '#ff5a5a' : '#8ad87a');
+      }
       if (s.prog === 0) text(x, 'チャチャをなでて！', g.cha.x + g.cha.w / 2, g.cha.y + g.cha.h + 16, 12, '#ff4fa0', 'center', 'middle', '#1a1028');
     },
     touch: function (T, px, py, api, B, click) {
@@ -498,7 +500,7 @@
   // ⑤ シャルえさ（レア）
   D.shar = {
     name: 'シャルえさ', icon: 'shar', rare: true,
-    how: ['えさマシンを長おしすると、ごはんが出ます', '3びょうくらいでちょうどいい量。「どうぞ」であげる'],
+    how: ['えさマシンを長おしすると、ごはんが出ます', '2びょうくらいでちょうどいい量。「どうぞ」であげる'],
     init: function (T) { T.s = { food: 0, hold: false, bits: [] }; },
     update: function (T, dt) {
       var s = T.s;
@@ -524,14 +526,14 @@
       // ごはんが落ちる
       s.bits.forEach(function (b) { var p = b.t / 0.4; ellp(x, bw.cx + b.dx, outY + (bw.cy - 10 - outY) * p, 2.4, 2, '#a8602a', INK, 0.8); });
       // おわん
-      var pile = Math.min(s.food, 5);
+      var pile = Math.min(s.food * 1.5, 5);
       if (pile > 0) {
         var ph = 4 + pile * 6, pw = 18 + Math.min(pile, 3.4) * 6;
         x.save(); x.beginPath(); x.rect(bw.cx - 60, 0, 120, bw.cy - 2); x.clip();
         ellp(x, bw.cx, bw.cy - 4, pw, ph, '#b8702a', INK, 1.5);
         for (var k = 0; k < pile * 6; k++) ellp(x, bw.cx - pw * 0.7 + ((k * 37) % (pw * 1.4)), bw.cy - 4 - ((k * 13) % Math.max(1, ph * 0.9)), 1.8, 1.4, '#8a4a1a');
         x.restore();
-        if (s.food > 4) for (var j = 0; j < Math.min(12, (s.food - 4) * 10); j++) ellp(x, bw.cx - 40 + ((j * 29) % 80), bw.cy + 8, 2.4, 1.8, '#a8602a', INK, 0.8);
+        if (s.food > 2.7) for (var j = 0; j < Math.min(12, (s.food - 2.7) * 14); j++) ellp(x, bw.cx - 40 + ((j * 29) % 80), bw.cy + 8, 2.4, 1.8, '#a8602a', INK, 0.8);
       }
       ellp(x, bw.cx, bw.cy, 30, 9, '#e0507e', INK, 2);
       x.fillStyle = '#e0507e'; x.beginPath(); x.moveTo(bw.cx - 30, bw.cy); x.lineTo(bw.cx - 24, bw.cy + 12); x.lineTo(bw.cx + 24, bw.cy + 12); x.lineTo(bw.cx + 30, bw.cy); x.fill();
@@ -542,7 +544,7 @@
       sprite(x, img, g.dog.x, g.dog.y, g.k);
       if (s.hold && Math.floor(t * 3) % 2) text(x, 'わくわく', g.dog.x + 90, g.dog.y + 6, 11, '#ffc2d6', 'center');
       if (s.food === 0) text(x, '長おし', m.x + m.w / 2, m.y - 6, 12, '#ff4fa0', 'center');
-      gauge(x, g.gx, g.gy, 12, g.gh, s.food, 5, zonesFor(C.shar), '');
+      gauge(x, g.gx, g.gy, 12, g.gh, s.food, 3.5, zonesFor(C.shar), '');
       button(x, g.a.btn, 'どうぞ', s.food > 0.1, T.btnDown);
     },
     down: function (T, px, py, api, B) {

@@ -30,6 +30,7 @@
       superRare: { great: 400, good: 240, fail: -80 },   // ブランデー
       expire: { normal: -30, rare: -60, otoshi: -120 }   // お通しを落とすとお客さんがブチギレて帰る
     },
+    clearHeal: 3,                           // シャンパン・ブランデー以外を成功させると、ほかの注文の待ち時間がこれだけ（秒）回復
     kosaBonus: 40,                          // 濃いめを成功させたときのボーナス
     streak: { per: 20, max: 100 },          // てきぱきボーナス：同じメニュー連続 (n-1)×per、上限max
     walk: 64,                               // お客さんの歩く速さ（ドット/秒）
@@ -37,7 +38,7 @@
     sour: { rate: 0.34, tapMin: 0.02, great: 0.04, good: 0.09, serve: 0.90, full: 0.98 }, // serve以上ではなすと提供、full以上は「いれすぎ！」
     otoshi: { great: 5, good: [4, 6] },
     chacha: { drag: 1 / 650, click: 0.08, angerDrag: 1 / 240, angerClick: 0.22, angerDecay: 0.12 },
-    shar: { great: [2.6, 3.4], good: [2.0, 4.0] },
+    shar: { great: [1.6, 2.4], good: [1.2, 2.8] },     // おしている秒数
     champ: { corkHold: 0.8, glasses: [2, 4], rate: 0.55, great: [0.70, 0.88], good: [0.55, 0.95] },
     cheki: { period: 0.85, blink: 0.2, late: 0.2 }
   };
@@ -324,6 +325,8 @@
     var c = T.cust;
     addPop(V.seatX(T.seat), SHOP_Y + 38, (gain >= 0 ? '+' : '') + gain, gain >= 0 ? '#ffe07a' : '#ff7a8a', 12);
     if (grade === 'great') { st.erii.joyT = 1.2; st.cast.forEach(function (k) { if (k.state === 'stay') k.joyT = 1; }); }
+    // ふつうの注文を成功させると、ほかの注文の待ち時間がちょっと回復
+    if (!T.def.party && (grade === 'great' || grade === 'good')) st.tasks.forEach(function (o) { if (o !== T && !o.done) o.life = Math.min(o.max, o.life + CFG.clearHeal); });
     // シャンパンはお店じゅうで拍手。ほかの注文の待ち時間も満タンにもどる
     if (T.def.party && grade !== 'fail') {
       st.tasks.forEach(function (o) { if (o !== T && !o.done) o.life = o.max; });
