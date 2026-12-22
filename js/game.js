@@ -56,8 +56,8 @@
 
   var SHORT = { greentea: '緑茶', cola: 'コーラ', oolongtea: 'ウーロン茶', shot: 'ショット', dish: '皿洗い', dogfind: '犬さがし', beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロンハイ', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
   var SOURS = { lemon: 1, midori: 1, oolong: 1 };
-  var CAT = { cardgame: 'game', hilo: 'game', dogfind: 'game', dish: 'work' };
-  var CARD_COL = { normal: ['#fff6fa', '#8a6a9a'], rare: ['#fff0b8', '#c8902a'], game: ['#e4efff', '#5a7ac0'], work: ['#e2f4e4', '#4a8a5a'] };
+  var CAT = { cardgame: 'game', hilo: 'game', dogfind: 'game', dish: 'work', shot: 'bonus' };
+  var CARD_COL = { normal: ['#fff6fa', '#8a6a9a'], rare: ['#fff0b8', '#c8902a'], game: ['#f0f6ff', '#6a8ac8'], work: ['#eff9f0', '#5a9a6a'], bonus: ['#fff3ea', '#e8803a'] };
 
   // ================= 画面 =================
   var W = 270, H = 520;
@@ -646,12 +646,13 @@
       }
       var on = grpIds.indexOf(T.id) >= 0, lift = on ? -3 : 0;
       rr(ctx, r.x + 1, r.y + 3, r.w, r.h, 6, 'rgba(0,0,0,0.35)');
-      // カードの色：ふつう（ドリンク・フード）はうすピンク、レアは黄色、ゲームはうす水色、作業（皿洗い）はうす緑
+      // カードの色：ふつう（ドリンク・フード）はうすピンク、レアは黄色、ゲームはうす水色、作業（皿洗い）はうす緑、ボーナス（ショット）はオレンジ
       var cat = T.def.rare ? 'rare' : (CAT[T.menu] || 'normal'), cc = CARD_COL[cat];
       rr(ctx, r.x, r.y + lift, r.w, r.h, 6, cc[0], on ? '#ff4fa0' : cc[1], on ? 3 : 1.5);
       K.sprite(ctx, S.icon[T.def.icon], r.x + r.w / 2 - 15, r.y + 2 + lift, 2);
       text(ctx, SHORT[T.menu], r.x + r.w / 2, r.y + 38 + lift, SHORT[T.menu].length >= 5 ? (SHORT[T.menu].length >= 6 ? 7.5 : 8.5) : 9, '#2a1418', 'center');
       if (T.def.rare) text(ctx, '★', r.x + 7, r.y + 10 + lift, 10, '#c8902a', 'center');
+      if (cat === 'bonus') { rr(ctx, r.x + 1, r.y + 1 + lift, 13, 11, 3, '#e8642a'); text(ctx, '＋', r.x + 7.5, r.y + 10 + lift, 9, '#ffffff', 'center'); }
       if (T.kosa) { rr(ctx, r.x + r.w - 22, r.y + 1 + lift, 22, 11, 3, '#e0242c'); text(ctx, '濃いめ', r.x + r.w - 11, r.y + 10 + lift, 7, '#ffffff', 'center'); }
       var p = Math.max(0, T.life / T.max);
       rr(ctx, r.x + 4, r.y + r.h - 7 + lift, r.w - 8, 4, 2, '#d8c8d8');
