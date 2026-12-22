@@ -6,11 +6,11 @@
 
   // ================= 設定（ここをいじると遊びごこちが変わります） =================
   var CFG = {
-    time: 120,                 // 制限時間（秒）
+    time: 120,                 // 制限時間（秒）。モードに time があればそちらを使う
     // gap=来店の間かく、next=出してから次の注文まで、want=ひとりが頼む数（秒・品）
     modes: {
       easy: { name: 'ゆったり平日のリリロゼ', short: 'ゆったり平日', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128 },
-      busy: { name: 'いそがし華金休日のリリロゼ', short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144 }
+      busy: { name: 'いそがし華金休日のリリロゼ', short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180 }
     },
     seats: 8, maxTasks: 5,                  // 席の数・注文カードのさいだい枚数
     firstOrder: [0.4, 1.4],                 // すわってから最初の注文まで（秒）
@@ -94,7 +94,7 @@
   function reset(mode) {
     st.modeKey = mode; st.M = CFG.modes[mode];
     st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [];
-    st.score = 0; st.left = CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
+    st.score = 0; st.left = st.M.time || CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
     st.stats = { great: 0, good: 0, fail: 0, expire: 0, served: 0 };
     st.flash = null; st.photo = null; st.hint = null; st.hurry = false; st.confetti = [];
