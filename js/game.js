@@ -20,12 +20,14 @@
     noSpawnLast: 6,                         // のこりこの秒数になったら新しいお客さんは来ない
     // 注文の出やすさ（通常）
     weights: { beer: 30, lemon: 16, midori: 10, oolong: 10, cheki: 7 }, // お通しは、どのお客さんも最初に1回
-    rare: ['chacha', 'shar', 'champ'],
+    rare: ['chacha', 'shar', 'champ', 'brandy'],
+    rareWeights: { chacha: 1, shar: 1, champ: 1, brandy: 0.3 },   // ブランデーは超レア
     rareChance: 0.16, rareFrom: 10, maxRare: 1,
     kosaChance: 0.18,                       // サワー・ハイが「濃いめ」になる確率
     score: {
       normal: { great: 100, good: 60, fail: -40 },
       rare: { great: 300, good: 180, fail: -80 },
+      superRare: { great: 400, good: 240, fail: -80 },   // ブランデー
       expire: { normal: -30, rare: -60 }
     },
     kosaBonus: 40,                          // 濃いめを成功させたときのボーナス
@@ -42,7 +44,7 @@
   G.CFG = CFG;
   K.setConfig(CFG);
 
-  var SHORT = { beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロン', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン' };
+  var SHORT = { beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロン', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー' };
   var SOURS = { lemon: 1, midori: 1, oolong: 1 };
 
   // ================= 画面 =================
@@ -117,7 +119,12 @@
     var rareOn = st.tasks.filter(function (t) { return t.def.rare; }).length;
     // 同じレアは同時に2つ出さない
     var rareOk = CFG.rare.filter(function (k) { return !st.tasks.some(function (t) { return t.menu === k; }); });
-    if (st.elapsed > CFG.rareFrom && rareOn < CFG.maxRare && rareOk.length && Math.random() < CFG.rareChance) return rareOk[Math.floor(Math.random() * rareOk.length)];
+    if (st.elapsed > CFG.rareFrom && rareOn < CFG.maxRare && rareOk.length && Math.random() < CFG.rareChance) {
+      var rt = 0; rareOk.forEach(function (k) { rt += CFG.rareWeights[k] || 1; });
+      var rr2 = Math.random() * rt;
+      for (var ri = 0; ri < rareOk.length; ri++) { rr2 -= CFG.rareWeights[rareOk[ri]] || 1; if (rr2 <= 0) return rareOk[ri]; }
+      return rareOk[0];
+    }
     var tot = 0, k;
     for (k in CFG.weights) tot += CFG.weights[k];
     var r = Math.random() * tot;
@@ -270,7 +277,7 @@
     T.done = true;
     A.pour(false);
     var kind = T.def.rare ? 'rare' : 'normal';
-    var base = CFG.score[kind][grade], bonus = 0, teki = 0;
+    var base = CFG.score[T.def.scoreKey || kind][grade], bonus = 0, teki = 0;
     if (grade !== 'fail') {
       if (T.kosa) bonus = CFG.kosaBonus;
       if (st.streak.menu === T.menu) st.streak.n++; else st.streak = { menu: T.menu, n: 1 };
@@ -296,7 +303,7 @@
     addPop(V.seatX(T.seat), SHOP_Y + 38, (gain >= 0 ? '+' : '') + gain, gain >= 0 ? '#ffe07a' : '#ff7a8a', 12);
     if (grade === 'great') { st.erii.joyT = 1.2; st.cast.forEach(function (k) { if (k.state === 'stay') k.joyT = 1; }); }
     // シャンパンはお店じゅうで拍手。ほかの注文の待ち時間も満タンにもどる
-    if (T.menu === 'champ' && grade !== 'fail') {
+    if (T.def.party && grade !== 'fail') {
       st.tasks.forEach(function (o) { if (o !== T && !o.done) o.life = o.max; });
       if (st.tasks.length > 1) addPop(W / 2, CARD_Y + 24, 'みんなの待ち時間が回復！', '#9ae8ff', 13);
       setTimeout(function () { A.sfx('applause', grade === 'great' ? 2 : 1); }, 150);
@@ -551,7 +558,7 @@
       var grp = group(T);
       var how = typeof T.def.how === 'function' ? T.def.how(T, grp) : T.def.how;
       text(ctx, T.def.name, B.x + 10, B.y + 18, 15, T.def.rare ? '#ffe07a' : '#ffffff');
-      if (T.def.rare) text(ctx, '★レア', B.x + 14 + ctx.measureText(T.def.name).width, B.y + 18, 11, '#ffe07a');
+      if (T.def.rare) text(ctx, T.def.scoreKey === 'superRare' ? '★超レア' : '★レア', B.x + 14 + ctx.measureText(T.def.name).width, B.y + 18, 11, '#ffe07a');
       how.forEach(function (l, i) { text(ctx, l, B.x + 10, B.y + 32 + i * 11, 10, '#e8dcef'); });
       ctx.save(); ctx.beginPath(); ctx.rect(B.x + 2, B.y + 2, B.w - 4, B.h - 4); ctx.clip();
       T.def.draw(ctx, T, B, st.t, grp);

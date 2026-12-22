@@ -590,16 +590,12 @@
       var tongs = { x: bucket.x - 4, y: M.y + 6, w: bucket.w + 8, h: M.h - 8 };
       return { a: a, M: M, bottle: bottle, bucket: bucket, tongs: tongs };
     },
-    glassPos: function (g, n, i) {
-      var x0 = g.bottle.x + g.bottle.w + 22, x1 = g.bucket.x - 18;
-      var cx = n === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / (n - 1);
-      return { cx: cx, bot: g.M.y + g.M.h - 4, h: Math.min(84, g.M.h - 30) };
-    },
-    draw: function (x, T, B, t) {
-      var g = this.geo(B), s = T.s, b = g.bottle, self = this;
-      // グラス
-      for (var i = 0; i < s.n; i++) {
-        var G = this.glassPos(g, s.n, i), bh = G.h * 0.62, top = G.bot - G.h;
+    stream: '#a02848', party: true,
+    liquidTop: function (G, f) { var bh = G.h * 0.62; return G.bot - G.h + bh - Math.min(1, f) * bh; },
+    spout: function (b) { return { x: b.x + b.w / 2 + 6, y: b.y + 14 }; },
+    drawCork: function (x, cx, cy) { rr(x, cx, cy, 12, 12, 3, '#f2c8d6', INK, 1.5); },
+    drawGlass: function (x, G, s, i, t) {
+        var bh = G.h * 0.62, top = G.bot - G.h;
         x.strokeStyle = INK; x.lineWidth = 2;
         x.beginPath(); x.moveTo(G.cx, top + bh); x.lineTo(G.cx, G.bot - 3); x.stroke();
         ellp(x, G.cx, G.bot - 2, 9, 2.6, '#dff2ff', INK, 1.5);
@@ -613,8 +609,8 @@
         x.strokeStyle = INK; x.lineWidth = 2;
         x.beginPath(); x.moveTo(G.cx - 9, top); x.lineTo(G.cx - 6, top + bh); x.lineTo(G.cx + 6, top + bh); x.lineTo(G.cx + 9, top); x.stroke();
         if (s.phase === 'pour' && i === s.cur) text(x, '▼', G.cx, top - 6, 12, '#ff4fa0', 'center');
-      }
-      // ボトル
+          },
+    drawBottle: function (x, s, b, t) {
       var tilt = 0;
       x.save(); x.translate(b.x + b.w / 2, b.y + b.h); x.rotate(tilt);
       var bw = b.w, bh2 = b.h;
@@ -653,13 +649,23 @@
         if (s.cork > 0) { x.strokeStyle = '#ff4fa0'; x.lineWidth = 3; x.beginPath(); x.arc(0, -bh2 + 8, 13, -PI / 2, -PI / 2 + PI * 2 * Math.min(1, s.cork / C.champ.corkHold)); x.stroke(); }
       }
       x.restore();
-      if (s.corkFly >= 0 && s.corkFly < 0.7) { var p = s.corkFly / 0.7; rr(x, b.x + b.w / 2 - 6 + p * 40, b.y - p * 40 + p * p * 60, 12, 12, 3, '#d8b080', INK, 1.5); text(x, 'ポン！', b.x + b.w / 2 + 26, b.y + 10, 14, '#ffe07a', 'center', 'middle', '#a0105a'); }
+    },
+    glassPos: function (g, n, i) {
+      var x0 = g.bottle.x + g.bottle.w + 22, x1 = g.bucket.x - 18;
+      var cx = n === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / (n - 1);
+      return { cx: cx, bot: g.M.y + g.M.h - 4, h: Math.min(84, g.M.h - 30) };
+    },
+    draw: function (x, T, B, t) {
+      var g = this.geo(B), s = T.s, b = g.bottle, self = this;
+      for (var i = 0; i < s.n; i++) this.drawGlass(x, this.glassPos(g, s.n, i), s, i, t);
+      this.drawBottle(x, s, b, t);
+      if (s.corkFly >= 0 && s.corkFly < 0.7) { var p = s.corkFly / 0.7, sp0 = this.spout(b); this.drawCork(x, sp0.x - 6 + p * 40, sp0.y - 12 - p * 40 + p * p * 60); text(x, 'ポン！', sp0.x + 26, sp0.y, 14, '#ffe07a', 'center', 'middle', '#a0105a'); }
       // 注いでいる線
       if (s.hold === 'pour') {
         var G2 = this.glassPos(g, s.n, s.cur), top2 = G2.bot - G2.h, lv2 = Math.min(1, s.fills[s.cur]) * G2.h * 0.62;
-        var nx = b.x + b.w / 2 + 6, ny = b.y + 14;
-        x.strokeStyle = '#a02848'; x.lineWidth = 3.5;
-        x.beginPath(); x.moveTo(nx, ny); x.quadraticCurveTo(G2.cx, ny, G2.cx, top2 + G2.h * 0.62 - lv2); x.stroke();
+        var sp1 = this.spout(b), nx = sp1.x, ny = sp1.y;
+        x.strokeStyle = this.stream; x.lineWidth = 3.5;
+        x.beginPath(); x.moveTo(nx, ny); x.quadraticCurveTo(G2.cx, ny, G2.cx, this.liquidTop(G2, s.fills[s.cur])); x.stroke();
       }
       // アイスペール＋トング
       var k2 = g.bucket;
@@ -716,6 +722,81 @@
       }
     }
   };
+
+  // ⑩ ブランデー（超レア）：シャンパンと同じ操作、グラスはショット
+  D.brandy = Object.assign({}, D.champ, {
+    name: 'ブランデー', icon: 'brandy', rare: true, scoreKey: 'superRare', stream: '#c87a2a',
+    how: function (T) {
+      var s = T.s;
+      if (s.phase === 'cork') return ['①ティアラ（せん）を長おしして、ぬこう'];
+      if (s.phase === 'ice') return ['②トングをタップ：1回で氷1こ', 'グラスの数だけ！多すぎるとしっぱい'];
+      return ['③ボトルを長おしで注ぐ（はなすと次のグラス）', 'ぜんぶちょうどいい量なら大成功'];
+    },
+    geo: function (B) {
+      var g = D.champ.geo.call(this, B), M = g.M;
+      g.bottle = { x: M.x + 6, y: M.y + M.h - 124, w: 66, h: 120 };
+      return g;
+    },
+    glassPos: function (g, n, i) { var G = D.champ.glassPos.call(this, g, n, i); G.h = 44; return G; },
+    liquidTop: function (G, f) { return G.bot - 6 - Math.min(1, f) * (G.h - 10); },
+    spout: function (b) { return { x: b.x + b.w / 2, y: b.y + b.h - 100 }; },
+    drawCork: function (x, cx, cy) { tiara(x, cx + 6, cy + 10, 1); },
+    drawGlass: function (x, G, s, i, t) {
+      var top = G.bot - G.h, tw = 13, bw = 10;
+      x.save(); x.beginPath(); x.moveTo(G.cx - tw, top); x.lineTo(G.cx + tw, top); x.lineTo(G.cx + bw, G.bot - 6); x.lineTo(G.cx - bw, G.bot - 6); x.closePath(); x.clip();
+      x.fillStyle = 'rgba(230,246,255,0.3)'; x.fillRect(G.cx - 15, top, 30, G.h);
+      var ly = this.liquidTop(G, s.fills[i]);
+      if (s.fills[i] > 0) { x.fillStyle = '#c87a2a'; x.fillRect(G.cx - 15, ly, 30, G.bot - ly); x.fillStyle = '#e8a860'; x.fillRect(G.cx - 15, ly, 30, 1.5); }
+      if (s.ice > i && !s.iceFly.some(function (f) { return f.i === i; })) rr(x, G.cx - 5, G.bot - 17, 10, 10, 2, 'rgba(255,255,255,0.75)', '#8ab8d8', 1);
+      x.restore();
+      x.strokeStyle = INK; x.lineWidth = 2;
+      x.beginPath(); x.moveTo(G.cx - tw, top); x.lineTo(G.cx - bw, G.bot - 6); x.lineTo(G.cx + bw, G.bot - 6); x.lineTo(G.cx + tw, top); x.stroke();
+      rr(x, G.cx - bw - 1, G.bot - 7, bw * 2 + 2, 6, 2, '#dff2ff', INK, 1.5);
+      if (s.phase === 'pour' && i === s.cur) text(x, '▼', G.cx, top - 6, 12, '#ff4fa0', 'center');
+    },
+    drawBottle: function (x, s, b, t) {
+      var cx = b.x + b.w / 2, bot = b.y + b.h;
+      // 取っ手
+      x.strokeStyle = '#d8b050'; x.lineWidth = 6; x.beginPath(); x.arc(cx + 30, bot - 30, 11, -1.3, 1.4); x.stroke();
+      x.strokeStyle = '#f6f4f8'; x.lineWidth = 3.5; x.beginPath(); x.arc(cx + 30, bot - 30, 11, -1.3, 1.4); x.stroke();
+      // プードル（白・パールっぽい）
+      var hy = bot - 74;
+      ellp(x, cx - 17, hy + 8, 7, 13, '#eceaf2', INK, 1.5); ellp(x, cx + 17, hy + 8, 7, 13, '#eceaf2', INK, 1.5);
+      ellp(x, cx, bot - 50, 18, 12, '#f6f4fa', INK, 1.5);
+      [[-12, -8], [0, -14], [12, -8], [-15, 4], [15, 4], [-8, -14], [8, -14]].forEach(function (d) { ellp(x, cx + d[0], hy + d[1], 7, 7, '#f6f4fa', INK, 1.2); });
+      ellp(x, cx, hy, 17, 16, '#f8f6fc');
+      ellp(x, cx - 6, hy - 6, 6, 3, 'rgba(255,200,230,0.35)'); ellp(x, cx + 7, hy + 4, 5, 2.5, 'rgba(190,220,255,0.35)');
+      ellp(x, cx - 6.5, hy - 1, 2.4, 2.6, '#1b1418'); ellp(x, cx + 6.5, hy - 1, 2.4, 2.6, '#1b1418');
+      ellp(x, cx - 7.2, hy - 1.8, 0.8, 0.8, '#ffffff'); ellp(x, cx + 5.8, hy - 1.8, 0.8, 0.8, '#ffffff');
+      ellp(x, cx, hy + 5, 2.6, 2, '#1b1418');
+      x.strokeStyle = '#1b1418'; x.lineWidth = 1; x.beginPath(); x.moveTo(cx - 3, hy + 9); x.quadraticCurveTo(cx, hy + 7, cx + 3, hy + 9); x.stroke();
+      ellp(x, cx - 12, bot - 50, 5, 4, '#f6f4fa', INK, 1.2); ellp(x, cx + 10, bot - 50, 5, 4, '#f6f4fa', INK, 1.2);
+      // ティーカップ（白・金のふち）
+      x.fillStyle = '#f6f4f8'; x.strokeStyle = INK; x.lineWidth = 2;
+      x.beginPath(); x.moveTo(cx - 32, bot - 48); x.quadraticCurveTo(cx - 30, bot - 8, cx - 16, bot - 6); x.lineTo(cx + 16, bot - 6); x.quadraticCurveTo(cx + 30, bot - 8, cx + 32, bot - 48); x.closePath(); x.fill(); x.stroke();
+      ellp(x, cx, bot - 48, 32, 4, null, '#d8b050', 2);
+      ellp(x, cx, bot - 4, 18, 3, '#f6f4f8', '#d8b050', 1.5);
+      ellp(x, cx - 18, bot - 30, 4, 10, 'rgba(200,220,255,0.35)');
+      // オレンジのハート
+      var hx = cx - 2, hy2 = bot - 30;
+      var gr = x.createLinearGradient(hx - 14, hy2 - 12, hx + 12, hy2 + 14); gr.addColorStop(0, '#ffe7a0'); gr.addColorStop(0.5, '#f8b848'); gr.addColorStop(1, '#f6d070');
+      x.fillStyle = gr; x.beginPath(); x.moveTo(hx, hy2 + 15);
+      x.bezierCurveTo(hx - 20, hy2 + 2, hx - 14, hy2 - 14, hx, hy2 - 6); x.bezierCurveTo(hx + 14, hy2 - 14, hx + 20, hy2 + 2, hx, hy2 + 15); x.fill();
+      x.strokeStyle = '#c8902a'; x.lineWidth = 1.2; x.stroke();
+      ellp(x, hx - 6, hy2 - 4, 3, 2, 'rgba(255,255,255,0.7)');
+      // ティアラ（せん）
+      var ty = bot - 94;
+      if (s.phase === 'cork') {
+        tiara(x, cx, ty, 1);
+        if (s.cork > 0) { x.strokeStyle = '#ff4fa0'; x.lineWidth = 3; x.beginPath(); x.arc(cx, ty, 14, -PI / 2, -PI / 2 + PI * 2 * Math.min(1, s.cork / C.champ.corkHold)); x.stroke(); }
+      } else ellp(x, cx, ty + 4, 4, 2, '#5a3a20', INK, 1);
+    }
+  });
+  function tiara(x, cx, cy, k) {
+    x.fillStyle = '#e8c060'; x.strokeStyle = '#a8802a'; x.lineWidth = 1.2;
+    x.beginPath(); x.moveTo(cx - 10 * k, cy + 4 * k); x.lineTo(cx - 9 * k, cy - 3 * k); x.lineTo(cx - 5 * k, cy + 1 * k); x.lineTo(cx, cy - 7 * k); x.lineTo(cx + 5 * k, cy + 1 * k); x.lineTo(cx + 9 * k, cy - 3 * k); x.lineTo(cx + 10 * k, cy + 4 * k); x.closePath(); x.fill(); x.stroke();
+    ellp(x, cx, cy - 1 * k, 2 * k, 2 * k, '#fff2c0');
+  }
 
   // ⑨ チェキ撮影
   var POSES = [
