@@ -290,8 +290,10 @@
           x.strokeStyle = s.hold === 'a' ? aCol : bCol; x.lineWidth = 4;
           x.beginPath(); x.moveTo(fromX, fy); x.quadraticCurveTo(fromX, yb, G.cx + (s.hold === 'a' ? -8 : 8), yb); x.stroke();
         }
-        if (T.kosa) { rr(x, B.x + 6, g.a.btn.y + 4, 84, 26, 6, '#e0242c', '#ffffff', 2); text(x, '濃いめ！', B.x + 48, g.a.btn.y + 18, 14, '#ffffff', 'center', 'middle'); }
-        text(x, '9わり以上ではなすと提供', B.x + B.w - 8, g.a.btn.y + 22, 11, '#d8c8e8', 'right', 'middle');
+        // わりあいのバッジ（左下に大きく）
+        if (T.kosa) { rr(x, B.x + 6, g.a.btn.y - 2, 116, 36, 8, '#e0242c', '#ffffff', 2.5); text(x, '濃いめ', B.x + 32, g.a.btn.y + 17, 13, '#ffffff', 'center', 'middle'); text(x, '1:2', B.x + 88, g.a.btn.y + 17, 24, '#ffffff', 'center', 'middle'); }
+        else { rr(x, B.x + 6, g.a.btn.y - 2, 76, 36, 8, '#2a7ad8', '#ffffff', 2.5); text(x, '1:3', B.x + 44, g.a.btn.y + 17, 24, '#ffffff', 'center', 'middle'); }
+        text(x, '9わり以上ではなすと提供', B.x + B.w - 8, g.a.btn.y + 22, 10, '#d8c8e8', 'right', 'middle');
       },
       down: function (T, px, py, api, B) {
         var g = this.geo(B), k = null;

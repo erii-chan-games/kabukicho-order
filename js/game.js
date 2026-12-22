@@ -28,7 +28,7 @@
       normal: { great: 100, good: 60, fail: -40 },
       rare: { great: 300, good: 180, fail: -80 },
       superRare: { great: 400, good: 240, fail: -80 },   // ブランデー
-      expire: { normal: -30, rare: -60 }
+      expire: { normal: -30, rare: -60, otoshi: -120 }   // お通しを落とすとお客さんがブチギレて帰る
     },
     kosaBonus: 40,                          // 濃いめを成功させたときのボーナス
     streak: { per: 20, max: 100 },          // てきぱきボーナス：同じメニュー連続 (n-1)×per、上限max
@@ -160,13 +160,14 @@
     c.moodT = 0;
   }
   // 注文が終わったあと：満足したら帰る、まだなら次の注文を考える
-  function afterOrder(c, kind) {
+  function afterOrder(c, kind, menu) {
     c.task = null;
     c.fx = { kind: kind, t: 0 };
     if (kind === 'mad') c.strikes++;
     else c.done++;
     if (c.strikes >= CFG.angryLeave) leave(c, 'mad');
     else if (c.done + c.strikes >= c.want) leave(c, c.strikes ? 'idle' : 'joy');
+    else if (menu === 'otoshi') { c.orderT = rnd(0.3, 0.7); addPop(V.seatX(c.seat), SHOP_Y + 30, 'ドリンクは？', '#ffffff', 9); } // お通しのあとすぐ1杯目
     else c.orderT = rnd(st.M.next[0], st.M.next[1]);  // 出してから次の注文まで（秒、モードごと）
   }
   function updateCustomers(dt) {
@@ -312,14 +313,14 @@
     }
     c.hearts = grade === 'great' ? 2 : (grade === 'good' ? 1 : 0);
     removeTask(T);
-    afterOrder(c, grade === 'fail' ? 'sad' : 'joy');
+    afterOrder(c, grade === 'fail' ? 'sad' : 'joy', T.menu);
   }
   G._finish = function (T, g) { finish(T, g || 'great', ''); }; // テスト用
   function expire(T) {
     if (T.done) return;
     T.done = true;
     if (st.sel === T.id) { endHold(); st.flash = { grade: 'expire', note: 'お客さんが帰っちゃった…', gain: 0, lines: [], t: 0, name: T.def.name }; }
-    var pen = CFG.score.expire[T.def.rare ? 'rare' : 'normal'];
+    var pen = CFG.score.expire[T.menu === 'otoshi' ? 'otoshi' : (T.def.rare ? 'rare' : 'normal')];
     st.score = Math.max(0, st.score + pen);
     st.stats.expire++;
     st.streak = { menu: null, n: 0 };
@@ -328,7 +329,8 @@
     if (st.sel === T.id) T.def.up(T, api, group(T));
     st.tasks = st.tasks.filter(function (x) { return x !== T; });
     if (st.sel === T.id) st.sel = null;
-    afterOrder(T.cust, 'mad');
+    if (T.menu === 'otoshi') { T.cust.task = null; T.cust.rage = true; T.cust.fx = { kind: 'mad', t: 0 }; leave(T.cust, 'mad'); addPop(V.seatX(T.seat), SHOP_Y + 26, 'ブチギレ！', '#ff5a5a', 12); }
+    else afterOrder(T.cust, 'mad', T.menu);
   }
 
   // ================= 入力 =================
@@ -489,7 +491,7 @@
       var f = c.state === 'in' ? 'idle' : c.mood;
       var fr = c.spr.walk[f][Math.floor(c.t * 8) % 4];
       x.drawImage(fr, Math.round(c.x - fr.width / 2), V.FLOOR - 38 - (Math.floor(c.t * 8) % 2));
-      if (c.state === 'out' && c.mood === 'mad') V.anger(x, Math.round(c.x + 9), V.FLOOR - 40);
+      if (c.state === 'out' && c.mood === 'mad') { V.anger(x, Math.round(c.x + 9), V.FLOOR - 40); if (c.rage) { V.anger(x, Math.round(c.x - 8), V.FLOOR - 44); V.anger(x, Math.round(c.x + 1), V.FLOOR - 48 - (Math.floor(c.t * 6) % 2)); } }
       if (c.state === 'out' && c.mood === 'joy') V.heart(x, Math.round(c.x + 8), V.FLOOR - 43 - (Math.floor(c.t * 4) % 2));
     });
     // ふきだし・気持ち
