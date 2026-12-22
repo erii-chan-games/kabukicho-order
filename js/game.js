@@ -26,25 +26,25 @@
     rareChance: 0.16, rareFrom: 10, maxRare: 1,
     kosaChance: 0.18,                       // サワー・ハイが「濃いめ」になる確率
     score: {
-      normal: { great: 120, good: 70, fail: -50, miss: 0 },   // miss=ハイローのはずれ・ひきわけ（マイナスなし）
-      rare: { great: 360, good: 220, fail: -100 },
-      superRare: { great: 480, good: 290, fail: -100 },   // ブランデー
-      shot: { great: 180, good: 110, fail: -50 },        // ボーナスのショット
-      dish: { great: 180, good: 110, fail: -50 },        // 皿洗い
+      normal: { great: 105, good: 60, fail: -50, miss: 0 },   // miss=ハイローのはずれ・ひきわけ（マイナスなし）
+      rare: { great: 310, good: 190, fail: -100 },
+      superRare: { great: 410, good: 250, fail: -100 },   // ブランデー
+      shot: { great: 155, good: 95, fail: -50 },        // ボーナスのショット
+      dish: { great: 155, good: 95, fail: -50 },        // 皿洗い
       expire: { normal: -40, rare: -70, otoshi: -150 }   // お通しを落とすとお客さんがブチギレて帰る
     },
     // シャンパン救済：この経過秒数の時点で、直前1分にシャンパン（ブランデー）が出ていなければ、次の注文を強制でシャンパンに
     champRescue: { at: [60, 120], window: 60, brandy: 0.08 },
     clearHeal: 2,                           // シャンパン・ブランデー以外を成功させると、ほかの注文の待ち時間がこれだけ（秒）回復
-    kosaBonus: 50,                          // 濃いめを成功させたときのボーナス
-    streak: { per: 25, max: 120 },          // てきぱきボーナス：同じメニュー連続 (n-1)×per、上限max
+    kosaBonus: 45,                          // 濃いめを成功させたときのボーナス
+    streak: { per: 20, max: 100 },          // てきぱきボーナス：同じメニュー連続 (n-1)×per、上限max
     walk: 64,                               // お客さんの歩く速さ（ドット/秒）
     beer: { rate: 0.42, great: [0.72, 0.80], good: [0.60, 0.72], minPour: 0.08, tilt: Math.PI / 4, upright: 0.8 }, // tilt=はじめのかたむき、upright=この量でまっすぐになる // 手をはなしたときの金色の量。0.80より上は泡があふれる
     sour: { rate: 0.34, tapMin: 0.02, great: 0.04, good: 0.09, serve: 0.90, full: 0.98 }, // serve以上ではなすと提供、full以上は「いれすぎ！」
     otoshi: { great: 5, good: [4, 6] },
     chacha: { drag: 1 / 650, click: 0.08, angerDrag: 1 / 240, angerClick: 0.22, angerDecay: 0.12 },
     shar: { great: [1.6, 2.4], good: [1.2, 2.8] },     // おしている秒数
-    champ: { corkHold: 0.8, glasses: [2, 4], rate: 0.55, great: [0.62, 0.92], good: [0.45, 0.98], ice2: 35 },   // ice2: 氷2このグラス1つごとの減点
+    champ: { corkHold: 0.8, glasses: [2, 4], rate: 0.55, great: [0.62, 0.92], good: [0.45, 0.98], ice2: 30 },   // ice2: 氷2このグラス1つごとの減点
     cheki: { period: 0.85, blink: 0.2, late: 0.2 },
     soft: { rate: 0.34, tapMin: 0.02, serve: 0.90, full: 0.98 },       // ソフトドリンク：serve以上ではなすと提供、full以上は「いれすぎ！」
     shot: { rate: 0.8, great: [0.75, 0.90], good: [0.60, 0.99] },      // ボーナスのショット（1秒ちょっとでいっぱい）
