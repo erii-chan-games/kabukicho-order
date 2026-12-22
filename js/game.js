@@ -349,9 +349,10 @@
     st.tasks = st.tasks.filter(function (x) { return x !== T; });
     if (st.sel === T.id) {
       st.sel = null;
-      // 同じメニューがあれば自動でつぎへ
+      // 同じメニュー（ウーロンハイとウーロン茶、緑ハイと緑茶はなかま）があれば、残り時間がいちばん短いものへ自動で移る
       if (!T.def.rare) {
-        var next = st.tasks.filter(function (x) { return x.menu === T.menu; }).sort(function (a, b) { return a.life - b.life; })[0];
+        var gk = STREAK_GROUP[T.menu] || T.menu;
+        var next = st.tasks.filter(function (x) { return (STREAK_GROUP[x.menu] || x.menu) === gk; }).sort(function (a, b) { return a.life - b.life; })[0];
         if (next) st.sel = next.id;
       }
     }
