@@ -1025,6 +1025,273 @@
     up: function () {}
   };
 
+  // ---------------- ソフトドリンク（右上のボタンだけ） ----------------
+  function soft(id, name, icon, label, col, fizz) {
+    return {
+      name: name, icon: icon,
+      how: [label.join('') + 'のボタンを長おしで注ぐ', '9わり以上で手をはなすと提供。なみなみは入れすぎ'],
+      init: function (T) { T.s = { v: 0, hold: false }; },
+      update: function (T, dt, api) {
+        var s = T.s;
+        if (!s.hold) return;
+        s.v += C.soft.rate * dt;
+        if (s.v > 1) { s.hold = false; api.pour(false); api.finish(T, 'fail', 'あふれた…'); }
+      },
+      geo: function (B) {
+        var a = areas(B), M = a.M, cx = a.cx, gh = Math.min(104, M.h - 60);
+        return { a: a, B: { x: cx + 22, y: M.y + 2, w: 78, h: 42 }, glass: { cx: cx, top: M.y + M.h - 4 - gh, bot: M.y + M.h - 4, tw: 70, bw: 56 } };
+      },
+      draw: function (x, T, B, t) {
+        var g = this.geo(B), s = T.s, G = g.glass, r = g.B;
+        rr(x, r.x, r.y, r.w, r.h, 6, s.hold ? '#fff6d8' : '#f2ece4', INK, 2);
+        rr(x, r.x + 4, r.y + 4, 10, r.h - 8, 3, col, INK, 1);
+        label.forEach(function (l, i) { text(x, l, r.x + 16 + (r.w - 16) / 2, r.y + (label.length > 1 ? 14 : 21) + i * 14, l.length > 5 ? 10 : 12, INK, 'center', 'middle'); });
+        rr(x, r.x + r.w / 2 - 5, r.y + r.h, 10, 10, 2, '#8a92a0', INK, 1.5);
+        var H = G.bot - G.top;
+        x.save();
+        x.beginPath(); x.moveTo(G.cx - G.tw / 2 + 3, G.top); x.lineTo(G.cx + G.tw / 2 - 3, G.top); x.lineTo(G.cx + G.bw / 2 - 3, G.bot - 3); x.lineTo(G.cx - G.bw / 2 + 3, G.bot - 3); x.closePath(); x.clip();
+        var ih = H - 3, yv = G.bot - 3 - Math.min(1, s.v) * ih;
+        x.fillStyle = 'rgba(230,246,255,0.25)'; x.fillRect(G.cx - 50, G.top, 100, H);
+        x.fillStyle = col; x.fillRect(G.cx - 50, yv, 100, G.bot - yv);
+        if (s.v > 0.03) { x.fillStyle = fizz ? '#c89a7a' : 'rgba(255,255,255,0.35)'; x.fillRect(G.cx - 50, yv, 100, 2); }
+        if (fizz) for (var k = 0; k < 9; k++) { var by = G.bot - 6 - ((t * 30 + k * 13) % Math.max(1, s.v * ih)); if (s.v > 0.05) ellp(x, G.cx - 26 + k * 6.5, by, 1.2, 1.2, 'rgba(255,230,210,0.75)'); }
+        rr(x, G.cx - 16, G.top + 10, 14, 14, 3, 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0.8)', 1);
+        rr(x, G.cx + 2, G.top + 18, 14, 14, 3, 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0.8)', 1);
+        x.restore();
+        x.strokeStyle = INK; x.lineWidth = 2.5;
+        x.beginPath(); x.moveTo(G.cx - G.tw / 2, G.top); x.lineTo(G.cx - G.bw / 2, G.bot); x.lineTo(G.cx + G.bw / 2, G.bot); x.lineTo(G.cx + G.tw / 2, G.top); x.stroke();
+        if (s.hold) {
+          var fromX = r.x + r.w / 2, fy = r.y + r.h + 10;
+          x.strokeStyle = col; x.lineWidth = 4;
+          x.beginPath(); x.moveTo(fromX, fy); x.quadraticCurveTo(fromX, yv, G.cx + 8, yv); x.stroke();
+        }
+        if (s.v === 0) text(x, '長おし ↓', r.x + r.w / 2, r.y + r.h + 24, 12, '#ff4fa0', 'center');
+        rr(x, B.x + 6, g.a.btn.y - 2, 84, 36, 8, '#3a9a5a', '#ffffff', 2.5); text(x, 'ソフト', B.x + 48, g.a.btn.y + 17, 15, '#ffffff', 'center', 'middle');
+        text(x, '9わり以上ではなすと提供', B.x + B.w - 8, g.a.btn.y + 22, 10, '#d8c8e8', 'right', 'middle');
+      },
+      down: function (T, px, py, api, B) {
+        var g = this.geo(B);
+        if (!hit({ x: g.B.x - 4, y: g.B.y - 4, w: g.B.w + 8, h: g.B.h + 20 }, px, py)) return;
+        T.s.hold = true; api.pour(true, 'sour');
+        T.s.v += C.soft.tapMin;
+      },
+      up: function (T, api) {
+        var s = T.s;
+        if (!s.hold) return;
+        s.hold = false; api.pour(false);
+        if (s.v >= C.soft.full) api.finish(T, 'good', 'いれすぎ！');
+        else if (s.v >= C.soft.serve) api.finish(T, 'great', 'ちょうどいい！');
+      }
+    };
+  }
+  D.greentea = soft('greentea', '緑茶', 'greentea', ['緑茶'], '#a8d860', false);
+  D.cola = soft('cola', 'コーラ', 'cola', ['コーラ'], '#4a2214', true);
+  D.oolongtea = soft('oolongtea', 'ウーロン茶', 'oolongtea', ['ウーロン', '茶'], '#c8783a', false);
+
+  // ---------------- ボーナス：ショット ----------------
+  // 中身はたいてい透明。たまに青・緑・ピンク（見た目だけ）
+  var SHOT_LIQ = [['#eef6ff', 'rgba(235,245,255,0.9)', 0.7], ['#3a8af0', '#3a8af0', 0.1], ['#56d060', '#56d060', 0.1], ['#ff7aa8', '#ff7aa8', 0.1]];
+  D.shot = {
+    name: 'ショット', icon: 'shot', bonus: true, scoreKey: 'shot',
+    how: ['ボトルを長おしで注ぐ。はなすとそのまま提供', '小さいグラスなので、あっというまにいっぱい！'],
+    init: function (T) {
+      var r = Math.random(), k = 0, acc = 0;
+      for (var i = 0; i < SHOT_LIQ.length; i++) { acc += SHOT_LIQ[i][2]; if (r < acc) { k = i; break; } }
+      T.s = { v: 0, hold: false, liq: k };
+    },
+    update: function (T, dt, api) {
+      var s = T.s;
+      if (!s.hold) return;
+      s.v += C.shot.rate * dt;
+      if (s.v > 1) { s.hold = false; api.pour(false); api.finish(T, 'fail', 'あふれた！'); }
+    },
+    geo: function (B) {
+      var a = areas(B), M = a.M;
+      return { a: a, bottle: { x: M.x + 22, y: M.y + 20, w: 46, h: Math.min(170, M.h - 34) }, glass: { cx: a.cx + 62, bot: M.y + M.h - 8, h: 96, tw: 64, bw: 50 } };
+    },
+    draw: function (x, T, B, t) {
+      var g = this.geo(B), s = T.s, b = g.bottle, G = g.glass, L = SHOT_LIQ[s.liq];
+      var top = G.bot - G.h, inner = G.h - 16;
+      // グラス（底の厚いショットグラス）
+      x.save();
+      x.beginPath(); x.moveTo(G.cx - G.tw / 2 + 3, top); x.lineTo(G.cx + G.tw / 2 - 3, top); x.lineTo(G.cx + G.bw / 2 - 3, G.bot - 16); x.lineTo(G.cx - G.bw / 2 + 3, G.bot - 16); x.closePath(); x.clip();
+      x.fillStyle = 'rgba(230,246,255,0.22)'; x.fillRect(G.cx - 40, top, 80, G.h);
+      var ly = G.bot - 16 - Math.min(1, s.v) * inner;
+      if (s.v > 0) { x.fillStyle = L[1]; x.fillRect(G.cx - 40, ly, 80, G.bot - ly); x.fillStyle = 'rgba(255,255,255,0.6)'; x.fillRect(G.cx - 40, ly, 80, 2); }
+      x.restore();
+      rr(x, G.cx - G.bw / 2, G.bot - 16, G.bw, 16, 3, 'rgba(220,236,250,0.75)', INK, 2);
+      x.strokeStyle = INK; x.lineWidth = 2.5;
+      x.beginPath(); x.moveTo(G.cx - G.tw / 2, top); x.lineTo(G.cx - G.bw / 2, G.bot - 16); x.moveTo(G.cx + G.tw / 2, top); x.lineTo(G.cx + G.bw / 2, G.bot - 16); x.stroke();
+      x.fillStyle = 'rgba(255,255,255,0.5)'; x.fillRect(G.cx - G.tw / 2 + 7, top + 6, 3, inner - 10);
+      // ボトル（注ぐときにかたむく）
+      var ang = s.hold ? -0.9 : 0;
+      var tdx = 18, tdy = -34; x.save(); x.translate(b.x + b.w / 2, b.y + b.h); if (s.hold) { x.translate(tdx, tdy); } x.rotate(-ang);
+      var bw = b.w, bh = b.h;
+      function bp() { x.beginPath(); x.moveTo(-bw / 2, 0); x.lineTo(-bw / 2, -bh * 0.62); x.quadraticCurveTo(-bw / 2, -bh * 0.76, -8, -bh * 0.8); x.lineTo(-8, -bh + 8); x.lineTo(8, -bh + 8); x.lineTo(8, -bh * 0.8); x.quadraticCurveTo(bw / 2, -bh * 0.76, bw / 2, -bh * 0.62); x.lineTo(bw / 2, 0); x.closePath(); }
+      x.fillStyle = 'rgba(225,240,255,0.35)'; bp(); x.fill();
+      x.save(); bp(); x.clip(); x.fillStyle = L[1]; x.globalAlpha = s.liq ? 0.85 : 0.6; x.fillRect(-bw, -bh * 0.66, bw * 2, bh); x.restore();
+      x.strokeStyle = INK; x.lineWidth = 2.5; bp(); x.stroke();
+      rr(x, -9, -bh + 1, 18, 10, 3, '#2a2a30', INK, 1.5);
+      rr(x, -bw / 2 + 5, -bh * 0.45, bw - 10, bh * 0.22, 3, '#fff6fa', INK, 1.2);
+      text(x, 'SHOT', 0, -bh * 0.45 + bh * 0.11 + 1, 10, '#a0105a', 'center', 'middle');
+      x.restore();
+      if (s.hold) { var sx0 = b.x + b.w / 2 + tdx + Math.sin(0.9) * (b.h - 8), sy0 = b.y + b.h + tdy - Math.cos(0.9) * (b.h - 8); x.strokeStyle = L[0]; x.lineWidth = 3; x.beginPath(); x.moveTo(sx0, sy0); x.quadraticCurveTo(G.cx, sy0, G.cx, ly); x.stroke(); }
+      if (s.v === 0) text(x, '長おし', b.x + b.w / 2, b.y - 2, 12, '#ff4fa0', 'center');
+      rr(x, B.x + 6, g.a.btn.y - 2, 104, 36, 8, '#f0b820', '#ffffff', 2.5); text(x, 'ボーナス！', B.x + 58, g.a.btn.y + 17, 14, '#3a1a0a', 'center', 'middle');
+      text(x, 'はなすと提供', B.x + B.w - 8, g.a.btn.y + 22, 10, '#d8c8e8', 'right', 'middle');
+    },
+    down: function (T, px, py, api, B) {
+      var g = this.geo(B);
+      if (hit({ x: g.bottle.x - 10, y: g.bottle.y - 10, w: g.bottle.w + 20, h: g.bottle.h + 20 }, px, py) || hit({ x: g.glass.cx - 40, y: g.glass.bot - g.glass.h - 10, w: 80, h: g.glass.h + 10 }, px, py)) { T.s.hold = true; api.pour(true, 'sour'); }
+    },
+    up: function (T, api) {
+      var s = T.s, c = C.shot;
+      if (!s.hold) return;
+      s.hold = false; api.pour(false);
+      if (s.v < 0.03) { s.v = 0; return; }
+      if (s.v >= c.great[0] && s.v <= c.great[1]) api.finish(T, 'great', 'クイッと一杯！');
+      else if (s.v >= c.good[0] && s.v <= c.good[1]) api.finish(T, 'good', s.v < c.great[0] ? 'ちょっと少なめ' : 'ぎりぎり！');
+      else api.finish(T, 'fail', '少なすぎ…');
+    }
+  };
+
+  // ---------------- 内勤さんの皿洗い（お通し10回ごとに発生） ----------------
+  D.dish = {
+    name: '皿洗い', icon: 'dish', staff: true, scoreKey: 'dish',
+    how: ['スポンジでお皿をごしごし（指でなでなで）', '10まい洗ったら完了！（パソコンはクリックでもOK）'],
+    init: function (T) { T.s = { washed: 0, prog: 0, last: null, sp: null, bubbles: [], done: [] }; },
+    update: function (T, dt, api) {
+      var s = T.s;
+      s.bubbles = s.bubbles.filter(function (b) { b.t += dt; return b.t < 0.8; });
+      s.done = s.done.filter(function (d) { d.t += dt; return d.t < 0.6; });
+      if (s.washed >= C.dish.plates && !s.fin) { s.fin = true; api.finish(T, 'great', 'お皿、ぴかぴか！'); }
+    },
+    geo: function (B) {
+      var a = areas(B), M = a.M;
+      return { a: a, sink: { x: M.x + 14, y: M.y + 30, w: M.w - 92, h: M.h - 40 }, rack: { x: M.x + M.w - 66, y: M.y + 30, w: 58, h: M.h - 40 } };
+    },
+    draw: function (x, T, B, t) {
+      var g = this.geo(B), s = T.s, k = g.sink, n = C.dish.plates;
+      // シンク
+      rr(x, k.x - 6, k.y - 6, k.w + 12, k.h + 12, 10, '#b8c0cc', INK, 2.5);
+      rr(x, k.x, k.y, k.w, k.h, 6, '#6a8aa8', INK, 1.5);
+      // 沈んでいるお皿
+      var left = n - s.washed, cx = k.x + k.w / 2;
+      for (var i = left - 1; i >= 0; i--) {
+        var py = k.y + k.h - 22 - i * 5, px = cx + ((i * 37) % 9) - 4;
+        ellp(x, px, py, 40, 11, '#e8eef4', INK, 1.2); ellp(x, px, py - 1, 25, 6, '#d0d8e0');
+        if (i === left - 1) {
+          var dirt = 1 - s.prog;
+          x.globalAlpha = dirt; ellp(x, px - 10, py - 1, 6, 2.4, '#a8783a'); ellp(x, px + 9, py + 1, 5, 2, '#b88a4a'); ellp(x, px + 2, py - 3, 3, 1.4, '#906030'); x.globalAlpha = 1;
+        } else { ellp(x, px - 8, py - 1, 5, 2, 'rgba(168,120,58,0.8)'); }
+      }
+      // 水
+      x.fillStyle = 'rgba(150,200,240,0.35)'; x.fillRect(k.x + 2, k.y + 14, k.w - 4, k.h - 16);
+      for (var w = 0; w < 4; w++) { x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(k.x + 10 + w * 30 + Math.sin(t * 2 + w) * 4, k.y + 20 + w * 9); x.lineTo(k.x + 26 + w * 30 + Math.sin(t * 2 + w) * 4, k.y + 20 + w * 9); x.stroke(); }
+      // あわ
+      s.bubbles.forEach(function (b) { var p = b.t / 0.8; x.globalAlpha = 1 - p; ellp(x, b.x, b.y - p * 14, b.r * (1 + p * 0.5), b.r * (1 + p * 0.5), 'rgba(255,255,255,0.85)', '#c8dcf0', 0.8); x.globalAlpha = 1; });
+      // 水切りかご（洗ったお皿）
+      var r = g.rack;
+      for (var j = 0; j < s.washed; j++) ellp(x, r.x + 8 + j * 4.6, r.y + r.h - 42, 3, 24, '#ffffff', '#8a9aaa', 1.2);
+      rr(x, r.x, r.y + r.h - 30, r.w, 30, 4, 'rgba(216,220,228,0.9)', INK, 2);
+      for (var rl = 1; rl < 4; rl++) { x.strokeStyle = '#9aa2ae'; x.lineWidth = 1; x.beginPath(); x.moveTo(r.x + rl * r.w / 4, r.y + r.h - 28); x.lineTo(r.x + rl * r.w / 4, r.y + r.h - 2); x.stroke(); }
+      s.done.forEach(function (d) { var p = d.t / 0.6; x.globalAlpha = 1 - p; text(x, 'キュッ', r.x + r.w / 2, r.y + r.h - 78 - p * 12, 11, '#9ae8ff', 'center', 'middle'); x.globalAlpha = 1; });
+      text(x, 'あと ' + left + ' まい', k.x + k.w + 6, k.y - 14, 12, '#ffe07a', 'right', 'middle');
+      // スポンジを持った手（内勤さん）
+      var sp = s.sp || { x: cx + 30, y: k.y + 30 };
+      ellp(x, sp.x + 14, sp.y + 14, 13, 9, '#f8d8c0', INK, 1.5);
+      rr(x, sp.x - 16, sp.y - 10, 30, 18, 4, '#f6e05a', INK, 1.5);
+      rr(x, sp.x - 16, sp.y - 10, 30, 6, 3, '#5ac85a', INK, 1.2);
+      if (s.washed === 0 && s.prog === 0) text(x, 'ごしごし！', cx, k.y + 40, 13, '#ff4fa0', 'center', 'middle', '#1a1028');
+      // メーター
+      var by = g.a.btn.y + 8;
+      text(x, '洗ったお皿', B.x + 8, by + 10, 11, '#ffc2d6');
+      for (var q = 0; q < n; q++) ellp(x, B.x + 80 + q * 13, by + 6, 5, 3, q < s.washed ? '#ffffff' : '#4a3a5a', '#8a7a9a', 1);
+    },
+    rub: function (T, px, py, api, B, click) {
+      var g = this.geo(B), s = T.s, k = g.sink;
+      s.sp = { x: px, y: py };
+      if (s.washed >= C.dish.plates) return;
+      if (!hit({ x: k.x - 10, y: k.y - 10, w: k.w + 20, h: k.h + 20 }, px, py)) { s.last = null; return; }
+      var d = click ? 0 : (s.last ? Math.hypot(px - s.last.x, py - s.last.y) : 0);
+      s.prog += click ? C.dish.click : d / C.dish.perPlate;
+      if ((click || d > 3) && Math.random() < (click ? 1 : d / 30)) s.bubbles.push({ x: px + (Math.random() - 0.5) * 20, y: py, r: 2 + Math.random() * 3, t: 0 });
+      while (s.prog >= 1 && s.washed < C.dish.plates) { s.prog -= 1; s.washed++; s.done.push({ t: 0 }); api.sfx('clink'); }
+      s.last = { x: px, y: py };
+    },
+    down: function (T, px, py, api, B) { T.s.last = null; this.rub(T, px, py, api, B, true); },
+    move: function (T, px, py, api, B) { this.rub(T, px, py, api, B, false); },
+    up: function (T) { T.s.last = null; }
+  };
+
+  // ---------------- ボードゲーム：犬さがし ----------------
+  // 左と右に7ひきずつ。1しゅるいだけ左右おなじワンちゃんがいる（同じ絵）。どちらかをタップで大成功
+  var DOG_SHAPES = ['pointy', 'poodle', 'floppy', 'fold'];
+  var DOG_COLS = [['#fbf8f2', '#f0e4d4', '#e8d8c4'], ['#a8602a', '#d8a070', '#7a4018'], ['#3a3034', '#6a5a60', '#1e181a'], ['#e8b050', '#f6d8a0', '#b88028'], ['#9aa0a8', '#d0d4da', '#6a7078']];
+  function drawDog(x, cx, cy, sz, kind) {
+    var sh = DOG_SHAPES[kind % 4], C3 = DOG_COLS[Math.floor(kind / 4)], fur = C3[0], muz = C3[1], ear = C3[2];
+    var r = sz / 2;
+    x.save(); x.translate(cx, cy);
+    x.lineWidth = 1.4; x.strokeStyle = INK;
+    function el(ex, ey, rx, ry, f, rot) { x.beginPath(); x.ellipse(ex, ey, rx, ry, rot || 0, 0, PI * 2); x.fillStyle = f; x.fill(); x.stroke(); }
+    if (sh === 'pointy') { [-1, 1].forEach(function (d) { x.beginPath(); x.moveTo(d * r * 0.25, -r * 0.6); x.lineTo(d * r * 0.85, -r * 1.05); x.lineTo(d * r * 0.85, -r * 0.2); x.closePath(); x.fillStyle = ear; x.fill(); x.stroke(); }); }
+    if (sh === 'floppy') { el(-r * 0.85, r * 0.05, r * 0.3, r * 0.62, ear, 0.25); el(r * 0.85, r * 0.05, r * 0.3, r * 0.62, ear, -0.25); }
+    if (sh === 'poodle') { el(-r * 0.85, r * 0.1, r * 0.36, r * 0.44, ear); el(r * 0.85, r * 0.1, r * 0.36, r * 0.44, ear); el(0, -r * 0.75, r * 0.45, r * 0.3, fur); }
+    el(0, 0, r * 0.82, r * 0.78, fur);
+    if (sh === 'fold') { el(-r * 0.62, -r * 0.55, r * 0.26, r * 0.18, ear, -0.6); el(r * 0.62, -r * 0.55, r * 0.26, r * 0.18, ear, 0.6); }
+    el(0, r * 0.32, r * 0.42, r * 0.3, sh === 'fold' && kind >= 8 && kind < 12 ? muz : (sh === 'fold' ? '#3a3034' : muz));
+    x.fillStyle = INK;
+    x.beginPath(); x.arc(-r * 0.32, -r * 0.08, r * 0.1, 0, PI * 2); x.fill();
+    x.beginPath(); x.arc(r * 0.32, -r * 0.08, r * 0.1, 0, PI * 2); x.fill();
+    x.beginPath(); x.ellipse(0, r * 0.22, r * 0.13, r * 0.09, 0, 0, PI * 2); x.fill();
+    if (kind % 3 === 0) { x.fillStyle = '#ff7a9a'; x.beginPath(); x.ellipse(0, r * 0.5, r * 0.09, r * 0.12, 0, 0, PI * 2); x.fill(); }
+    x.restore();
+  }
+  K.drawDog = drawDog;
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  D.dogfind = {
+    name: '犬さがし', icon: 'dogfind',
+    how: ['左と右、どちらにもいるワンちゃんが1ぴきだけ', 'そのワンちゃんをタップ！ちがう子だと失敗'],
+    init: function (T) {
+      var kinds = shuffle(Array.from({ length: DOG_SHAPES.length * DOG_COLS.length }, function (_, i) { return i; })).slice(0, 13);
+      var common = kinds[0], csz = 0.82 + Math.random() * 0.3;
+      function side(list) {
+        var slots = shuffle([0, 1, 2, 3, 4, 5, 6]), rot = Math.random() * PI * 2;
+        return list.map(function (k, i) { return { kind: k, slot: slots[i], rot: rot, sz: k === common ? csz : 0.78 + Math.random() * 0.38 }; });
+      }
+      T.s = { common: common, L: side([common].concat(kinds.slice(1, 7))), R: side([common].concat(kinds.slice(7, 13))) };
+    },
+    geo: function (B) {
+      var a = areas(B), M = a.M, rad = Math.min(62, M.w / 4 - 3, M.h / 2 - 6), cy = M.y + M.h / 2 - 4;
+      return { a: a, rad: rad, L: { cx: a.cx - rad - 4, cy: cy }, R: { cx: a.cx + rad + 4, cy: cy } };
+    },
+    pos: function (c, rad, d) {
+      if (d.slot === 0) return { x: c.cx, y: c.cy };
+      var an = d.rot + (d.slot - 1) * PI / 3;
+      return { x: c.cx + Math.cos(an) * rad * 0.62, y: c.cy + Math.sin(an) * rad * 0.62 };
+    },
+    draw: function (x, T, B) {
+      var g = this.geo(B), s = T.s, self = this, base = g.rad * 0.5;
+      [['L', g.L], ['R', g.R]].forEach(function (pr) {
+        var c = pr[1];
+        ellp(x, c.cx, c.cy + 3, g.rad, g.rad, 'rgba(0,0,0,0.3)');
+        ellp(x, c.cx, c.cy, g.rad, g.rad, '#fff6fa', '#ff86b4', 3);
+        s[pr[0]].forEach(function (d) { var p = self.pos(c, g.rad, d); drawDog(x, p.x, p.y, base * d.sz, d.kind); });
+      });
+      text(x, 'おなじ子はどれ？', g.a.cx, g.a.btn.y + 18, 13, '#ffc2d6', 'center', 'middle');
+    },
+    down: function (T, px, py, api, B) {
+      var g = this.geo(B), s = T.s, self = this, best = null, bd = 1e9, base = g.rad * 0.5;
+      [['L', g.L], ['R', g.R]].forEach(function (pr) {
+        s[pr[0]].forEach(function (d) { var p = self.pos(pr[1], g.rad, d), dd = Math.hypot(px - p.x, py - p.y); if (dd < base * d.sz * 0.62 && dd < bd) { bd = dd; best = d; } });
+      });
+      if (!best) return;
+      if (best.kind === s.common) api.finish(T, 'great', 'みつけた！');
+      else api.finish(T, 'fail', 'ちがうワンちゃん…');
+    },
+    up: function () {}
+  };
+
   // 撮ったチェキ（少しのあいだ調理画面の上に出す）
   K.drawPhoto = function (x, B, ph, age) {
     var p = Math.min(1, age / 0.25), fade = age > 1.3 ? 1 - (age - 1.3) / 0.3 : 1;

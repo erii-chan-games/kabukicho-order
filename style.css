@@ -77,3 +77,6 @@ tr.em th, tr.em td { color: #ffe07a; font-size: 20px; }
 .menu .rare { color: #ffe07a; }
 #pic-erii { width: 90px; image-rendering: pixelated; }
 .lead2 { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: #e8e0f0; }
+
+#r-comment.big { color: #ffe07a; font-size: 15px; text-shadow: 0 0 8px rgba(255,120,180,0.8); }
+.menu .bonus { color: #9ae8ff; }

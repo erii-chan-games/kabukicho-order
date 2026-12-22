@@ -19,35 +19,42 @@
     firstCustomer: 0.6,                     // 最初のお客さんが来るまで
     noSpawnLast: 6,                         // のこりこの秒数になったら新しいお客さんは来ない
     // 注文の出やすさ（通常）
-    weights: { beer: 30, lemon: 16, midori: 10, oolong: 10, cheki: 7, cardgame: 6, hilo: 6 }, // お通しは、どのお客さんも最初に1回
+    // ボードゲーム（カード・ハイロー・犬さがし）は合計12のまま。ソフトドリンクはお酒より少なめ
+    weights: { beer: 30, lemon: 16, midori: 10, oolong: 10, greentea: 5, cola: 5, oolongtea: 5, cheki: 7, cardgame: 4, hilo: 4, dogfind: 4 }, // お通しは、どのお客さんも最初に1回
     rare: ['chacha', 'shar', 'champ', 'brandy'],
     rareWeights: { chacha: 1, shar: 1, champ: 1, brandy: 0.3 },   // ブランデーは超レア
     rareChance: 0.16, rareFrom: 10, maxRare: 1,
     kosaChance: 0.18,                       // サワー・ハイが「濃いめ」になる確率
     score: {
-      normal: { great: 100, good: 60, fail: -40, miss: 0 },   // miss=ハイローのはずれ・ひきわけ（マイナスなし）
-      rare: { great: 300, good: 180, fail: -80 },
-      superRare: { great: 400, good: 240, fail: -80 },   // ブランデー
-      expire: { normal: -30, rare: -60, otoshi: -120 }   // お通しを落とすとお客さんがブチギレて帰る
+      normal: { great: 120, good: 70, fail: -50, miss: 0 },   // miss=ハイローのはずれ・ひきわけ（マイナスなし）
+      rare: { great: 360, good: 220, fail: -100 },
+      superRare: { great: 480, good: 290, fail: -100 },   // ブランデー
+      shot: { great: 180, good: 110, fail: -50 },        // ボーナスのショット
+      dish: { great: 180, good: 110, fail: -50 },        // 皿洗い
+      expire: { normal: -40, rare: -70, otoshi: -150 }   // お通しを落とすとお客さんがブチギレて帰る
     },
     // シャンパン救済：この経過秒数の時点で、直前1分にシャンパン（ブランデー）が出ていなければ、次の注文を強制でシャンパンに
     champRescue: { at: [60, 120], window: 60, brandy: 0.08 },
     clearHeal: 2,                           // シャンパン・ブランデー以外を成功させると、ほかの注文の待ち時間がこれだけ（秒）回復
-    kosaBonus: 40,                          // 濃いめを成功させたときのボーナス
-    streak: { per: 20, max: 100 },          // てきぱきボーナス：同じメニュー連続 (n-1)×per、上限max
+    kosaBonus: 50,                          // 濃いめを成功させたときのボーナス
+    streak: { per: 25, max: 120 },          // てきぱきボーナス：同じメニュー連続 (n-1)×per、上限max
     walk: 64,                               // お客さんの歩く速さ（ドット/秒）
     beer: { rate: 0.42, great: [0.72, 0.80], good: [0.60, 0.72], minPour: 0.08, tilt: Math.PI / 4, upright: 0.8 }, // tilt=はじめのかたむき、upright=この量でまっすぐになる // 手をはなしたときの金色の量。0.80より上は泡があふれる
     sour: { rate: 0.34, tapMin: 0.02, great: 0.04, good: 0.09, serve: 0.90, full: 0.98 }, // serve以上ではなすと提供、full以上は「いれすぎ！」
     otoshi: { great: 5, good: [4, 6] },
     chacha: { drag: 1 / 650, click: 0.08, angerDrag: 1 / 240, angerClick: 0.22, angerDecay: 0.12 },
     shar: { great: [1.6, 2.4], good: [1.2, 2.8] },     // おしている秒数
-    champ: { corkHold: 0.8, glasses: [2, 4], rate: 0.55, great: [0.62, 0.92], good: [0.45, 0.98], ice2: 30 },   // ice2: 氷2このグラス1つごとの減点
-    cheki: { period: 0.85, blink: 0.2, late: 0.2 }
+    champ: { corkHold: 0.8, glasses: [2, 4], rate: 0.55, great: [0.62, 0.92], good: [0.45, 0.98], ice2: 35 },   // ice2: 氷2このグラス1つごとの減点
+    cheki: { period: 0.85, blink: 0.2, late: 0.2 },
+    soft: { rate: 0.34, tapMin: 0.02, serve: 0.90, full: 0.98 },       // ソフトドリンク：serve以上ではなすと提供、full以上は「いれすぎ！」
+    shot: { rate: 0.8, great: [0.75, 0.90], good: [0.60, 0.99] },      // ボーナスのショット（1秒ちょっとでいっぱい）
+    dish: { plates: 10, perPlate: 280, click: 0.17, every: 10 },        // 皿洗い：お通しをevery回出すごとに発生。指でなでた長さperPlateで1まい
+    shotEvery: 3                                                         // 3こ同時に出す・同じメニューを3れんぞくでショットが1つ追加
   };
   G.CFG = CFG;
   K.setConfig(CFG);
 
-  var SHORT = { beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロン', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
+  var SHORT = { greentea: '緑茶', cola: 'コーラ', oolongtea: 'ウーロン茶', shot: 'ショット', dish: '皿洗い', dogfind: '犬さがし', beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロン', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
   var SOURS = { lemon: 1, midori: 1, oolong: 1 };
 
   // ================= 画面 =================
@@ -96,7 +103,7 @@
   function reset(mode) {
     st.modeKey = mode; st.M = CFG.modes[mode];
     st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [];
-    st.lastChampAt = -999; st.lastCount = null; st.forceChamp = false; st.rescueIdx = 0;
+    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0;
     st.score = 0; st.left = st.M.time || CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
     st.stats = { great: 0, good: 0, fail: 0, expire: 0, served: 0 };
@@ -154,8 +161,8 @@
     A.sfx('bell');
     return true;
   }
-  function makeTask(c) {
-    var menu = c.orders ? pickMenu() : 'otoshi';
+  function makeTask(c, forced) {
+    var menu = forced || (c.orders ? pickMenu() : 'otoshi');
     c.orders = (c.orders || 0) + 1;
     var def = K.defs[menu];
     var life = def.rare ? CFG.life.rare : CFG.life.normal;
@@ -165,6 +172,40 @@
     c.task = T;
     st.tasks.push(T);
     A.sfx('tap', 0);
+  }
+  // スタッフのタスク（皿洗い）：お客さんはいない
+  function makeStaffTask(menu) {
+    var def = K.defs[menu];
+    var T = { id: uid++, menu: menu, def: def, seat: -1, cust: null, staff: true, life: 1, max: 1, born: st.elapsed };
+    def.init(T);
+    st.tasks.push(T);
+    A.sfx('tap', 0);
+    addPop(W / 2, CARD_Y + 24, menu === 'dish' ? 'お皿がたまってきた！' : '', '#9ae8ff', 12);
+  }
+  // 割りこみの注文（皿洗い・ショット）：カードに空きができたらすぐ入れる
+  function processQueue() {
+    for (var i = 0; i < st.queue.length && st.tasks.length < CFG.maxTasks; i++) {
+      var q = st.queue[i];
+      if (q.menu === 'dish') {
+        if (st.tasks.some(function (t) { return t.menu === 'dish'; })) continue;
+        makeStaffTask('dish');
+      } else {
+        var ok = function (c) { return c.state === 'sit' && !c.task && c.orders; };
+        var pool = q.cands.filter(ok);
+        if (!pool.length) pool = st.cust.filter(ok);
+        if (!pool.length) continue;
+        var c = pool[Math.floor(Math.random() * pool.length)];
+        makeTask(c, 'shot'); c.firstDrink = false;
+        addPop(V.seatX(c.seat), SHOP_Y + 26, 'ショット！', '#ffe07a', 11);
+      }
+      st.queue.splice(i, 1); i--;
+    }
+  }
+  function queueShot(cands) {
+    if (st.lastShotT === st.t) return;   // 同じしゅんかんに2つは積まない
+    st.lastShotT = st.t;
+    if (st.queue.filter(function (q) { return q.menu === 'shot'; }).length >= 2) return;
+    st.queue.push({ menu: 'shot', cands: cands.filter(Boolean) });
   }
   function leave(c, mood) {
     c.state = 'down'; c.t = 0; c.mood = mood; c.task = null;
@@ -213,8 +254,9 @@
       }
     });
     st.cust = st.cust.filter(function (c) { return c.state !== 'gone'; });
-    // 注文：お通しのあとの1杯目のドリンクがいちばん先（カードに空きがあればすぐ）
+    // 注文：割りこみ（皿洗い・ショット）→ お通しのあとの1杯目のドリンク → ほか（カードに空きがあればすぐ）
     if (st.mode === 'play') {
+      processQueue();
       st.cust.filter(function (c) { return c.state === 'sit' && !c.task && c.orderT <= 0; })
         .sort(function (a, b) { return (b.firstDrink ? 1 : 0) - (a.firstDrink ? 1 : 0); })
         .forEach(function (c) {
@@ -248,7 +290,7 @@
   function updateCast(dt) {
     var e = st.erii;
     var T = selTask();
-    e.tx = T ? Math.max(64, Math.min(224, V.seatX(T.seat))) : 150;
+    e.tx = T && !T.staff ? Math.max(64, Math.min(224, V.seatX(T.seat))) : 150;
     if (st.mode === 'title') e.tx = 140;
     var d = e.tx - e.x;
     if (Math.abs(d) > 1) { e.x += Math.sign(d) * Math.min(Math.abs(d), 46 * dt); e.walk += dt; } else e.walk = 0;
@@ -324,7 +366,11 @@
     if (grade === 'miss') { /* はずれてもマイナスなし、てきぱきもそのまま */ }
     else if (grade !== 'fail') {
       if (T.kosa) bonus = CFG.kosaBonus;
-      if (st.streak.menu === T.menu) st.streak.n++; else st.streak = { menu: T.menu, n: 1 };
+      if (st.streak.menu === T.menu) { st.streak.n++; st.streakCust.push(T.cust); } else { st.streak = { menu: T.menu, n: 1 }; st.streakCust = [T.cust]; }
+      // 同じメニュー3れんぞく（てきぱき2回）でショット
+      if (T.menu !== 'shot' && st.streak.n % CFG.shotEvery === 0) queueShot(st.streakCust.slice(-CFG.shotEvery));
+      // お通し10回ごとに皿洗い
+      if (T.menu === 'otoshi') { st.otoshiN++; if (st.otoshiN % CFG.dish.every === 0) st.queue.push({ menu: 'dish' }); }
       if (st.streak.n >= 2) teki = Math.min(CFG.streak.max, CFG.streak.per * (st.streak.n - 1));
       st.maxStreak = Math.max(st.maxStreak, st.streak.n);
     } else st.streak = { menu: null, n: 0 };
@@ -339,14 +385,17 @@
     if (teki) lines.push('てきぱき×' + st.streak.n + ' +' + teki);
     if (minus) lines.push(T.minus.label);
     if (st.flash && st.flash.t === 0 && st.flash.batch === st.t) {
-      var F = st.flash; F.grades.push(grade); F.gain += gain; F.lines = F.lines.concat(lines);
+      var F = st.flash; F.grades.push(grade); F.gain += gain; F.lines = F.lines.concat(lines); F.custs.push(T.cust);
+      // 3こ同時に出せたらショット
+      if (F.grades.length === CFG.shotEvery && F.grades.every(function (g) { return g === 'great' || g === 'good'; })) queueShot(F.custs);
       if (grade === 'fail' || F.grade === 'fail') F.note = 'うまくいかないのもあった…';
       else F.note = 'まとめて提供！';
       var order = { great: 3, good: 2, miss: 1.5, fail: 1 };
       F.grade = F.grades.reduce(function (a, b) { return order[a] <= order[b] ? a : b; });
-    } else st.flash = { grade: grade, grades: [grade], note: note, gain: gain, lines: lines, t: 0, name: T.def.name, batch: st.t };
+    } else st.flash = { grade: grade, grades: [grade], note: note, gain: gain, lines: lines, t: 0, name: T.def.name, batch: st.t, custs: [T.cust] };
     var c = T.cust;
-    addPop(V.seatX(T.seat), SHOP_Y + 38, (gain >= 0 ? '+' : '') + gain, gain >= 0 ? '#ffe07a' : '#ff7a8a', 12);
+    if (!T.staff) addPop(V.seatX(T.seat), SHOP_Y + 38, (gain >= 0 ? '+' : '') + gain, gain >= 0 ? '#ffe07a' : '#ff7a8a', 12);
+    else addPop(W / 2, CARD_Y + 24, (gain >= 0 ? '+' : '') + gain, '#ffe07a', 13);
     if (grade === 'great') { st.erii.joyT = 1.2; st.cast.forEach(function (k) { if (k.state === 'stay') k.joyT = 1; }); }
     // ふつうの注文を成功させると、ほかの注文の待ち時間がちょっと回復
     if (!T.def.party && (grade === 'great' || grade === 'good')) st.tasks.forEach(function (o) { if (o !== T && !o.done) o.life = Math.min(o.max, o.life + CFG.clearHeal); });
@@ -358,8 +407,9 @@
       st.cust.forEach(function (o) { if (o !== c && o.state === 'sit' && !o.fx && (grade === 'great' || Math.random() < 0.5)) { o.fx = { kind: 'joy', t: -Math.random() * 0.4 }; o.hearts = 1; } });
       if (grade === 'great') for (var q = 0; q < 46; q++) st.confetti.push({ x: rnd(10, W - 10), y: COOK_Y + rnd(-10, 30), vx: rnd(-30, 30), vy: rnd(-90, -20), r: rnd(0, 6.28), c: ['#ff4fa0', '#ffe07a', '#5ad8ff', '#8ad87a', '#ffffff'][q % 5], t: 0 });
     }
-    c.hearts = grade === 'great' ? 2 : (grade === 'good' ? 1 : 0);
     removeTask(T);
+    if (!c) return;   // 皿洗い（スタッフのタスク）
+    c.hearts = grade === 'great' ? 2 : (grade === 'good' ? 1 : 0);
     afterOrder(c, grade === 'fail' || grade === 'miss' ? 'sad' : 'joy', T.menu);
   }
   G._finish = function (T, g) { finish(T, g || 'great', ''); }; // テスト用
@@ -397,7 +447,7 @@
       if (st.mode !== 'play') return;
       if (y >= SHOP_Y && y < CARD_Y - 2) {
         var best = null, bd = 99;
-        st.tasks.forEach(function (T) { var d = Math.abs(V.seatX(T.seat) - x); if (d < 15 && d < bd) { bd = d; best = T; } });
+        st.tasks.forEach(function (T) { if (T.staff) return; var d = Math.abs(V.seatX(T.seat) - x); if (d < 15 && d < bd) { bd = d; best = T; } });
         if (best) select(best);
         ptr.target = null;
       } else if (y >= CARD_Y - 2 && y < CARD_Y + CARD_H + 2) {
@@ -478,7 +528,7 @@
       if (grp.length > 1) { var mx = Math.max.apply(null, grp.map(function (m) { return m.life; })); grp.forEach(function (m) { m.life = mx; m.max = Math.max(m.max, mx); }); }
       st.tasks.slice().forEach(function (T) {
         if (T.done) return;
-        T.life -= dt;
+        if (!T.staff) T.life -= dt;
         if (T.life <= 0) { expire(T); return; }
         if (T.def.update) T.def.update(T, dt, api, T === selT ? grp : null);
       });
@@ -713,9 +763,10 @@
 
   // ================= 結果 =================
   var RANKS = {
-    easy: [[0, '見習いさん'], [500, 'なれてきた店員さん'], [1000, 'たよれる店員さん'], [1600, 'リリロゼの看板店員'], [2200, 'てんてこまいマスター']],
-    busy: [[0, '見習いさん'], [800, 'なれてきた店員さん'], [1600, 'たよれる店員さん'], [2500, 'リリロゼの看板店員'], [3400, 'てんてこまいマスター']]
+    easy: [[0, '見習いさん'], [700, 'なれてきた店員さん'], [1500, 'たよれる店員さん'], [2300, 'リリロゼの看板店員'], [3200, 'てんてこまいマスター']],
+    busy: [[0, '見習いさん'], [1500, 'なれてきた店員さん'], [3500, 'たよれる店員さん'], [5500, 'リリロゼの看板店員'], [7500, 'てんてこまいマスター']]
   };
+  var BIG_DAY = 10000;   // これを超えたら「リリロゼ大繁盛の日！」
   function rankOf(mode, sc) { var r = RANKS[mode], out = r[0][1]; r.forEach(function (x) { if (sc >= x[0]) out = x[1]; }); return out; }
   function showResult() {
     A.sfx('result');
@@ -728,7 +779,10 @@
     $('r-expire').textContent = st.stats.expire;
     $('r-streak').textContent = st.maxStreak >= 2 ? st.maxStreak + 'れんぞく' : '-';
     $('r-score').textContent = st.score;
-    $('r-comment').textContent = 'きょうのあなたは「' + rankOf(st.modeKey, st.score) + '」';
+    var big = st.score >= BIG_DAY;
+    $('r-comment').textContent = big ? 'きょうは「リリロゼ大繁盛の日！」 上手すぎます！' : 'きょうのあなたは「' + rankOf(st.modeKey, st.score) + '」';
+    $('r-comment').className = big ? 'comment big' : 'comment';
+    if (big) setTimeout(function () { A.sfx('applause', 2); }, 400);
     $('r-best').textContent = nb ? 'ベストスコア更新！' : 'ベスト ' + best;
     hide('hud'); show('result');
   }
