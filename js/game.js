@@ -41,7 +41,7 @@
     otoshi: { great: 5, good: [4, 6] },
     chacha: { drag: 1 / 650, click: 0.08, angerDrag: 1 / 240, angerClick: 0.22, angerDecay: 0.12 },
     shar: { great: [1.6, 2.4], good: [1.2, 2.8] },     // おしている秒数
-    champ: { corkHold: 0.8, glasses: [2, 4], rate: 0.55, great: [0.70, 0.88], good: [0.55, 0.95] },
+    champ: { corkHold: 0.8, glasses: [2, 4], rate: 0.55, great: [0.62, 0.92], good: [0.45, 0.98], ice2: 30 },   // ice2: 氷2このグラス1つごとの減点
     cheki: { period: 0.85, blink: 0.2, late: 0.2 }
   };
   G.CFG = CFG;
@@ -96,7 +96,7 @@
   function reset(mode) {
     st.modeKey = mode; st.M = CFG.modes[mode];
     st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [];
-    st.lastChampAt = -999; st.forceChamp = false; st.rescueIdx = 0;
+    st.lastChampAt = -999; st.lastCount = null; st.forceChamp = false; st.rescueIdx = 0;
     st.score = 0; st.left = st.M.time || CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
     st.stats = { great: 0, good: 0, fail: 0, expire: 0, served: 0 };
@@ -328,7 +328,8 @@
       if (st.streak.n >= 2) teki = Math.min(CFG.streak.max, CFG.streak.per * (st.streak.n - 1));
       st.maxStreak = Math.max(st.maxStreak, st.streak.n);
     } else st.streak = { menu: null, n: 0 };
-    var gain = base + bonus + teki;
+    var minus = (grade === 'great' || grade === 'good') && T.minus ? T.minus.v : 0;
+    var gain = base + bonus + teki - minus;
     st.score = Math.max(0, st.score + gain);
     st.stats[grade] = (st.stats[grade] || 0) + 1; st.stats.served++;
     A.sfx(grade === 'great' ? 'great' : (grade === 'good' ? 'good' : (grade === 'miss' ? 'tap' : 'fail')));
@@ -336,6 +337,7 @@
     var lines = [];
     if (bonus) lines.push('濃いめボーナス +' + bonus);
     if (teki) lines.push('てきぱき×' + st.streak.n + ' +' + teki);
+    if (minus) lines.push(T.minus.label);
     if (st.flash && st.flash.t === 0 && st.flash.batch === st.t) {
       var F = st.flash; F.grades.push(grade); F.gain += gain; F.lines = F.lines.concat(lines);
       if (grade === 'fail' || F.grade === 'fail') F.note = 'うまくいかないのもあった…';
@@ -462,6 +464,8 @@
       st.left -= dt; st.elapsed += dt;
       checkChampRescue();
       if (!st.hurry && st.left <= 20) { st.hurry = true; A.bgmTempo(st.M.bpm + 14); }
+      // のこり10秒を切ったら1秒ごとにカウントの音
+      if (st.left < 10 && st.left > 0) { var cs = Math.floor(st.left); if (cs !== st.lastCount) { st.lastCount = cs; A.sfx('count', cs); } }
       // 来店
       st.spawnT -= dt;
       if (st.spawnT <= 0 && st.left > CFG.noSpawnLast) {
@@ -601,9 +605,50 @@
     }
   }
 
+  // 下画面のうすい背景：お店のメニュー表みたいな方眼地と、唐草のアーチ枠（描き起こし・一度だけ作っておく）
+  var cookBg = null;
+  function makeCookBg(B) {
+    var c = document.createElement('canvas'), k = R;
+    c.width = Math.ceil(B.w * k); c.height = Math.ceil(B.h * k);
+    var x = c.getContext('2d'); x.scale(k, k);
+    var w = B.w, h = B.h;
+    // 方眼
+    x.strokeStyle = 'rgba(255,214,228,0.07)'; x.lineWidth = 1;
+    for (var gx = 9; gx < w; gx += 18) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, h); x.stroke(); }
+    for (var gy = 9; gy < h; gy += 18) { x.beginPath(); x.moveTo(0, gy); x.lineTo(w, gy); x.stroke(); }
+    // アーチ枠（二重線）
+    var col = 'rgba(232,132,168,0.20)', m = 10, top = 34;
+    function arch(ins) {
+      var l = m + ins, r = w - m - ins, b = h - 8 - ins, t = top + ins, rad = (r - l) / 2;
+      x.beginPath(); x.moveTo(l, b); x.lineTo(l, t + rad * 0.55);
+      x.bezierCurveTo(l, t - rad * 0.15, r, t - rad * 0.15, r, t + rad * 0.55);
+      x.lineTo(r, b); x.closePath(); x.stroke();
+    }
+    x.strokeStyle = col; x.lineWidth = 2.2; arch(0); x.lineWidth = 1; arch(5);
+    // 唐草のうずまき
+    function curl(cx, cy, sc, flip, rot) {
+      x.save(); x.translate(cx, cy); x.rotate(rot || 0); x.scale(flip * sc, sc);
+      x.beginPath();
+      for (var a = 0; a <= Math.PI * 3.2; a += 0.15) { var rr2 = 2 + a * 2.1, px = Math.cos(a) * rr2, py = Math.sin(a) * rr2; if (a === 0) x.moveTo(px, py); else x.lineTo(px, py); }
+      x.stroke();
+      // 葉っぱ
+      x.beginPath(); x.moveTo(16, -6); x.quadraticCurveTo(26, -16, 34, -10); x.quadraticCurveTo(26, -4, 16, -6); x.fill();
+      x.beginPath(); x.moveTo(10, 14); x.quadraticCurveTo(20, 24, 30, 18); x.quadraticCurveTo(20, 12, 10, 14); x.fill();
+      x.restore();
+    }
+    x.strokeStyle = col; x.fillStyle = 'rgba(232,132,168,0.14)'; x.lineWidth = 1.6;
+    curl(m + 14, top + 26, 0.9, 1, -0.4); curl(w - m - 14, top + 26, 0.9, -1, 0.4);
+    curl(m + 12, h - 22, 0.8, 1, 0.6); curl(w - m - 12, h - 22, 0.8, -1, -0.6);
+    // てっぺんの小さな飾り
+    x.beginPath(); x.moveTo(w / 2, top - 8); x.lineTo(w / 2 + 5, top - 2); x.lineTo(w / 2, top + 4); x.lineTo(w / 2 - 5, top - 2); x.closePath(); x.fill();
+    return { c: c, w: B.w, h: B.h, k: k };
+  }
   function drawCook() {
     var B = cookBox();
-    rr(ctx, B.x, B.y, B.w, B.h, 8, '#2e1c3a', '#ff86b4', 2);
+    rr(ctx, B.x, B.y, B.w, B.h, 8, '#2e1c3a', null, 0);
+    if (!cookBg || cookBg.w !== B.w || cookBg.h !== B.h || cookBg.k !== R) { try { cookBg = makeCookBg(B); } catch (e) { cookBg = { c: null, w: B.w, h: B.h, k: R }; } }
+    if (cookBg.c) ctx.drawImage(cookBg.c, B.x, B.y, B.w, B.h);
+    rr(ctx, B.x, B.y, B.w, B.h, 8, null, '#ff86b4', 2);
     var T = selTask();
     if (st.mode === 'title') {
       text(ctx, 'カードをえらんで、注文をつくろう', B.x + B.w / 2, B.y + B.h / 2, 13, '#d8c8e8', 'center', 'middle');

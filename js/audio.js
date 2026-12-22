@@ -343,6 +343,10 @@
       case 'expire': sweep('triangle', 500, 180, t, 0.4, 0.1); break;
       case 'bonus': [84, 88, 91, 96].forEach(function (n, i) { pluck(t + i * 0.045, n, 0.06, sfxGain); }); break;
       case 'tick': pluck(t, 76, 0.1, sfxGain); break;
+      case 'count': // のこり10秒のカウント（のこり3秒からは高く）
+        if (arg <= 2) { osc('square', t, 88, 0.07, 0.07, sfxGain, { lp: 4000, rel: 0.05 }); osc('sine', t, 100, 0.06, 0.04, sfxGain, { rel: 0.05 }); }
+        else osc('square', t, 83, 0.05, 0.06, sfxGain, { lp: 3500, rel: 0.04 });
+        break;
       case 'go': pluck(t, 77, 0.1, sfxGain); pluck(t + 0.08, 81, 0.1, sfxGain); pluck(t + 0.16, 84, 0.12, sfxGain); break;
       case 'end':
         sweep('square', 1800, 1800, t, 0.12, 0.06); sweep('square', 1800, 1700, t + 0.16, 0.5, 0.06);

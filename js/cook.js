@@ -573,13 +573,13 @@
     how: function (T) {
       var s = T.s;
       if (s.phase === 'cork') return ['①せんを長おしして、ぬこう'];
-      if (s.phase === 'ice') return ['②トングをタップ：1回で氷1こ', 'グラスの数だけ！多すぎるとしっぱい'];
+      if (s.phase === 'ice') return ['②グラス（かトング）をタップで氷1こ', '2こでもOK（少し減点）、3こはしっぱい'];
       return ['③ビンを長おしで注ぐ（はなすと次のグラス）', 'ぜんぶちょうどいい量なら大成功'];
     },
     init: function (T) {
       var c = C.champ, n = c.glasses[0] + Math.floor(Math.random() * (c.glasses[1] - c.glasses[0] + 1));
-      T.s = { phase: 'cork', cork: 0, n: n, ice: 0, fills: [], cur: 0, hold: null, iceFly: [], corkFly: -1 };
-      for (var i = 0; i < n; i++) T.s.fills.push(0);
+      T.s = { phase: 'cork', cork: 0, n: n, iceN: [], fills: [], cur: 0, hold: null, iceFly: [], corkFly: -1 };
+      for (var i = 0; i < n; i++) { T.s.fills.push(0); T.s.iceN.push(0); }
     },
     update: function (T, dt, api) {
       var s = T.s;
@@ -614,7 +614,8 @@
         var lv = Math.min(1, s.fills[i]) * bh;
         x.fillStyle = '#8a1a3a'; x.fillRect(G.cx - 10, top + bh - lv, 20, lv);
         if (lv > 3) { x.fillStyle = '#e8a0b8'; x.fillRect(G.cx - 10, top + bh - lv, 20, 1.5); for (var bb = 0; bb < 3; bb++) ellp(x, G.cx - 3 + bb * 3, top + bh - ((t * 20 + bb * 7) % Math.max(1, lv)), 0.8, 0.8, '#f0b8c8'); }
-        if (s.ice > i && !s.iceFly.some(function (f) { return f.i === i; })) rr(x, G.cx - 4, top + bh - 10, 8, 8, 2, 'rgba(255,255,255,0.75)', '#8ab8d8', 1);
+        var nIce = s.iceN[i] - s.iceFly.filter(function (f) { return f.i === i; }).length;
+        for (var ic = 0; ic < nIce; ic++) rr(x, G.cx - 4 + (ic ? 1 : 0), top + bh - 10 - ic * 8, 8, 8, 2, 'rgba(255,255,255,0.75)', '#8ab8d8', 1);
         x.restore();
         x.strokeStyle = INK; x.lineWidth = 2;
         x.beginPath(); x.moveTo(G.cx - 9, top); x.lineTo(G.cx - 6, top + bh); x.lineTo(G.cx + 6, top + bh); x.lineTo(G.cx + 9, top); x.stroke();
@@ -701,16 +702,22 @@
       if (hit({ x: g.bottle.x - 8, y: g.bottle.y - 16, w: g.bottle.w + 16, h: g.bottle.h + 16 }, px, py)) {
         if (s.phase === 'cork') s.hold = 'cork';
         else if (s.phase === 'pour') { s.hold = 'pour'; api.pour(true, 'champ'); }
-        else api.hint('先にトングで氷を入れてね');
+        else api.hint('先にグラスに氷を入れてね');
         return;
       }
-      if (hit(g.tongs, px, py)) {
+      // 氷：グラスをタップするとそのグラスに1こ。トングをタップすると、まだ注いでいないグラスに順番に1こ
+      var target = -1;
+      for (var gi = s.cur; gi < s.n; gi++) { var GP = this.glassPos(g, s.n, gi); if (hit({ x: GP.cx - 15, y: GP.bot - GP.h - 12, w: 30, h: GP.h + 14 }, px, py)) target = gi; }
+      if (target < 0 && hit(g.tongs, px, py)) {
+        for (var lv = 0; lv < 3 && target < 0; lv++) for (var gj = s.cur; gj < s.n; gj++) if (s.iceN[gj] === lv) { target = gj; break; }
+      }
+      if (target >= 0) {
         if (s.phase === 'cork') { api.hint('先にせんをぬいてね'); return; }
-        s.ice++;
+        s.iceN[target]++;
         api.sfx('ice');
-        if (s.ice > s.n) { api.finish(T, 'fail', '氷を入れすぎ！'); return; }
-        s.iceFly.push({ t: 0, i: s.ice - 1 });
-        if (s.ice === s.n) s.phase = 'pour';
+        if (s.iceN[target] > 2) { api.finish(T, 'fail', '氷を入れすぎ！'); return; }
+        s.iceFly.push({ t: 0, i: target });
+        if (s.phase === 'ice' && s.iceN.every(function (k) { return k > 0; })) s.phase = 'pour';
       }
     },
     up: function (T, api) {
@@ -724,6 +731,8 @@
             var c = C.champ;
             var allGreat = s.fills.every(function (f) { return f >= c.great[0] && f <= c.great[1]; });
             var allGood = s.fills.every(function (f) { return f >= c.good[0] && f <= c.good[1]; });
+            var two = s.iceN.filter(function (k) { return k >= 2; }).length;
+            if (two && (allGreat || allGood)) T.minus = { v: two * c.ice2, label: '氷2こ×' + two + ' −' + two * c.ice2 };
             if (allGreat) api.finish(T, 'great', 'カンパーイ！');
             else if (allGood) api.finish(T, 'good', 'ちょっとバラつき');
             else api.finish(T, 'fail', '量がバラバラ…');
@@ -739,7 +748,7 @@
     how: function (T) {
       var s = T.s;
       if (s.phase === 'cork') return ['①ティアラ（せん）を長おしして、ぬこう'];
-      if (s.phase === 'ice') return ['②トングをタップ：1回で氷1こ', 'グラスの数だけ！多すぎるとしっぱい'];
+      if (s.phase === 'ice') return ['②グラス（かトング）をタップで氷1こ', '2こでもOK（少し減点）、3こはしっぱい'];
       return ['③ボトルを長おしで注ぐ（はなすと次のグラス）', 'ぜんぶちょうどいい量なら大成功'];
     },
     geo: function (B) {
@@ -757,7 +766,8 @@
       x.fillStyle = 'rgba(230,246,255,0.3)'; x.fillRect(G.cx - 15, top, 30, G.h);
       var ly = this.liquidTop(G, s.fills[i]);
       if (s.fills[i] > 0) { x.fillStyle = '#c87a2a'; x.fillRect(G.cx - 15, ly, 30, G.bot - ly); x.fillStyle = '#e8a860'; x.fillRect(G.cx - 15, ly, 30, 1.5); }
-      if (s.ice > i && !s.iceFly.some(function (f) { return f.i === i; })) rr(x, G.cx - 5, G.bot - 17, 10, 10, 2, 'rgba(255,255,255,0.75)', '#8ab8d8', 1);
+      var nIce2 = s.iceN[i] - s.iceFly.filter(function (f) { return f.i === i; }).length;
+      for (var ic2 = 0; ic2 < nIce2; ic2++) rr(x, G.cx - 5 + (ic2 ? 2 : 0), G.bot - 17 - ic2 * 9, 10, 10, 2, 'rgba(255,255,255,0.75)', '#8ab8d8', 1);
       x.restore();
       x.strokeStyle = INK; x.lineWidth = 2;
       x.beginPath(); x.moveTo(G.cx - tw, top); x.lineTo(G.cx - bw, G.bot - 6); x.lineTo(G.cx + bw, G.bot - 6); x.lineTo(G.cx + tw, top); x.stroke();
