@@ -30,6 +30,8 @@
       superRare: { great: 400, good: 240, fail: -80 },   // ブランデー
       expire: { normal: -30, rare: -60, otoshi: -120 }   // お通しを落とすとお客さんがブチギレて帰る
     },
+    // シャンパン救済：この経過秒数の時点で、直前1分にシャンパン（ブランデー）が出ていなければ、次の注文を強制でシャンパンに
+    champRescue: { at: [60, 120], window: 60, brandy: 0.08 },
     clearHeal: 2,                           // シャンパン・ブランデー以外を成功させると、ほかの注文の待ち時間がこれだけ（秒）回復
     kosaBonus: 40,                          // 濃いめを成功させたときのボーナス
     streak: { per: 20, max: 100 },          // てきぱきボーナス：同じメニュー連続 (n-1)×per、上限max
@@ -94,6 +96,7 @@
   function reset(mode) {
     st.modeKey = mode; st.M = CFG.modes[mode];
     st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [];
+    st.lastChampAt = -999; st.forceChamp = false; st.rescueIdx = 0;
     st.score = 0; st.left = st.M.time || CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
     st.stats = { great: 0, good: 0, fail: 0, expire: 0, served: 0 };
@@ -116,7 +119,13 @@
   };
 
   // ================= お客さん =================
+  function partyOn() { return st.tasks.some(function (t) { return t.def.party; }); }
   function pickMenu() {
+    // シャンパン救済（すでにシャンパンかブランデーが出ていればしない。ほかのレアがいても出す）
+    if (st.forceChamp) {
+      st.forceChamp = false;
+      if (!partyOn()) return Math.random() < CFG.champRescue.brandy ? 'brandy' : 'champ';
+    }
     var rareOn = st.tasks.filter(function (t) { return t.def.rare; }).length;
     // 同じレアは同時に2つ出さない
     var rareOk = CFG.rare.filter(function (k) { return !st.tasks.some(function (t) { return t.menu === k; }); });
@@ -151,6 +160,7 @@
     var def = K.defs[menu];
     var life = def.rare ? CFG.life.rare : CFG.life.normal;
     var T = { id: uid++, menu: menu, def: def, seat: c.seat, cust: c, life: life, max: life, kosa: !!SOURS[menu] && Math.random() < CFG.kosaChance, born: st.elapsed };
+    if (def.party) { st.lastChampAt = st.elapsed; st.forceChamp = false; }
     def.init(T);
     c.task = T;
     st.tasks.push(T);
@@ -170,6 +180,17 @@
     else if (c.done + c.strikes >= c.want) leave(c, c.strikes ? 'idle' : 'joy');
     else if (menu === 'otoshi') { c.orderT = 0; c.firstDrink = true; addPop(V.seatX(c.seat), SHOP_Y + 30, 'ドリンクは？', '#ffffff', 9); } // お通しのあとすぐ1杯目
     else c.orderT = rnd(st.M.next[0], st.M.next[1]);  // 出してから次の注文まで（秒、モードごと）
+  }
+  // 1分・2分の時点で、直前1分にシャンパンがなければ次の注文をシャンパンに
+  function checkChampRescue() {
+    var cr = CFG.champRescue;
+    if (st.rescueIdx >= cr.at.length || st.elapsed < cr.at[st.rescueIdx]) return;
+    st.rescueIdx++;
+    if (st.left <= CFG.noSpawnLast || partyOn() || st.elapsed - st.lastChampAt < cr.window) return;
+    st.forceChamp = true;
+    // 注文のないお客さん（お通しはもう出した人）がいれば、すぐ注文してもらう
+    var c = st.cust.filter(function (o) { return o.state === 'sit' && !o.task && o.orders; }).sort(function (a, b) { return a.orderT - b.orderT; })[0];
+    if (c) c.orderT = Math.min(c.orderT, 0.3);
   }
   function updateCustomers(dt) {
     st.cust.forEach(function (c) {
@@ -439,6 +460,7 @@
     if (st.mode === 'play') {
       st.goT = (st.goT || 0) + dt;
       st.left -= dt; st.elapsed += dt;
+      checkChampRescue();
       if (!st.hurry && st.left <= 20) { st.hurry = true; A.bgmTempo(st.M.bpm + 14); }
       // 来店
       st.spawnT -= dt;
