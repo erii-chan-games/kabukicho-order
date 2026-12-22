@@ -606,8 +606,8 @@
         x.save(); x.beginPath(); x.moveTo(G.cx - 9, top); x.lineTo(G.cx + 9, top); x.lineTo(G.cx + 6, top + bh); x.lineTo(G.cx - 6, top + bh); x.closePath(); x.clip();
         x.fillStyle = 'rgba(230,246,255,0.3)'; x.fillRect(G.cx - 10, top, 20, bh);
         var lv = Math.min(1, s.fills[i]) * bh;
-        x.fillStyle = '#f6e6a0'; x.fillRect(G.cx - 10, top + bh - lv, 20, lv);
-        if (lv > 3) { x.fillStyle = '#fffaf0'; x.fillRect(G.cx - 10, top + bh - lv, 20, 2); }
+        x.fillStyle = '#8a1a3a'; x.fillRect(G.cx - 10, top + bh - lv, 20, lv);
+        if (lv > 3) { x.fillStyle = '#e8a0b8'; x.fillRect(G.cx - 10, top + bh - lv, 20, 1.5); for (var bb = 0; bb < 3; bb++) ellp(x, G.cx - 3 + bb * 3, top + bh - ((t * 20 + bb * 7) % Math.max(1, lv)), 0.8, 0.8, '#f0b8c8'); }
         if (s.ice > i && !s.iceFly.some(function (f) { return f.i === i; })) rr(x, G.cx - 4, top + bh - 10, 8, 8, 2, 'rgba(255,255,255,0.75)', '#8ab8d8', 1);
         x.restore();
         x.strokeStyle = INK; x.lineWidth = 2;
@@ -618,13 +618,38 @@
       var tilt = 0;
       x.save(); x.translate(b.x + b.w / 2, b.y + b.h); x.rotate(tilt);
       var bw = b.w, bh2 = b.h;
-      x.fillStyle = '#2e5a32'; x.strokeStyle = INK; x.lineWidth = 2.5;
-      x.beginPath(); x.moveTo(-bw / 2, 0); x.lineTo(-bw / 2, -bh2 * 0.55); x.quadraticCurveTo(-bw / 2, -bh2 * 0.72, -7, -bh2 * 0.78); x.lineTo(-7, -bh2 + 12); x.lineTo(7, -bh2 + 12); x.lineTo(7, -bh2 * 0.78); x.quadraticCurveTo(bw / 2, -bh2 * 0.72, bw / 2, -bh2 * 0.55); x.lineTo(bw / 2, 0); x.closePath(); x.fill(); x.stroke();
-      rr(x, -bw / 2 + 4, -bh2 * 0.42, bw - 8, bh2 * 0.22, 3, '#fff6d8', INK, 1.5);
-      text(x, '★', 0, -bh2 * 0.31 + 4, 12, '#c8902a', 'center');
-      rr(x, -8, -bh2 + 12, 16, 22, 2, '#f2c14e', INK, 1.5);
+      // お店のオリシャン：くすんだローズピンクのボトル、キルト模様、緑の首とピンクの封
+      function bottlePath() { x.beginPath(); x.moveTo(-bw / 2, 0); x.lineTo(-bw / 2, -bh2 * 0.55); x.quadraticCurveTo(-bw / 2, -bh2 * 0.72, -7, -bh2 * 0.78); x.lineTo(-7, -bh2 + 12); x.lineTo(7, -bh2 + 12); x.lineTo(7, -bh2 * 0.78); x.quadraticCurveTo(bw / 2, -bh2 * 0.72, bw / 2, -bh2 * 0.55); x.lineTo(bw / 2, 0); x.closePath(); }
+      x.fillStyle = '#b04a62'; bottlePath(); x.fill();
+      x.save(); bottlePath(); x.clip();
+      x.fillStyle = '#2e4a2e'; x.fillRect(-10, -bh2, 20, bh2 * 0.17);               // 緑の首
+      x.fillStyle = '#f2c8d6'; x.fillRect(-10, -bh2 * 0.84, 20, bh2 * 0.1);         // ピンクの封
+      x.strokeStyle = 'rgba(80,10,30,0.35)'; x.lineWidth = 1;                         // ひし形のキルト
+      for (var qd = -bh2; qd < bw + bh2; qd += 9) {
+        x.beginPath(); x.moveTo(-bw / 2 + qd, -bh2 * 0.72); x.lineTo(-bw / 2 + qd - bh2 * 0.3, -bh2 * 0.42); x.stroke();
+        x.beginPath(); x.moveTo(-bw / 2 + qd - bh2 * 0.3, -bh2 * 0.72); x.lineTo(-bw / 2 + qd, -bh2 * 0.42); x.stroke();
+      }
+      x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(-bw / 2 + 4, -bh2 * 0.7, 4, bh2 * 0.66);
+      x.restore();
+      x.strokeStyle = INK; x.lineWidth = 2.5; bottlePath(); x.stroke();
+      // 肩の黒いラベル（金の紋章）
+      x.fillStyle = '#1e1a1e'; x.beginPath(); x.moveTo(0, -bh2 * 0.78); x.lineTo(11, -bh2 * 0.72); x.lineTo(0, -bh2 * 0.66); x.lineTo(-11, -bh2 * 0.72); x.closePath(); x.fill();
+      x.strokeStyle = '#d8b050'; x.lineWidth = 1; x.stroke();
+      ellp(x, 0, -bh2 * 0.72, 3, 2.4, null, '#d8b050', 1);
+      // 胴のラベル（白バラとリボン）
+      var ly = -bh2 * 0.4, lh = bh2 * 0.26;
+      rr(x, -bw / 2 + 4, ly, bw - 8, lh, 3, '#7a2a3e', '#f2e6ea', 1.2);
+      x.fillStyle = '#a8343a'; x.fillRect(-bw / 2 + 7, ly + 3, bw - 14, lh * 0.4);
+      for (var ck = 0; ck < 4; ck++) { x.fillStyle = 'rgba(40,10,20,0.35)'; x.fillRect(-bw / 2 + 7 + ck * 7, ly + 3, 3, lh * 0.4); }
+      text(x, 'Lilly*', 0, ly + lh * 0.25 + 2, 7, '#ffffff', 'center', 'middle');
+      text(x, 'Roserium', 0, ly + lh * 0.5 + 2, 6, '#ffffff', 'center', 'middle');
+      [[-bw / 2 + 7, ly + 3], [bw / 2 - 7, ly + 4], [bw / 2 - 8, ly + lh - 5], [-bw / 2 + 7, ly + lh - 4]].forEach(function (rp) { ellp(x, rp[0], rp[1], 3.2, 3, '#ffffff', '#c8b0b8', 0.8); ellp(x, rp[0], rp[1], 1.2, 1.2, '#e8d8dc'); });
+      x.strokeStyle = '#f2e6ea'; x.lineWidth = 1.2;
+      x.beginPath(); x.ellipse(-4, ly + lh * 0.78, 4, 2.4, -0.3, 0, PI * 2); x.stroke();
+      x.beginPath(); x.ellipse(4, ly + lh * 0.78, 4, 2.4, 0.3, 0, PI * 2); x.stroke();
+      x.beginPath(); x.moveTo(-1, ly + lh * 0.8); x.lineTo(-5, ly + lh - 1); x.moveTo(1, ly + lh * 0.8); x.lineTo(5, ly + lh - 1); x.stroke();
       if (s.phase === 'cork') {
-        rr(x, -6, -bh2 + 2, 12, 12, 3, '#d8b080', INK, 1.5);
+        rr(x, -6, -bh2 + 2, 12, 12, 3, '#f2c8d6', INK, 1.5);
         if (s.cork > 0) { x.strokeStyle = '#ff4fa0'; x.lineWidth = 3; x.beginPath(); x.arc(0, -bh2 + 8, 13, -PI / 2, -PI / 2 + PI * 2 * Math.min(1, s.cork / C.champ.corkHold)); x.stroke(); }
       }
       x.restore();
@@ -633,7 +658,7 @@
       if (s.hold === 'pour') {
         var G2 = this.glassPos(g, s.n, s.cur), top2 = G2.bot - G2.h, lv2 = Math.min(1, s.fills[s.cur]) * G2.h * 0.62;
         var nx = b.x + b.w / 2 + 6, ny = b.y + 14;
-        x.strokeStyle = '#f6e6a0'; x.lineWidth = 3.5;
+        x.strokeStyle = '#a02848'; x.lineWidth = 3.5;
         x.beginPath(); x.moveTo(nx, ny); x.quadraticCurveTo(G2.cx, ny, G2.cx, top2 + G2.h * 0.62 - lv2); x.stroke();
       }
       // アイスペール＋トング
