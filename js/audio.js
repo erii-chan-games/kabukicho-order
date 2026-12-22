@@ -222,6 +222,18 @@
         [70, 74, 77, 82, 86, 89, 94].forEach(function (n, i) { pluck(t + i * 0.07, n, 0.08, sfxGain); });
         osc('square', t + 0.55, 94, 0.6, 0.05, sfxGain, { vib: true, lp: 3000 });
         break;
+      case 'applause': // 拍手（arg=2 大成功：クラッカー＋大きな拍手、arg=1 成功：ぱらぱら拍手）
+        var big = arg === 2, n = big ? 70 : 20, dur = big ? 2.4 : 1.3;
+        if (big) {
+          [0, 0.12].forEach(function (d) { nz(t + d, 0.09, 0.3, 'highpass', 1800, sfxGain); sweep('square', 1400, 300, t + d, 0.06, 0.05); });
+          [96, 100, 103, 108].forEach(function (nn, i) { pluck(t + 0.2 + i * 0.05, nn, 0.04, sfxGain); });
+        }
+        for (var ci = 0; ci < n; ci++) {
+          var ct = t + (big ? 0.15 : 0) + Math.pow(Math.random(), 1.4) * dur;
+          var cv = (big ? 0.09 : 0.07) * (1 - (ct - t) / (dur + 0.5)) * (0.6 + Math.random() * 0.5);
+          nz(ct, 0.035, Math.max(0.01, cv), 'bandpass', 900 + Math.random() * 1800, sfxGain);
+        }
+        break;
       case 'shutter': // カシャッ
         nz(t, 0.05, 0.25, 'highpass', 2500, sfxGain); nz(t + 0.07, 0.08, 0.2, 'bandpass', 1800, sfxGain);
         break;

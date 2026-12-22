@@ -76,7 +76,7 @@
   }
 
   // ================= 状態 =================
-  var st = { mode: 'title', t: 0, cust: [], tasks: [], cast: [], pops: [], sel: null, seats: [], door: 0 };
+  var st = { mode: 'title', confetti: [], t: 0, cust: [], tasks: [], cast: [], pops: [], sel: null, seats: [], door: 0 };
   G.state = function () { return st; };
   var uid = 1;
   function rnd(a, b) { return a + Math.random() * (b - a); }
@@ -94,7 +94,7 @@
     st.score = 0; st.left = CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
     st.stats = { great: 0, good: 0, fail: 0, expire: 0, served: 0 };
-    st.flash = null; st.photo = null; st.hint = null; st.hurry = false;
+    st.flash = null; st.photo = null; st.hint = null; st.hurry = false; st.confetti = [];
   }
 
   G.start = function (mode) {
@@ -293,6 +293,12 @@
     var c = T.cust;
     addPop(V.seatX(T.seat), SHOP_Y + 38, (gain >= 0 ? '+' : '') + gain, gain >= 0 ? '#ffe07a' : '#ff7a8a', 12);
     if (grade === 'great') { st.erii.joyT = 1.2; st.cast.forEach(function (k) { if (k.state === 'stay') k.joyT = 1; }); }
+    // シャンパンはお店じゅうで拍手
+    if (T.menu === 'champ' && grade !== 'fail') {
+      setTimeout(function () { A.sfx('applause', grade === 'great' ? 2 : 1); }, 150);
+      st.cust.forEach(function (o) { if (o !== c && o.state === 'sit' && !o.fx && (grade === 'great' || Math.random() < 0.5)) { o.fx = { kind: 'joy', t: -Math.random() * 0.4 }; o.hearts = 1; } });
+      if (grade === 'great') for (var q = 0; q < 46; q++) st.confetti.push({ x: rnd(10, W - 10), y: COOK_Y + rnd(-10, 30), vx: rnd(-30, 30), vy: rnd(-90, -20), r: rnd(0, 6.28), c: ['#ff4fa0', '#ffe07a', '#5ad8ff', '#8ad87a', '#ffffff'][q % 5], t: 0 });
+    }
     c.hearts = grade === 'great' ? 2 : (grade === 'good' ? 1 : 0);
     removeTask(T);
     afterOrder(c, grade === 'fail' ? 'sad' : 'joy');
@@ -380,6 +386,7 @@
     st.t += dt;
     updateCast(dt);
     st.pops = st.pops.filter(function (p) { p.t += dt; return p.t < 1.1; });
+    st.confetti = st.confetti.filter(function (p) { p.t += dt; p.vy += 120 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 6; return p.t < 2.2 && p.y < H; });
     if (st.flash) { st.flash.t += dt; if (st.flash.t > 1.1) st.flash = null; }
     if (st.photo) { st.photo.t += dt; if (st.photo.t > 1.6) st.photo = null; }
     if (st.hint) { st.hint.t += dt; if (st.hint.t > 1.4) st.hint = null; }
@@ -485,7 +492,7 @@
         if (selGrp.indexOf(Tt.id) >= 0) { TD.rect(x, sxx - 10, 39, 20, 1, '#ff4fa0'); TD.rect(x, sxx - 10, 61, 20, 1, '#ff4fa0'); }
         if (low) V.drop(x, sxx + 9, 56);
       }
-      if (c.fx && (c.state === 'sit' || c.state === 'down')) {
+      if (c.fx && c.fx.t >= 0 && (c.state === 'sit' || c.state === 'down')) {
         var yy2 = 56 - c.fx.t * 14;
         if (c.fx.kind === 'joy') { V.heart(x, sxx - 3, Math.round(yy2)); if (c.hearts > 1) V.heart(x, sxx + 5, Math.round(yy2 - 4)); }
         else if (c.fx.kind === 'mad') V.anger(x, sxx, Math.round(yy2));
@@ -575,6 +582,7 @@
     if (st.mode !== 'title' && st.streak && st.streak.n >= 2) { rr(ctx, 26, SHOP_Y + 114, 74, 15, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); text(ctx, 'てきぱき×' + st.streak.n, 63, SHOP_Y + 122, 10, '#ffe07a', 'center', 'middle'); }
     drawCards();
     drawCook();
+    st.confetti.forEach(function (p) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.min(1, 2.2 - p.t); ctx.fillStyle = p.c; ctx.fillRect(-2.5, -1.2, 5, 2.4); ctx.restore(); });
     st.pops.forEach(function (p) { ctx.globalAlpha = 1 - Math.max(0, p.t - 0.7) / 0.4; text(ctx, p.s, p.x, p.y - p.t * 18, p.size, p.col, 'center', 'middle', '#2a0a1e'); ctx.globalAlpha = 1; });
     if (st.mode === 'count') {
       var n = Math.ceil(st.cd);
