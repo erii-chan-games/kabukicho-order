@@ -800,6 +800,142 @@
     ellp(x, cx, cy - 1 * k, 2 * k, 2 * k, '#fff2c0');
   }
 
+  // ⑪ カードあわせ（お店のボードゲーム）：場と同じ色か同じ数字のカードを出す
+  var CCOL = [['赤', '#e0242c'], ['青', '#2a6ad8'], ['緑', '#2a9a4a'], ['黄', '#f0b820']];
+  function colorCard(x, cx, cy, w, h, c, n, up) {
+    rr(x, cx - w / 2 + 2, cy - h / 2 + 3, w, h, 6, 'rgba(0,0,0,0.3)');
+    rr(x, cx - w / 2, cy - h / 2 - (up ? 6 : 0), w, h, 6, '#ffffff', INK, 2);
+    rr(x, cx - w / 2 + 4, cy - h / 2 + 4 - (up ? 6 : 0), w - 8, h - 8, 4, CCOL[c][1]);
+    text(x, String(n), cx, cy + 2 - (up ? 6 : 0), Math.round(h * 0.45), '#ffffff', 'center', 'middle', INK);
+    text(x, String(n), cx - w / 2 + 9, cy - h / 2 + 13 - (up ? 6 : 0), 10, '#ffffff', 'center', 'middle');
+  }
+  D.cardgame = {
+    name: 'カードあわせ', icon: 'cardgame',
+    how: ['場のカードと同じ色か、同じ数字のカードを出そう', 'ちがうカードを出すと失敗'],
+    init: function (T) {
+      var top = { c: Math.floor(Math.random() * 4), n: Math.floor(Math.random() * 10) }, hand = [];
+      var ok = function (k) { return k.c === top.c || k.n === top.n; };
+      var good = 1 + (Math.random() < 0.35 ? 1 : 0), tries = 0;
+      while (hand.length < 5 && tries < 500) {
+        tries++;
+        var k = { c: Math.floor(Math.random() * 4), n: Math.floor(Math.random() * 10) };
+        if (hand.some(function (h) { return h.c === k.c && h.n === k.n; }) || (k.c === top.c && k.n === top.n)) continue;
+        var cnt = hand.filter(ok).length;
+        if (ok(k) ? cnt < good : hand.length - cnt < 5 - good) hand.push(k);
+      }
+      for (var i = hand.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), tmp = hand[i]; hand[i] = hand[j]; hand[j] = tmp; }
+      T.s = { top: top, hand: hand, play: -1, t: 0 };
+    },
+    update: function (T, dt, api) {
+      var s = T.s;
+      if (s.play >= 0) { s.t += dt; if (s.t > 0.45) { var k = s.hand[s.play], ok = k.c === s.top.c || k.n === s.top.n; s.play = -2; api.finish(T, ok ? 'great' : 'fail', ok ? 'ナイス！' : 'そのカードは出せない…'); } }
+    },
+    geo: function (B) {
+      var a = areas(B), M = a.M, cx = a.cx;
+      var cw = 44, ch = 64, hand = [];
+      for (var i = 0; i < 5; i++) hand.push({ cx: cx + (i - 2) * 50, cy: M.y + M.h - ch / 2 - 4, w: cw, h: ch });
+      return { a: a, top: { cx: cx, cy: M.y + 46, w: 52, h: 76 }, hand: hand };
+    },
+    draw: function (x, T, B, t) {
+      var g = this.geo(B), s = T.s;
+      // 山札と場
+      rr(x, g.top.cx - 86, g.top.cy - 34, 46, 68, 6, '#3a2a5a', '#ffffff', 2);
+      text(x, '★', g.top.cx - 63, g.top.cy, 18, '#ffe07a', 'center', 'middle');
+      colorCard(x, g.top.cx, g.top.cy, g.top.w, g.top.h, s.top.c, s.top.n);
+      text(x, '場のカード', g.top.cx + 56, g.top.cy - 22, 10, '#d8c8e8', 'left', 'middle');
+      text(x, CCOL[s.top.c][0] + 'の ' + s.top.n, g.top.cx + 56, g.top.cy - 6, 13, '#ffffff', 'left', 'middle');
+      s.hand.forEach(function (k, i) {
+        if (i === s.play && s.t > 0) {
+          var p = Math.min(1, s.t / 0.3), H = g.hand[i];
+          colorCard(x, H.cx + (g.top.cx - H.cx) * p, H.cy + (g.top.cy - H.cy) * p, H.w, H.h, k.c, k.n);
+          return;
+        }
+        if (i === s.play) return;
+        var H2 = g.hand[i];
+        colorCard(x, H2.cx, H2.cy, H2.w, H2.h, k.c, k.n, false);
+      });
+      text(x, 'てふだ（タップして出す）', B.x + 10, g.a.btn.y + 22, 11, '#d8c8e8', 'left', 'middle');
+    },
+    down: function (T, px, py, api, B) {
+      var g = this.geo(B), s = T.s;
+      if (s.play !== -1) return;
+      g.hand.forEach(function (H, i) { if (hit({ x: H.cx - H.w / 2 - 2, y: H.cy - H.h / 2 - 4, w: H.w + 4, h: H.h + 8 }, px, py)) { s.play = i; s.t = 0; api.sfx('tap', 2); } });
+    },
+    up: function () {}
+  };
+
+  // ⑫ ハイロー：伏せたカードは表のカードより大きい？小さい？（はずれてもマイナスなし）
+  var RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  var SUIT = [['♠', INK], ['♥', '#e0242c'], ['♦', '#e0242c'], ['♣', INK]];
+  function playCard(x, cx, cy, w, h, r, su, back, flip) {
+    var sx = flip == null ? 1 : Math.abs(Math.cos(flip * PI));
+    if (flip != null && flip < 0.5) back = true;
+    x.save(); x.translate(cx, cy); x.scale(Math.max(0.05, sx), 1);
+    rr(x, -w / 2 + 2, -h / 2 + 3, w, h, 6, 'rgba(0,0,0,0.3)');
+    if (back) {
+      rr(x, -w / 2, -h / 2, w, h, 6, '#ffffff', INK, 2);
+      rr(x, -w / 2 + 4, -h / 2 + 4, w - 8, h - 8, 4, '#a8343a');
+      x.save(); x.beginPath(); x.rect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 8); x.clip();
+      x.strokeStyle = 'rgba(255,255,255,0.4)'; x.lineWidth = 1;
+      for (var d = -h; d < w + h; d += 8) { x.beginPath(); x.moveTo(-w / 2 + 4 + d, -h / 2 + 4); x.lineTo(-w / 2 + 4 + d - h, h / 2 - 4); x.stroke(); }
+      x.restore();
+      text(x, '?', 0, 2, 28, '#ffffff', 'center', 'middle', INK);
+    } else {
+      rr(x, -w / 2, -h / 2, w, h, 6, '#ffffff', INK, 2);
+      text(x, RANK[r], -w / 2 + 10, -h / 2 + 13, 13, SUIT[su][1], 'center', 'middle');
+      text(x, SUIT[su][0], -w / 2 + 10, -h / 2 + 27, 11, SUIT[su][1], 'center', 'middle');
+      text(x, RANK[r], 0, 4, 34, SUIT[su][1], 'center', 'middle');
+      text(x, SUIT[su][0], w / 2 - 10, h / 2 - 12, 14, SUIT[su][1], 'center', 'middle');
+    }
+    x.restore();
+  }
+  D.hilo = {
+    name: 'ハイロー', icon: 'hilo',
+    how: ['ふせたカードは、表のカードより大きい？小さい？', 'あたれば点数、はずれてもマイナスなし'],
+    init: function (T) {
+      T.s = { open: 2 + Math.floor(Math.random() * 11), hid: 1 + Math.floor(Math.random() * 13), su1: Math.floor(Math.random() * 4), su2: Math.floor(Math.random() * 4), pick: null, t: 0 };
+    },
+    update: function (T, dt, api) {
+      var s = T.s;
+      if (!s.pick) return;
+      s.t += dt;
+      if (s.t > 1.0 && !s.done) {
+        s.done = true;
+        if (s.hid === s.open) api.finish(T, 'miss', '同じ数字…ひきわけ');
+        else if ((s.hid > s.open) === (s.pick === 'hi')) api.finish(T, 'great', 'あたり！');
+        else api.finish(T, 'miss', 'はずれ…でもセーフ');
+      }
+    },
+    geo: function (B) {
+      var a = areas(B), M = a.M, cx = a.cx, cy = M.y + M.h / 2 - 6;
+      return { a: a, open: { cx: cx - 30, cy: cy }, hid: { cx: cx + 30, cy: cy },
+        hi: { x: B.x + 6, y: cy - 34, w: 58, h: 68 }, lo: { x: B.x + B.w - 64, y: cy - 34, w: 58, h: 68 } };
+    },
+    draw: function (x, T, B, t) {
+      var g = this.geo(B), s = T.s;
+      playCard(x, g.open.cx, g.open.cy, 50, 76, s.open, s.su1, false);
+      playCard(x, g.hid.cx, g.hid.cy, 50, 76, s.hid, s.su2, !s.pick, s.pick ? Math.min(1, s.t / 0.5) : null);
+      text(x, '表', g.open.cx, g.open.cy + 56, 11, '#d8c8e8', 'center');
+      text(x, 'ふせたカード', g.hid.cx, g.hid.cy + 56, 11, '#d8c8e8', 'center');
+      [['hi', 'HIGH', '大きい', '#e0242c', '▲'], ['lo', 'LOW', '小さい', '#2a6ad8', '▼']].forEach(function (b) {
+        var r = g[b[0]], on = s.pick === b[0], dim = s.pick && !on;
+        rr(x, r.x + 2, r.y + 3, r.w, r.h, 8, dim ? 'rgba(0,0,0,0.2)' : '#2a0a1e');
+        rr(x, r.x, r.y, r.w, r.h, 8, dim ? '#5a4a6a' : b[3], '#ffffff', on ? 3 : 2);
+        text(x, b[4], r.x + r.w / 2, r.y + 17, 14, '#ffffff', 'center', 'middle');
+        text(x, b[1], r.x + r.w / 2, r.y + 36, 15, '#ffffff', 'center', 'middle');
+        text(x, b[2], r.x + r.w / 2, r.y + 54, 10, '#ffffff', 'center', 'middle');
+      });
+      text(x, '表は2〜Q、ふせたカードはA〜K', B.x + B.w / 2, g.a.btn.y + 22, 11, '#d8c8e8', 'center', 'middle');
+    },
+    down: function (T, px, py, api, B) {
+      var g = this.geo(B), s = T.s;
+      if (s.pick) return;
+      if (hit(g.hi, px, py)) s.pick = 'hi'; else if (hit(g.lo, px, py)) s.pick = 'lo';
+      if (s.pick) { s.t = 0; api.sfx('tap', 4); }
+    },
+    up: function () {}
+  };
+
   // ⑨ チェキ撮影
   var POSES = [
     { id: 'heart', name: 'ハート' }, { id: 'peace', name: 'ピース' },

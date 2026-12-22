@@ -39,6 +39,15 @@
       poly(x, [4, 1.5, 7, 3.2, 4, 4.5], '#ff86b4'); poly(x, [10, 1.5, 7, 3.2, 10, 4.5], '#ff86b4');
       rect(x, 5, 7, 1, 1, '#1b1418'); rect(x, 8, 7, 1, 1, '#1b1418'); rect(x, 6.5, 9, 1, 1, '#1b1418');
     },
+    cardgame: function (x) {
+      x.save(); x.translate(5, 8); x.rotate(-0.3); rect(x, -3.5, -5, 7, 10, '#ffffff'); rect(x, -2.5, -4, 5, 8, '#2a6ad8'); x.restore();
+      x.save(); x.translate(9, 7); x.rotate(0.25); rect(x, -3.5, -5, 7, 10, '#ffffff'); rect(x, -2.5, -4, 5, 8, '#e0242c'); rect(x, -0.5, -2, 1.5, 4, '#ffffff'); x.restore();
+    },
+    hilo: function (x) {
+      rect(x, 1, 2, 7, 10, '#ffffff'); rect(x, 2, 3, 1.5, 2, '#e0242c'); rect(x, 3.5, 6, 2, 3, '#e0242c');
+      rect(x, 6, 3, 7, 10, '#a8343a'); rect(x, 7, 4, 5, 8, '#c8505a');
+      poly(x, [11, 0, 13.5, 2.5, 8.5, 2.5], '#f0b820');
+    },
     brandy: function (x) {
       ell(x, 3.5, 6, 1.6, 2.6, '#eceaf2'); ell(x, 10.5, 6, 1.6, 2.6, '#eceaf2');
       ell(x, 7, 5, 3.6, 3.4, '#f8f6fc');

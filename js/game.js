@@ -19,13 +19,13 @@
     firstCustomer: 0.6,                     // 最初のお客さんが来るまで
     noSpawnLast: 6,                         // のこりこの秒数になったら新しいお客さんは来ない
     // 注文の出やすさ（通常）
-    weights: { beer: 30, lemon: 16, midori: 10, oolong: 10, cheki: 7 }, // お通しは、どのお客さんも最初に1回
+    weights: { beer: 30, lemon: 16, midori: 10, oolong: 10, cheki: 7, cardgame: 6, hilo: 6 }, // お通しは、どのお客さんも最初に1回
     rare: ['chacha', 'shar', 'champ', 'brandy'],
     rareWeights: { chacha: 1, shar: 1, champ: 1, brandy: 0.3 },   // ブランデーは超レア
     rareChance: 0.16, rareFrom: 10, maxRare: 1,
     kosaChance: 0.18,                       // サワー・ハイが「濃いめ」になる確率
     score: {
-      normal: { great: 100, good: 60, fail: -40 },
+      normal: { great: 100, good: 60, fail: -40, miss: 0 },   // miss=ハイローのはずれ・ひきわけ（マイナスなし）
       rare: { great: 300, good: 180, fail: -80 },
       superRare: { great: 400, good: 240, fail: -80 },   // ブランデー
       expire: { normal: -30, rare: -60, otoshi: -120 }   // お通しを落とすとお客さんがブチギレて帰る
@@ -44,7 +44,7 @@
   G.CFG = CFG;
   K.setConfig(CFG);
 
-  var SHORT = { beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロン', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー' };
+  var SHORT = { beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロン', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
   var SOURS = { lemon: 1, midori: 1, oolong: 1 };
 
   // ================= 画面 =================
@@ -299,7 +299,8 @@
     A.pour(false);
     var kind = T.def.rare ? 'rare' : 'normal';
     var base = CFG.score[T.def.scoreKey || kind][grade], bonus = 0, teki = 0;
-    if (grade !== 'fail') {
+    if (grade === 'miss') { /* はずれてもマイナスなし、てきぱきもそのまま */ }
+    else if (grade !== 'fail') {
       if (T.kosa) bonus = CFG.kosaBonus;
       if (st.streak.menu === T.menu) st.streak.n++; else st.streak = { menu: T.menu, n: 1 };
       if (st.streak.n >= 2) teki = Math.min(CFG.streak.max, CFG.streak.per * (st.streak.n - 1));
@@ -307,8 +308,8 @@
     } else st.streak = { menu: null, n: 0 };
     var gain = base + bonus + teki;
     st.score = Math.max(0, st.score + gain);
-    st.stats[grade]++; st.stats.served++;
-    A.sfx(grade === 'great' ? 'great' : (grade === 'good' ? 'good' : 'fail'));
+    st.stats[grade] = (st.stats[grade] || 0) + 1; st.stats.served++;
+    A.sfx(grade === 'great' ? 'great' : (grade === 'good' ? 'good' : (grade === 'miss' ? 'tap' : 'fail')));
     if (teki) setTimeout(function () { A.sfx('bonus'); }, 180);
     var lines = [];
     if (bonus) lines.push('濃いめボーナス +' + bonus);
@@ -317,7 +318,7 @@
       var F = st.flash; F.grades.push(grade); F.gain += gain; F.lines = F.lines.concat(lines);
       if (grade === 'fail' || F.grade === 'fail') F.note = 'うまくいかないのもあった…';
       else F.note = 'まとめて提供！';
-      var order = { great: 3, good: 2, fail: 1 };
+      var order = { great: 3, good: 2, miss: 1.5, fail: 1 };
       F.grade = F.grades.reduce(function (a, b) { return order[a] <= order[b] ? a : b; });
     } else st.flash = { grade: grade, grades: [grade], note: note, gain: gain, lines: lines, t: 0, name: T.def.name, batch: st.t };
     var c = T.cust;
@@ -333,7 +334,7 @@
     }
     c.hearts = grade === 'great' ? 2 : (grade === 'good' ? 1 : 0);
     removeTask(T);
-    afterOrder(c, grade === 'fail' ? 'sad' : 'joy', T.menu);
+    afterOrder(c, grade === 'fail' || grade === 'miss' ? 'sad' : 'joy', T.menu);
   }
   G._finish = function (T, g) { finish(T, g || 'great', ''); }; // テスト用
   function expire(T) {
@@ -600,8 +601,8 @@
     if (st.flash) {
       var f = st.flash, al = f.t < 0.8 ? 1 : 1 - (f.t - 0.8) / 0.3, sc = f.t < 0.12 ? 0.6 + f.t / 0.12 * 0.4 : 1;
       ctx.save(); ctx.globalAlpha = Math.max(0, al);
-      var label = { great: '大成功！', good: '成功', fail: '失敗…', expire: '時間切れ…' }[f.grade];
-      var col = { great: '#ffe07a', good: '#9ae8ff', fail: '#ff8a9a', expire: '#c8b8d8' }[f.grade];
+      var label = { great: '大成功！', good: '成功', fail: '失敗…', expire: '時間切れ…', miss: 'ざんねん' }[f.grade];
+      var col = { great: '#ffe07a', good: '#9ae8ff', fail: '#ff8a9a', expire: '#c8b8d8', miss: '#c8b8d8' }[f.grade];
       var cy = B.y + 70;
       ctx.translate(B.x + B.w / 2, cy); ctx.scale(sc, sc);
       text(ctx, label, 0, 0, 30, col, 'center', 'middle', '#3a0a2a');
