@@ -1,0 +1,633 @@
+// game.js : ゲーム本体（来店・タスクカード・調理画面・時間切れ・スコア）
+(function () {
+  'use strict';
+  var TD = window.TD, S = TD.S, V = TD.V, A = TD.A, K = TD.K;
+  var G = (TD.G = {});
+
+  // ================= 設定（ここをいじると遊びごこちが変わります） =================
+  var CFG = {
+    time: 120,                 // 制限時間（秒）
+    modes: {
+      easy: { name: 'ゆったり平日のリリロゼ', short: 'ゆったり平日', gap: [6.5, 9.5], bpm: 128 },
+      busy: { name: 'いそがし華金休日のリリロゼ', short: 'いそがし華金', gap: [3.2, 5.0], bpm: 144 }
+    },
+    life: { normal: 24, rare: 40 },        // 注文が消えるまでの秒数
+    firstCustomer: 0.6,                     // 最初のお客さんが来るまで
+    noSpawnLast: 6,                         // のこりこの秒数になったら新しいお客さんは来ない
+    // 注文の出やすさ（通常）
+    weights: { beer: 30, lemon: 16, otoshi: 14, midori: 10, oolong: 10, cheki: 7 },
+    rare: ['chacha', 'shar', 'champ'],
+    rareChance: 0.16, rareFrom: 10, maxRare: 1,
+    kosaChance: 0.18,                       // サワー・ハイが「濃いめ」になる確率
+    score: {
+      normal: { great: 100, good: 60, fail: -40 },
+      rare: { great: 300, good: 180, fail: -80 },
+      expire: { normal: -30, rare: -60 }
+    },
+    kosaBonus: 40,                          // 濃いめを成功させたときのボーナス
+    streak: { per: 20, max: 100 },          // てきぱきボーナス：同じメニュー連続 (n-1)×per、上限max
+    walk: 64,                               // お客さんの歩く速さ（ドット/秒）
+    beer: { rate: 0.42, great: [0.75, 0.85], good: [0.70, 0.90] },
+    sour: { rate: 0.34, tapMin: 0.02, great: 0.04, good: 0.09 },
+    otoshi: { great: 5, good: [4, 6] },
+    chacha: { drag: 1 / 650, click: 0.08, angerDrag: 1 / 240, angerClick: 0.22, angerDecay: 0.12 },
+    shar: { great: [2.6, 3.4], good: [2.0, 4.0] },
+    champ: { corkHold: 0.8, glasses: [2, 4], rate: 0.55, great: [0.70, 0.88], good: [0.55, 0.95] },
+    cheki: { period: 0.85, blink: 0.2, late: 0.2 }
+  };
+  G.CFG = CFG;
+  K.setConfig(CFG);
+
+  var SHORT = { beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロン', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン' };
+  var SOURS = { lemon: 1, midori: 1, oolong: 1 };
+
+  // ================= 画面 =================
+  var W = 270, H = 520;
+  var HUD_H = 20, SHOP_Y = 20, CARD_Y = 155, CARD_H = 48, COOK_Y = 207;
+  var R = 2;
+  var $ = function (id) { return document.getElementById(id); };
+  var cv = $('game'), ctx = cv.getContext('2d');
+  var shopBuf = null, sx = null;
+  var FONT = K.FONT, text = K.text, rr = K.rr;
+
+  function cookBox() { return { x: 4, y: COOK_Y, w: W - 8, h: H - COOK_Y - 6 }; }
+  function slotRect(i) { return { x: 24 + i * 50, y: CARD_Y, w: 46, h: CARD_H }; }
+
+  var view = { x: 0, y: 0, s: 1 };
+  function resize() {
+    var iw = window.innerWidth || 390, ih = window.innerHeight || 844;
+    var nh = Math.round(W * ih / iw);
+    H = Math.max(470, Math.min(540, nh));
+    var scale = Math.min(iw / W, ih / H);
+    var dpr = window.devicePixelRatio || 1;
+    R = Math.max(2, Math.min(3, Math.round(scale * dpr)));
+    cv.width = W * R; cv.height = H * R;
+    var cw = Math.floor(W * scale), ch = Math.floor(H * scale);
+    var offX = Math.floor((iw - cw) / 2), offY = Math.floor((ih - ch) / 2);
+    cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+    cv.style.left = offX + 'px'; cv.style.top = offY + 'px';
+    view = { x: offX, y: offY, s: scale };
+    var ds = document.documentElement.style;
+    ds.setProperty('--gw', cw + 'px'); ds.setProperty('--gx', offX + 'px'); ds.setProperty('--gy', offY + 'px');
+  }
+
+  // ================= 状態 =================
+  var st = { mode: 'title', t: 0, cust: [], tasks: [], cast: [], pops: [], sel: null, seats: [null, null, null, null, null], door: 0 };
+  G.state = function () { return st; };
+  var uid = 1;
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function lsGet(k, d) { try { var v = window.localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
+  function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+
+  function initCast() {
+    st.erii = { x: 150, tx: 150, walk: 0, joyT: 0 };
+    st.cast = S.CASTS.map(function (c, i) { return { i: i, state: 'off', timer: 2 + i * 5 + Math.random() * 4, x: V.STAFF_X, tx: 0, walk: 0, joyT: 0 }; });
+  }
+
+  function reset(mode) {
+    st.modeKey = mode; st.M = CFG.modes[mode];
+    st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [null, null, null, null, null];
+    st.score = 0; st.left = CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
+    st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
+    st.stats = { great: 0, good: 0, fail: 0, expire: 0, served: 0 };
+    st.flash = null; st.photo = null; st.hint = null; st.hurry = false;
+  }
+
+  G.start = function (mode) {
+    reset(mode);
+    st.mode = 'count'; st.cd = 3.0; st.lastCd = 4;
+    hide('title'); hide('result'); show('hud');
+    A.bgmTempo(st.M.bpm);
+    if (!A.muted()) A.bgmStart(true);
+  };
+  G.toTitle = function () {
+    endHold();
+    st.mode = 'title'; st.cust = []; st.tasks = []; st.sel = null; st.seats = [null, null, null, null, null]; st.flash = null; st.photo = null;
+    hide('result'); hide('hud'); show('title');
+    refreshBest();
+    A.bgmTempo(CFG.modes.easy.bpm);
+  };
+
+  // ================= お客さん =================
+  function pickMenu() {
+    var rareOn = st.tasks.filter(function (t) { return t.def.rare; }).length + st.cust.filter(function (c) { return c.state !== 'sit' && c.state !== 'gone' && c.state !== 'out' && c.state !== 'down' && K.defs[c.menu].rare; }).length;
+    if (st.elapsed > CFG.rareFrom && rareOn < CFG.maxRare && Math.random() < CFG.rareChance) return CFG.rare[Math.floor(Math.random() * CFG.rare.length)];
+    var tot = 0, k;
+    for (k in CFG.weights) tot += CFG.weights[k];
+    var r = Math.random() * tot;
+    for (k in CFG.weights) { r -= CFG.weights[k]; if (r <= 0) return k; }
+    return 'beer';
+  }
+  function spawnCustomer() {
+    var free = [];
+    for (var i = 0; i < 5; i++) if (!st.seats[i]) free.push(i);
+    if (!free.length) return false;
+    var seat = free[Math.floor(Math.random() * free.length)];
+    var look = S.randomLook();
+    var menu = pickMenu();
+    var c = { id: uid++, look: look, spr: S.personSprites(look), seat: seat, x: V.DOOR_X, state: 'in', t: 0, menu: menu, kosa: SOURS[menu] && Math.random() < CFG.kosaChance, mood: 'idle', hops: 0 };
+    st.seats[seat] = c;
+    st.cust.push(c);
+    A.sfx('bell');
+    return true;
+  }
+  function makeTask(c) {
+    var def = K.defs[c.menu];
+    var life = def.rare ? CFG.life.rare : CFG.life.normal;
+    var T = { id: uid++, menu: c.menu, def: def, seat: c.seat, cust: c, life: life, max: life, kosa: !!c.kosa, born: st.elapsed };
+    def.init(T);
+    c.task = T;
+    st.tasks.push(T);
+    A.sfx('tap', 0);
+  }
+  function leave(c, mood) {
+    c.state = 'down'; c.t = 0; c.mood = mood; c.task = null;
+    c.moodT = 0;
+  }
+  function updateCustomers(dt) {
+    st.cust.forEach(function (c) {
+      c.t += dt;
+      var sx2 = V.seatX(c.seat);
+      if (c.state === 'in') {
+        c.x = Math.min(sx2, c.x + CFG.walk * dt);
+        if (c.x >= sx2) { c.state = 'hop'; c.t = 0; }
+      } else if (c.state === 'hop') {
+        if (c.t >= 0.35) { c.state = 'sit'; c.t = 0; makeTask(c); }
+      } else if (c.state === 'down') {
+        c.moodT += dt;
+        if (c.t >= 0.6) { c.state = 'out'; c.t = 0; if (st.seats[c.seat] === c) st.seats[c.seat] = null; }
+      } else if (c.state === 'out') {
+        c.x -= CFG.walk * 1.1 * dt;
+        if (c.x <= V.DOOR_X) c.state = 'gone';
+      }
+    });
+    st.cust = st.cust.filter(function (c) { return c.state !== 'gone'; });
+    // 入口のドア
+    var near = st.cust.some(function (c) { return (c.state === 'in' || c.state === 'out') && c.x < 34; });
+    st.door += ((near ? 1 : 0) - st.door) * Math.min(1, dt * 10);
+  }
+
+  // ================= キャスト =================
+  function updateCast(dt) {
+    var e = st.erii;
+    var T = selTask();
+    e.tx = T ? Math.max(64, Math.min(224, V.seatX(T.seat))) : 150;
+    if (st.mode === 'title') e.tx = 140;
+    var d = e.tx - e.x;
+    if (Math.abs(d) > 1) { e.x += Math.sign(d) * Math.min(Math.abs(d), 46 * dt); e.walk += dt; } else e.walk = 0;
+    e.joyT = Math.max(0, e.joyT - dt);
+    var onStage = st.cast.filter(function (c) { return c.state !== 'off'; }).length;
+    st.cast.forEach(function (c) {
+      c.joyT = Math.max(0, c.joyT - dt);
+      if (c.state === 'off') {
+        c.timer -= dt;
+        if (c.timer <= 0) {
+          if (onStage >= 2) { c.timer = 3; return; }
+          c.state = 'enter'; c.x = V.STAFF_X; onStage++;
+          var tries = 0;
+          do { c.tx = rnd(70, 222); tries++; } while (tries < 8 && (Math.abs(c.tx - e.tx) < 26 || st.cast.some(function (o) { return o !== c && o.state !== 'off' && Math.abs(o.tx - c.tx) < 24; })));
+        }
+      } else if (c.state === 'enter' || c.state === 'exit') {
+        var tx = c.state === 'enter' ? c.tx : V.STAFF_X;
+        var dd = tx - c.x;
+        if (Math.abs(dd) > 1) { c.x += Math.sign(dd) * Math.min(Math.abs(dd), 40 * dt); c.walk += dt; }
+        else if (c.state === 'enter') { c.state = 'stay'; c.timer = rnd(6, 14); c.walk = 0; }
+        else { c.state = 'off'; c.timer = rnd(5, 15); c.walk = 0; }
+      } else if (c.state === 'stay') {
+        c.timer -= dt;
+        if (c.timer <= 0) { c.state = 'exit'; }
+      }
+    });
+  }
+
+  // ================= タスク =================
+  function selTask() { if (!st.sel) return null; for (var i = 0; i < st.tasks.length; i++) if (st.tasks[i].id === st.sel) return st.tasks[i]; return null; }
+  G.selTask = selTask;
+  // まとめてつくれる注文（ビール・お通し）のグループ
+  function group(T) {
+    if (!T || !T.def.batch) return T ? [T] : [];
+    var others = st.tasks.filter(function (x) { return x !== T && !x.done && x.menu === T.menu; }).sort(function (a, b) { return a.life - b.life; }).slice(0, T.def.batch - 1);
+    return [T].concat(others).sort(function (a, b) { return a.seat - b.seat; });
+  }
+  G.group = group;
+  function select(T) {
+    var cur = selTask();
+    if (cur === T) return;
+    endHold();
+    st.sel = T ? T.id : null;
+    if (T) A.sfx('select');
+  }
+  function removeTask(T) {
+    st.tasks = st.tasks.filter(function (x) { return x !== T; });
+    if (st.sel === T.id) {
+      st.sel = null;
+      // 同じメニューがあれば自動でつぎへ
+      if (!T.def.rare) {
+        var next = st.tasks.filter(function (x) { return x.menu === T.menu; }).sort(function (a, b) { return a.life - b.life; })[0];
+        if (next) st.sel = next.id;
+      }
+    }
+  }
+  function addPop(x, y, s, col, size) { st.pops.push({ x: x, y: y, s: s, col: col, size: size || 12, t: 0 }); }
+
+  var api = {
+    finish: function (T, grade, note) { finish(T, grade, note); },
+    pour: function (on, kind) { A.pour(on, kind); },
+    sfx: function (n, a) { A.sfx(n, a); },
+    hint: function (s) { st.hint = { s: s, t: 0 }; A.sfx('tap', -12); },
+    photo: function (ph) { st.photo = { ph: ph, t: 0 }; }
+  };
+
+  function finish(T, grade, note) {
+    if (T.done) return;
+    T.done = true;
+    A.pour(false);
+    var kind = T.def.rare ? 'rare' : 'normal';
+    var base = CFG.score[kind][grade], bonus = 0, teki = 0;
+    if (grade !== 'fail') {
+      if (T.kosa) bonus = CFG.kosaBonus;
+      if (st.streak.menu === T.menu) st.streak.n++; else st.streak = { menu: T.menu, n: 1 };
+      if (st.streak.n >= 2) teki = Math.min(CFG.streak.max, CFG.streak.per * (st.streak.n - 1));
+      st.maxStreak = Math.max(st.maxStreak, st.streak.n);
+    } else st.streak = { menu: null, n: 0 };
+    var gain = base + bonus + teki;
+    st.score = Math.max(0, st.score + gain);
+    st.stats[grade]++; st.stats.served++;
+    A.sfx(grade === 'great' ? 'great' : (grade === 'good' ? 'good' : 'fail'));
+    if (teki) setTimeout(function () { A.sfx('bonus'); }, 180);
+    var lines = [];
+    if (bonus) lines.push('濃いめボーナス +' + bonus);
+    if (teki) lines.push('てきぱき×' + st.streak.n + ' +' + teki);
+    if (st.flash && st.flash.t === 0 && st.flash.batch === st.t) {
+      var F = st.flash; F.grades.push(grade); F.gain += gain; F.lines = F.lines.concat(lines);
+      if (grade === 'fail' || F.grade === 'fail') F.note = 'うまくいかないのもあった…';
+      else F.note = 'まとめて提供！';
+      var order = { great: 3, good: 2, fail: 1 };
+      F.grade = F.grades.reduce(function (a, b) { return order[a] <= order[b] ? a : b; });
+    } else st.flash = { grade: grade, grades: [grade], note: note, gain: gain, lines: lines, t: 0, name: T.def.name, batch: st.t };
+    var c = T.cust;
+    addPop(V.seatX(T.seat), SHOP_Y + 52, (gain >= 0 ? '+' : '') + gain, gain >= 0 ? '#ffe07a' : '#ff7a8a', 12);
+    leave(c, grade === 'fail' ? 'sad' : 'joy');
+    if (grade === 'great') { c.hearts = 2; st.erii.joyT = 1.2; st.cast.forEach(function (k) { if (k.state === 'stay') k.joyT = 1; }); }
+    else if (grade === 'good') c.hearts = 1;
+    removeTask(T);
+  }
+  function expire(T) {
+    if (T.done) return;
+    T.done = true;
+    if (st.sel === T.id) { endHold(); st.flash = { grade: 'expire', note: 'お客さんが帰っちゃった…', gain: 0, lines: [], t: 0, name: T.def.name }; }
+    var pen = CFG.score.expire[T.def.rare ? 'rare' : 'normal'];
+    st.score = Math.max(0, st.score + pen);
+    st.stats.expire++;
+    st.streak = { menu: null, n: 0 };
+    A.sfx('expire');
+    addPop(V.seatX(T.seat), SHOP_Y + 52, String(pen), '#ff7a8a', 12);
+    leave(T.cust, 'mad');
+    T.def.up && T.def.up(T, api);
+    st.tasks = st.tasks.filter(function (x) { return x !== T; });
+    if (st.sel === T.id) st.sel = null;
+  }
+
+  // ================= 入力 =================
+  var ptr = { id: null, target: null };
+  function endHold() {
+    var T = selTask();
+    if (T && ptr.target === 'cook') { T.def.up(T, api); T.btnDown = false; }
+    ptr.target = null;
+    A.pour(false);
+  }
+  function toLocal(e) {
+    var r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+  }
+  G.input = function (type, x, y) {
+    if (type === 'down') {
+      if (st.mode !== 'play') return;
+      if (y >= SHOP_Y && y < CARD_Y - 2) {
+        var best = null, bd = 99;
+        st.tasks.forEach(function (T) { var d = Math.abs(V.seatX(T.seat) - x); if (d < 22 && d < bd) { bd = d; best = T; } });
+        if (best) select(best);
+        ptr.target = null;
+      } else if (y >= CARD_Y - 2 && y < CARD_Y + CARD_H + 2) {
+        for (var i = 0; i < 5; i++) {
+          var r = slotRect(i);
+          if (x >= r.x - 2 && x <= r.x + r.w + 2) {
+            var T = st.tasks.filter(function (t) { return t.seat === i; })[0];
+            if (T) select(T);
+          }
+        }
+        ptr.target = null;
+      } else if (y >= COOK_Y) {
+        var T2 = selTask();
+        if (!T2) return;
+        ptr.target = 'cook';
+        T2.btnDown = K.hit(K.areas(cookBox()).btn, x, y);
+        T2.def.down(T2, x, y, api, cookBox(), group(T2));
+      }
+    } else if (type === 'move') {
+      if (ptr.target !== 'cook') return;
+      var T3 = selTask();
+      if (T3 && T3.def.move) T3.def.move(T3, x, y, api, cookBox());
+    } else if (type === 'up') {
+      if (ptr.target === 'cook') { var T4 = selTask(); if (T4) { T4.def.up(T4, api); T4.btnDown = false; } }
+      ptr.target = null;
+    }
+  };
+  function bindInput() {
+    cv.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      A.unlock();
+      if (ptr.id != null && ptr.id !== e.pointerId) return;
+      ptr.id = e.pointerId;
+      try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+      var p = toLocal(e); G.input('down', p.x, p.y);
+    });
+    cv.addEventListener('pointermove', function (e) { if (e.pointerId !== ptr.id) return; e.preventDefault(); var p = toLocal(e); G.input('move', p.x, p.y); });
+    function up(e) { if (e.pointerId !== ptr.id) return; ptr.id = null; var p = toLocal(e); G.input('up', p.x, p.y); }
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', up);
+    cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    cv.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false });
+  }
+
+  // ================= すすめる =================
+  G.step = function (dt) {
+    st.t += dt;
+    updateCast(dt);
+    st.pops = st.pops.filter(function (p) { p.t += dt; return p.t < 1.1; });
+    if (st.flash) { st.flash.t += dt; if (st.flash.t > 1.1) st.flash = null; }
+    if (st.photo) { st.photo.t += dt; if (st.photo.t > 1.6) st.photo = null; }
+    if (st.hint) { st.hint.t += dt; if (st.hint.t > 1.4) st.hint = null; }
+    if (st.mode === 'count') {
+      st.cd -= dt;
+      var n = Math.ceil(st.cd);
+      if (n !== st.lastCd && n > 0) { st.lastCd = n; A.sfx('tick'); }
+      if (st.cd <= 0) { st.mode = 'play'; A.sfx('go'); st.goT = 0; }
+      updateCustomers(dt);
+      return;
+    }
+    if (st.mode === 'play') {
+      st.goT = (st.goT || 0) + dt;
+      st.left -= dt; st.elapsed += dt;
+      if (!st.hurry && st.left <= 20) { st.hurry = true; A.bgmTempo(st.M.bpm + 14); }
+      // 来店
+      st.spawnT -= dt;
+      if (st.spawnT <= 0 && st.left > CFG.noSpawnLast) {
+        if (spawnCustomer()) st.spawnT = rnd(st.M.gap[0], st.M.gap[1]);
+        else st.spawnT = 0.8;
+      }
+      updateCustomers(dt);
+      // タスク
+      var selT = selTask(), grp = group(selT);
+      if (grp.length > 1) { var mx = Math.max.apply(null, grp.map(function (m) { return m.life; })); grp.forEach(function (m) { m.life = mx; m.max = Math.max(m.max, mx); }); }
+      st.tasks.slice().forEach(function (T) {
+        if (T.done) return;
+        T.life -= dt;
+        if (T.life <= 0) { expire(T); return; }
+        if (T.def.update) T.def.update(T, dt, api, T === selT ? grp : null);
+      });
+      if (st.left <= 0) { st.left = 0; endGame(); }
+      return;
+    }
+    if (st.mode === 'end') {
+      st.endT += dt;
+      updateCustomers(dt);
+      if (st.endT > 1.8 && !st.shown) { st.shown = true; showResult(); }
+    }
+  };
+
+  function endGame() {
+    endHold();
+    st.mode = 'end'; st.endT = 0; st.shown = false;
+    A.sfx('end');
+    st.tasks.forEach(function (T) { T.done = true; leave(T.cust, 'joy'); });
+    st.tasks = []; st.sel = null;
+    st.cust.forEach(function (c) { if (c.state === 'in') { c.state = 'out'; } });
+  }
+
+  // ================= 描く =================
+  function drawShop() {
+    var x = sx, t = st.t;
+    x.imageSmoothingEnabled = false;
+    x.drawImage(V.bg, 0, 0);
+    V.drawChandelier(x, 110, t); V.drawChandelier(x, 176, t);
+    V.drawTV(x, t);
+    // 奥のキャスト（カウンターのうしろ）
+    st.cast.forEach(function (c) {
+      if (c.state === 'off') return;
+      var spr = S.castSprites(c.i);
+      var img = c.walk > 0 ? spr.walk[Math.floor(c.walk * 6) % 4] : (c.joyT > 0 ? spr.joy : ((t + c.i) % 3.4 < 0.14 ? spr.blink : spr.idle));
+      x.drawImage(img, Math.round(c.x - img.width / 2), V.COUNTER_TOP - 20 - (c.walk > 0 && Math.floor(c.walk * 6) % 2 ? 1 : 0));
+    });
+    var e = st.erii, T = selTask();
+    var arms = T && T.menu === 'chacha' ? 'dakko' : (e.joyT > 0.6 ? 'wave' : 'down');
+    var ef = e.joyT > 0 ? 'joy' : (t % 3.1 < 0.14 ? 'blink' : 'idle');
+    var eimg = S.eriiSmall(arms, ef, e.walk > 0 ? (Math.floor(e.walk * 5) % 2 ? 1 : -1) : 0);
+    x.drawImage(eimg, Math.round(e.x - eimg.width / 2), V.COUNTER_TOP - 19 - (e.walk > 0 && Math.floor(e.walk * 5) % 2 ? 1 : 0));
+    x.drawImage(V.counter, 0, 0);
+    // スツールとすわっているお客さん
+    for (var i = 0; i < 5; i++) { V.stoolLegs(x, V.seatX(i)); V.stoolSeat(x, V.seatX(i)); }
+    st.cust.forEach(function (c) {
+      var sxx = V.seatX(c.seat);
+      if (c.state === 'sit' || c.state === 'hop' || c.state === 'down') {
+        var p = c.state === 'hop' ? Math.min(1, c.t / 0.35) : (c.state === 'down' ? Math.max(0, 1 - Math.max(0, c.t - 0.3) / 0.3) : 1);
+        var floorTop = V.FLOOR - 28, seatTop = V.SEAT - 21;
+        var yy = floorTop + (seatTop - floorTop) * p - Math.sin(p * Math.PI) * 6;
+        var img = p > 0.6 ? c.spr.back : c.spr.walk[c.mood === 'idle' ? 'idle' : c.mood][1];
+        x.drawImage(img, Math.round(sxx - img.width / 2), Math.round(yy));
+        if (p > 0.6) V.stoolBack(x, sxx);
+      }
+    });
+    // 入口
+    V.drawDoor(x, st.door);
+    // 歩いているお客さん
+    st.cust.forEach(function (c) {
+      if (c.state !== 'in' && c.state !== 'out') return;
+      var f = c.state === 'in' ? 'idle' : c.mood;
+      var fr = c.spr.walk[f][Math.floor(c.t * 8) % 4];
+      x.drawImage(fr, Math.round(c.x - fr.width / 2), V.FLOOR - 28 - (Math.floor(c.t * 8) % 2));
+      if (c.state === 'out' && c.mood === 'mad') V.anger(x, Math.round(c.x + 7), V.FLOOR - 30);
+      if (c.state === 'out' && c.mood === 'joy' && c.hearts) V.heart(x, Math.round(c.x + 6), V.FLOOR - 33 - (Math.floor(c.t * 4) % 2));
+    });
+    // ふきだし・気持ち
+    var selGrp = group(selTask()).map(function (m) { return m.id; });
+    st.cust.forEach(function (c) {
+      var sxx = V.seatX(c.seat);
+      if (c.state === 'sit' && c.task) {
+        var Tt = c.task, low = Tt.life < 5 && Math.floor(st.t * 5) % 2 === 0;
+        V.drawBubble(x, sxx, 48, S.icon[Tt.def.icon], Tt.def.rare, false);
+        if (Tt.kosa) { TD.rect(x, sxx + 6, 46, 7, 5, '#e0242c'); TD.rect(x, sxx + 8, 47, 3, 3, '#ffffff'); }
+        if (selGrp.indexOf(Tt.id) >= 0) { TD.rect(x, sxx - 11, 45, 22, 1, '#ff4fa0'); TD.rect(x, sxx - 11, 68, 22, 1, '#ff4fa0'); }
+        if (low) V.drop(x, sxx + 9, 62);
+      } else if (c.state === 'down') {
+        var yy2 = 58 - c.moodT * 14;
+        if (c.mood === 'joy') { V.heart(x, sxx - 3, Math.round(yy2)); if (c.hearts > 1) V.heart(x, sxx + 5, Math.round(yy2 - 4)); }
+        else if (c.mood === 'mad') V.anger(x, sxx, Math.round(yy2));
+        else V.drop(x, sxx + 2, Math.round(yy2));
+      }
+    });
+  }
+
+  function drawHUD() {
+    ctx.fillStyle = '#1a0e1e'; ctx.fillRect(0, 0, W, HUD_H);
+    ctx.fillStyle = '#ff86b4'; ctx.fillRect(0, HUD_H - 1, W, 1);
+    if (st.mode === 'title') { text(ctx, 'リリロゼてんてこまい', W / 2, 14, 12, '#ffe07a', 'center'); return; }
+    text(ctx, 'スコア ' + st.score, 42, 14, 12, '#ffffff');
+    var sec = Math.ceil(st.left), mm = Math.floor(sec / 60), ss = sec % 60;
+    text(ctx, 'のこり ' + mm + ':' + (ss < 10 ? '0' : '') + ss, W - 42, 14, 12, st.left <= 20 && Math.floor(st.t * 2) % 2 === 0 ? '#ff7a8a' : '#ffffff', 'right');
+  }
+
+  function drawCards() {
+    ctx.fillStyle = '#24142e'; ctx.fillRect(0, CARD_Y - 3, W, CARD_H + 6);
+    var grpIds = group(selTask()).map(function (m) { return m.id; });
+    for (var i = 0; i < 5; i++) {
+      var r = slotRect(i);
+      var T = st.tasks.filter(function (t) { return t.seat === i; })[0];
+      if (!T) {
+        ctx.setLineDash([3, 3]); rr(ctx, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 6, null, st.seats[i] ? '#b8a0c8' : '#5a4a6a', 1.5); ctx.setLineDash([]);
+        if (st.seats[i]) text(ctx, '…', r.x + r.w / 2, r.y + r.h / 2 + 4, 14, '#b8a0c8', 'center');
+        continue;
+      }
+      var on = grpIds.indexOf(T.id) >= 0, lift = on ? -3 : 0;
+      rr(ctx, r.x + 1, r.y + 3, r.w, r.h, 6, 'rgba(0,0,0,0.35)');
+      rr(ctx, r.x, r.y + lift, r.w, r.h, 6, T.def.rare ? '#fff0b8' : '#fff6fa', on ? '#ff4fa0' : (T.def.rare ? '#c8902a' : '#8a6a9a'), on ? 3 : 1.5);
+      K.sprite(ctx, S.icon[T.def.icon], r.x + r.w / 2 - 15, r.y + 2 + lift, 2);
+      text(ctx, SHORT[T.menu], r.x + r.w / 2, r.y + 38 + lift, 9, '#2a1418', 'center');
+      if (T.def.rare) text(ctx, '★', r.x + 7, r.y + 10 + lift, 10, '#c8902a', 'center');
+      if (T.kosa) { rr(ctx, r.x + r.w - 22, r.y + 1 + lift, 22, 11, 3, '#e0242c'); text(ctx, '濃いめ', r.x + r.w - 11, r.y + 10 + lift, 7, '#ffffff', 'center'); }
+      var p = Math.max(0, T.life / T.max);
+      rr(ctx, r.x + 4, r.y + r.h - 7 + lift, r.w - 8, 4, 2, '#d8c8d8');
+      var col = p > 0.5 ? '#5ac85a' : (p > 0.25 ? '#f0b040' : '#e04a4a');
+      if (p > 0) rr(ctx, r.x + 4, r.y + r.h - 7 + lift, Math.max(3, (r.w - 8) * p), 4, 2, col);
+    }
+  }
+
+  function drawCook() {
+    var B = cookBox();
+    rr(ctx, B.x, B.y, B.w, B.h, 8, '#2e1c3a', '#ff86b4', 2);
+    var T = selTask();
+    if (st.mode === 'title') {
+      text(ctx, 'カードをえらんで、注文をつくろう', B.x + B.w / 2, B.y + B.h / 2, 13, '#d8c8e8', 'center', 'middle');
+    } else if (!T) {
+      var msg = st.tasks.length ? '↑ カードをタップして注文をつくろう' : (st.mode === 'play' ? 'お客さんを待っています…' : '');
+      text(ctx, msg, B.x + B.w / 2, B.y + B.h / 2, 13, '#d8c8e8', 'center', 'middle');
+    } else {
+      var grp = group(T);
+      var how = typeof T.def.how === 'function' ? T.def.how(T, grp) : T.def.how;
+      text(ctx, T.def.name, B.x + 10, B.y + 18, 15, T.def.rare ? '#ffe07a' : '#ffffff');
+      if (T.def.rare) text(ctx, '★レア', B.x + 14 + ctx.measureText(T.def.name).width, B.y + 18, 11, '#ffe07a');
+      how.forEach(function (l, i) { text(ctx, l, B.x + 10, B.y + 32 + i * 11, 10, '#e8dcef'); });
+      ctx.save(); ctx.beginPath(); ctx.rect(B.x + 2, B.y + 2, B.w - 4, B.h - 4); ctx.clip();
+      T.def.draw(ctx, T, B, st.t, grp);
+      ctx.restore();
+      if (grp.length > 1) { rr(ctx, B.x + B.w - 84, B.y + 5, 78, 17, 6, '#ffe07a', '#a0105a', 2); text(ctx, '×' + grp.length + ' まとめて', B.x + B.w - 45, B.y + 14, 11, '#a0105a', 'center', 'middle'); }
+    }
+    if (st.hint) { var a = 1 - Math.max(0, st.hint.t - 1) / 0.4; ctx.globalAlpha = a; rr(ctx, B.x + 30, B.y + B.h / 2 - 16, B.w - 60, 28, 8, 'rgba(26,16,40,0.9)', '#ffe07a', 2); text(ctx, st.hint.s, B.x + B.w / 2, B.y + B.h / 2 - 1, 12, '#ffe07a', 'center', 'middle'); ctx.globalAlpha = 1; }
+    if (st.photo) K.drawPhoto(ctx, B, st.photo.ph, st.photo.t);
+    if (st.flash) {
+      var f = st.flash, al = f.t < 0.8 ? 1 : 1 - (f.t - 0.8) / 0.3, sc = f.t < 0.12 ? 0.6 + f.t / 0.12 * 0.4 : 1;
+      ctx.save(); ctx.globalAlpha = Math.max(0, al);
+      var label = { great: '大成功！', good: '成功', fail: '失敗…', expire: '時間切れ…' }[f.grade];
+      var col = { great: '#ffe07a', good: '#9ae8ff', fail: '#ff8a9a', expire: '#c8b8d8' }[f.grade];
+      var cy = B.y + 70;
+      ctx.translate(B.x + B.w / 2, cy); ctx.scale(sc, sc);
+      text(ctx, label, 0, 0, 30, col, 'center', 'middle', '#3a0a2a');
+      text(ctx, f.note, 0, 26, 13, '#ffffff', 'center', 'middle', '#3a0a2a');
+      if (f.grade !== 'expire') text(ctx, (f.gain >= 0 ? '+' : '') + f.gain, 0, 46, 16, f.gain >= 0 ? '#ffe07a' : '#ff8a9a', 'center', 'middle', '#3a0a2a');
+      f.lines.slice(-3).forEach(function (l, i) { text(ctx, l, 0, 66 + i * 15, 12, '#ffc2d6', 'center', 'middle', '#3a0a2a'); });
+      ctx.restore();
+    }
+  }
+
+  G.render = function () {
+    ctx.setTransform(R, 0, 0, R, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#1a1028'; ctx.fillRect(0, 0, W, H);
+    drawShop();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(shopBuf, 0, SHOP_Y, V.SW, V.SH);
+    drawHUD();
+    if (st.mode !== 'title' && st.streak && st.streak.n >= 2) { rr(ctx, 26, SHOP_Y + 114, 74, 15, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); text(ctx, 'てきぱき×' + st.streak.n, 63, SHOP_Y + 122, 10, '#ffe07a', 'center', 'middle'); }
+    drawCards();
+    drawCook();
+    st.pops.forEach(function (p) { ctx.globalAlpha = 1 - Math.max(0, p.t - 0.7) / 0.4; text(ctx, p.s, p.x, p.y - p.t * 18, p.size, p.col, 'center', 'middle', '#2a0a1e'); ctx.globalAlpha = 1; });
+    if (st.mode === 'count') {
+      var n = Math.ceil(st.cd);
+      ctx.fillStyle = 'rgba(20,10,30,0.45)'; ctx.fillRect(0, SHOP_Y, W, H - SHOP_Y);
+      text(ctx, String(n), W / 2, H / 2 - 20, 56, '#ffe07a', 'center', 'middle', '#a0105a');
+      text(ctx, st.M.name, W / 2, H / 2 + 26, 14, '#ffffff', 'center', 'middle', '#3a0a2a');
+    } else if (st.mode === 'play' && st.goT < 1) {
+      ctx.globalAlpha = 1 - st.goT;
+      text(ctx, 'いらっしゃいませ！', W / 2, SHOP_Y + 70, 22, '#ffe07a', 'center', 'middle', '#a0105a');
+      ctx.globalAlpha = 1;
+    } else if (st.mode === 'end') {
+      ctx.fillStyle = 'rgba(20,10,30,' + Math.min(0.5, st.endT) + ')'; ctx.fillRect(0, SHOP_Y, W, H - SHOP_Y);
+      text(ctx, '閉店で〜す！', W / 2, H / 2 - 10, 30, '#ffe07a', 'center', 'middle', '#a0105a');
+    }
+  };
+
+  // ================= 結果 =================
+  var RANKS = {
+    easy: [[0, '見習いさん'], [500, 'なれてきた店員さん'], [1000, 'たよれる店員さん'], [1600, 'リリロゼの看板店員'], [2200, 'てんてこまいマスター']],
+    busy: [[0, '見習いさん'], [800, 'なれてきた店員さん'], [1600, 'たよれる店員さん'], [2500, 'リリロゼの看板店員'], [3400, 'てんてこまいマスター']]
+  };
+  function rankOf(mode, sc) { var r = RANKS[mode], out = r[0][1]; r.forEach(function (x) { if (sc >= x[0]) out = x[1]; }); return out; }
+  function showResult() {
+    A.sfx('result');
+    var key = 'eto_best_' + st.modeKey, best = +lsGet(key, 0), nb = st.score > best;
+    if (nb) lsSet(key, st.score);
+    $('r-diff').textContent = st.M.name;
+    $('r-great').textContent = st.stats.great;
+    $('r-good').textContent = st.stats.good;
+    $('r-fail').textContent = st.stats.fail;
+    $('r-expire').textContent = st.stats.expire;
+    $('r-streak').textContent = st.maxStreak >= 2 ? st.maxStreak + 'れんぞく' : '-';
+    $('r-score').textContent = st.score;
+    $('r-comment').textContent = 'きょうのあなたは「' + rankOf(st.modeKey, st.score) + '」';
+    $('r-best').textContent = nb ? 'ベストスコア更新！' : 'ベスト ' + best;
+    hide('hud'); show('result');
+  }
+  function refreshBest() {
+    ['easy', 'busy'].forEach(function (k) { var b = +lsGet('eto_best_' + k, 0); $('best-' + k).textContent = b ? 'ベスト ' + b : ''; });
+  }
+
+  // ================= DOM =================
+  function show(id) { $(id).classList.remove('hide'); }
+  function hide(id) { $(id).classList.add('hide'); }
+  var last = 0;
+  function loop(ts) {
+    var dt = last ? Math.min(0.05, (ts - last) / 1000) : 1 / 60;
+    last = ts;
+    if (!st.paused) G.step(dt);
+    G.render();
+    window.requestAnimationFrame(loop);
+  }
+  function setMuteIcon() { $('mute').textContent = A.muted() ? '🔇' : '🔊'; }
+
+  G.init = function () {
+    S.buildReal(); S.buildErii(); S.buildIcons(); S.buildShop();
+    shopBuf = TD.mk(V.SW, V.SH); sx = shopBuf.getContext('2d');
+    initCast();
+    resize();
+    window.addEventListener('resize', resize);
+    bindInput();
+    $('btn-easy').addEventListener('click', function () { A.unlock(); G.start('easy'); });
+    $('btn-busy').addEventListener('click', function () { A.unlock(); G.start('busy'); });
+    $('again').addEventListener('click', function () { A.unlock(); G.start(st.modeKey); });
+    $('to-title').addEventListener('click', function () { G.toTitle(); });
+    $('quit').addEventListener('click', function () { A.bgmStop(); G.toTitle(); });
+    $('mute').addEventListener('click', function () {
+      A.unlock(); A.setMute(!A.muted()); setMuteIcon();
+      if (!A.muted() && st.mode !== 'title') A.bgmStart(false);
+      if (A.muted()) { A.bgmStop(); A.pour(false); }
+    });
+    setMuteIcon();
+    document.addEventListener('visibilitychange', function () {
+      st.paused = document.hidden;
+      if (document.hidden) endHold();
+      A.suspend(document.hidden);
+    });
+    refreshBest();
+    window.requestAnimationFrame(loop);
+  };
+})();

@@ -1,0 +1,712 @@
+// cook.js : 調理画面（タスクごとのミニゲーム）
+(function () {
+  'use strict';
+  var TD = window.TD, S = TD.S;
+  var K = (TD.K = {});
+  var C = null; // 設定（game.js の CFG）
+  K.setConfig = function (cfg) { C = cfg; };
+
+  var FONT = '"DotGothic16","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAGothic",sans-serif';
+  K.FONT = FONT;
+  var PI = Math.PI;
+
+  // ---------------- 描く道具 ----------------
+  function rr(x, a, b, w, h, r, fill, stroke, lw) {
+    x.beginPath();
+    x.moveTo(a + r, b); x.lineTo(a + w - r, b); x.quadraticCurveTo(a + w, b, a + w, b + r);
+    x.lineTo(a + w, b + h - r); x.quadraticCurveTo(a + w, b + h, a + w - r, b + h);
+    x.lineTo(a + r, b + h); x.quadraticCurveTo(a, b + h, a, b + h - r);
+    x.lineTo(a, b + r); x.quadraticCurveTo(a, b, a + r, b); x.closePath();
+    if (fill) { x.fillStyle = fill; x.fill(); }
+    if (stroke) { x.strokeStyle = stroke; x.lineWidth = lw || 1.5; x.stroke(); }
+  }
+  function text(x, s, a, b, size, col, align, base, outline) {
+    x.font = size + 'px ' + FONT;
+    x.textAlign = align || 'left'; x.textBaseline = base || 'alphabetic';
+    if (outline) { x.lineWidth = Math.max(2, size / 4); x.strokeStyle = outline; x.lineJoin = 'round'; x.strokeText(s, a, b); }
+    x.fillStyle = col; x.fillText(s, a, b);
+  }
+  function ellp(x, cx, cy, rx, ry, fill, stroke, lw) {
+    x.beginPath(); x.ellipse(cx, cy, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, PI * 2);
+    if (fill) { x.fillStyle = fill; x.fill(); }
+    if (stroke) { x.strokeStyle = stroke; x.lineWidth = lw || 1.5; x.stroke(); }
+  }
+  function sprite(x, img, a, b, k) {
+    x.imageSmoothingEnabled = false;
+    x.drawImage(img, Math.round(a), Math.round(b), img.width * k, img.height * k);
+  }
+  K.rr = rr; K.text = text; K.ellp = ellp; K.sprite = sprite;
+  function hit(r, px, py) { return r && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h; }
+  K.hit = hit;
+  var INK = '#2a1418';
+
+  // 提供ボタン
+  function button(x, r, label, on, down) {
+    var dy = down ? 2 : 0;
+    if (on) rr(x, r.x + 2, r.y + 3, r.w, r.h, 7, '#a0105a');
+    rr(x, r.x + (down ? 2 : 0), r.y + dy, r.w, r.h, 7, on ? '#ff4fa0' : '#5a4a6a', on ? '#ffffff' : '#8a7a9a', 2);
+    text(x, label, r.x + r.w / 2 + (down ? 2 : 0), r.y + r.h / 2 + 1 + dy, 15, on ? '#ffffff' : '#b8a8c8', 'center', 'middle');
+  }
+  // たてのゲージ（zones: [[from, to, color]]）
+  function gauge(x, gx, gy, gw, gh, v, max, zones, label) {
+    rr(x, gx - 2, gy - 2, gw + 4, gh + 4, 4, '#1a1028', '#ffffff', 1.5);
+    zones.forEach(function (z) {
+      var y1 = gy + gh - gh * Math.min(1, z[1] / max), y0 = gy + gh - gh * Math.min(1, z[0] / max);
+      x.fillStyle = z[2]; x.fillRect(gx, y1, gw, y0 - y1);
+    });
+    var vy = gy + gh - gh * Math.min(1, v / max);
+    x.fillStyle = '#ffffff'; x.fillRect(gx - 4, vy - 1, gw + 8, 2.5);
+    x.beginPath(); x.moveTo(gx - 5, vy - 4); x.lineTo(gx - 1, vy); x.lineTo(gx - 5, vy + 4); x.closePath(); x.fill();
+    if (label) text(x, label, gx + gw / 2, gy + gh + 13, 9, '#d8c8e8', 'center');
+  }
+  function zonesFor(cfg, max) {
+    return [[cfg.good[0], cfg.good[1], 'rgba(255,214,90,0.55)'], [cfg.great[0], cfg.great[1], 'rgba(110,230,130,0.85)']];
+  }
+
+  // 画面のわりつけ
+  function areas(B) {
+    var avail = B.h - 88, mh = Math.min(avail, 236);
+    var M = { x: B.x, y: B.y + 44 + Math.round((avail - mh) * 0.5), w: B.w, h: mh };
+    var btn = { x: B.x + B.w - 98, y: B.y + B.h - 40, w: 92, h: 34 };
+    return { M: M, btn: btn, cx: B.x + B.w / 2 };
+  }
+  K.areas = areas;
+
+  // ---------------- メニュー ----------------
+  var D = {};
+  K.defs = D;
+
+  // ① ビール（ならんでいるビールはまとめて注げる）
+  D.beer = {
+    name: 'ビール', icon: 'beer', batch: 3,
+    how: function (T, grp) { return grp && grp.length > 1 ? ['サーバー長おしで' + grp.length + 'はいいっしょに注げる', 'どれも8わりで止めて「提供する」'] : ['サーバーを長おしするとビールが出ます', 'グラスの8わりくらいで止めて「提供する」']; },
+    init: function (T) { T.s = { fill: 0, hold: false }; },
+    update: function (T, dt, api, grp) {
+      var s = T.s;
+      if (!s.hold || !grp) return;
+      var over = [];
+      grp.forEach(function (m) { m.s.fill += C.beer.rate * dt; if (m.s.fill > 1.0) over.push(m); });
+      if (over.length) { s.hold = false; api.pour(false); over.forEach(function (m) { api.finish(m, 'fail', 'あふれた！'); }); }
+    },
+    geo: function (B, n) {
+      var a = areas(B), M = a.M, cx = a.cx;
+      n = n || 1;
+      var srv = n > 1 ? { x: cx + 20, y: M.y + 16, w: 58, h: M.h - 20 } : { x: cx - 18, y: M.y + 16, w: 80, h: M.h - 20 };
+      var mw = [60, 42, 30][n - 1], mh = [86, 72, 60][n - 1], step = [0, 60, 44][n - 1];
+      var left = n > 1 ? B.x + 10 : cx - 92;
+      var mugs = [];
+      for (var i = 0; i < n; i++) mugs.push({ x: left + i * step, y: M.y + M.h - mh - 6, w: mw, h: mh });
+      return { a: a, mugs: mugs, srv: srv, gx: B.x + B.w - 26, gy: M.y + 8, gh: M.h - 26 };
+    },
+    draw: function (x, T, B, t, grp) {
+      grp = grp || [T];
+      var g = this.geo(B, grp.length), s = T.s, srv = g.srv;
+      // サーバー
+      rr(x, srv.x, srv.y + 18, srv.w, srv.h - 18, 8, '#c8d0dc', INK, 2);
+      rr(x, srv.x + 8, srv.y + 30, srv.w - 16, srv.h - 50, 5, '#e4eaf2');
+      text(x, 'BEER', srv.x + srv.w / 2, srv.y + srv.h - 10, 11, '#6a7488', 'center');
+      // ビールの樽（ホースでサーバーにつながっている）
+      var kg = { x: srv.x + srv.w + 4, y: srv.y + srv.h - 46, w: 28, h: 44 };
+      x.strokeStyle = '#3a3036'; x.lineWidth = 3;
+      x.beginPath(); x.moveTo(kg.x + kg.w / 2, kg.y - 2); x.quadraticCurveTo(kg.x + kg.w / 2, kg.y - 30, srv.x + srv.w - 2, kg.y - 34); x.stroke();
+      rr(x, kg.x, kg.y, kg.w, kg.h, 6, '#c8d0dc', INK, 2);
+      x.fillStyle = '#a8b0bc'; x.fillRect(kg.x + 2, kg.y + 9, kg.w - 4, 3); x.fillRect(kg.x + 2, kg.y + kg.h - 12, kg.w - 4, 3);
+      x.fillStyle = 'rgba(255,255,255,0.6)'; x.fillRect(kg.x + 5, kg.y + 14, 3, kg.h - 28);
+      rr(x, kg.x + kg.w / 2 - 5, kg.y - 3, 10, 6, 2, '#8a92a0', INK, 1.5);
+      // そそぎ口（グラスの数だけ）
+      var m0 = g.mugs[0];
+      rr(x, m0.x + m0.w / 2 - 6, srv.y + 26, srv.x - (m0.x + m0.w / 2) + 12, 10, 3, '#a8b0bc', INK, 2);
+      g.mugs.forEach(function (mug) { rr(x, mug.x + mug.w / 2 - 5, srv.y + 34, 10, 12, 2, '#8a92a0', INK, 2); });
+      // レバー
+      x.save(); x.translate(srv.x + srv.w / 2 + 8, srv.y + 22); x.rotate(s.hold ? 0.55 : -0.1);
+      rr(x, -5, -24, 10, 26, 4, '#2a2228', INK, 2); rr(x, -6, -30, 12, 10, 4, '#e0607a', INK, 2);
+      x.restore();
+      if (!s.hold && grp.every(function (m) { return m.s.fill === 0; })) text(x, 'ここを長おし', srv.x + srv.w / 2, srv.y + srv.h / 2 + 10, 11, '#ff4fa0', 'center', 'middle');
+      grp.forEach(function (m, i) {
+        var mug = g.mugs[i], f = m.s.fill;
+        var ix = mug.x + 4, iw = mug.w - 8, ib = mug.y + mug.h - 4, ih = mug.h - 8;
+        x.save(); x.beginPath(); x.rect(ix, mug.y + 4, iw, ih); x.clip();
+        var lv = Math.min(1, f) * ih;
+        var foam = Math.min(lv, ih * 0.14 + (f > 0.7 ? 2 : 0));
+        x.fillStyle = '#f4b632'; x.fillRect(ix, ib - lv, iw, lv);
+        x.fillStyle = '#fffaf0'; x.fillRect(ix, ib - lv, iw, foam);
+        for (var k = 0; k < 6; k++) { var by = ib - ((t * 30 + k * 23) % Math.max(1, lv - foam)); if (lv > foam + 4) ellp(x, ix + 6 + (k * 8) % Math.max(8, iw - 8), by, 1.2, 1.2, '#ffe27a'); }
+        // めやすの線（75〜85%）
+        x.fillStyle = 'rgba(110,230,130,0.35)'; x.fillRect(ix, ib - C.beer.great[1] * ih, 3, (C.beer.great[1] - C.beer.great[0]) * ih);
+        x.restore();
+        rr(x, mug.x, mug.y, mug.w, mug.h, 6, null, INK, 2.5);
+        rr(x, mug.x + 2, mug.y + 2, mug.w - 4, mug.h - 4, 5, null, 'rgba(220,240,255,0.8)', 2);
+        var hs = mug.w / 60;
+        x.lineWidth = 6 * hs; x.strokeStyle = 'rgba(220,240,255,0.85)';
+        x.beginPath(); x.moveTo(mug.x + mug.w, mug.y + 18 * hs); x.quadraticCurveTo(mug.x + mug.w + 18 * hs, mug.y + 22 * hs, mug.x + mug.w + 16 * hs, mug.y + 44 * hs); x.quadraticCurveTo(mug.x + mug.w + 14 * hs, mug.y + 62 * hs, mug.x + mug.w, mug.y + 64 * hs); x.stroke();
+        if (s.hold) { x.fillStyle = '#f4b632'; x.fillRect(mug.x + mug.w / 2 - 2, srv.y + 46, 4, ib - lv - (srv.y + 46)); }
+      });
+      if (grp.length === 1) gauge(x, g.gx, g.gy, 12, g.gh, s.fill, 1, zonesFor(C.beer), '');
+      button(x, g.a.btn, '提供する', grp.some(function (m) { return m.s.fill > 0.04; }), T.btnDown);
+    },
+    down: function (T, px, py, api, B, grp) {
+      grp = grp || [T];
+      var g = this.geo(B, grp.length);
+      if (hit(g.a.btn, px, py)) {
+        if (!grp.some(function (m) { return m.s.fill > 0.04; })) return;
+        grp.slice().forEach(function (m) {
+          var f = m.s.fill, c = C.beer;
+          if (f >= c.great[0] && f <= c.great[1]) api.finish(m, 'great', '泡もばっちり！');
+          else if (f >= c.good[0] && f <= c.good[1]) api.finish(m, 'good', f < c.great[0] ? 'ちょっと少なめ' : 'ちょっと多め');
+          else api.finish(m, 'fail', f < c.good[0] ? '少なすぎ…' : '多すぎ…');
+        });
+        return;
+      }
+      if (hit({ x: g.srv.x - 6, y: g.srv.y - 14, w: g.srv.w + 12, h: g.srv.h + 14 }, px, py)) { T.s.hold = true; api.pour(true, 'beer'); }
+    },
+    up: function (T, api) { if (T.s.hold) { T.s.hold = false; api.pour(false); } }
+  };
+
+  // ② レモンサワー ⑦ 緑ハイ ⑧ ウーロンハイ（同じしくみ）
+  function sour(id, name, icon, aName, bName, aCol, bCol) {
+    return {
+      name: name, icon: icon,
+      how: function (T) { return [aName.join('') + 'と' + bName.join('') + 'を長おしで注ぐ', (T.kosa ? '濃いめは 1:2' : '1:3') + ' でグラスいっぱいにすると完成']; },
+      init: function (T) { T.s = { a: 0, b: 0, hold: null }; },
+      target: function (T) { return T.kosa ? 1 / 3 : 1 / 4; },
+      update: function (T, dt, api) {
+        var s = T.s;
+        if (!s.hold) return;
+        var add = C.sour.rate * dt;
+        if (s.a + s.b + add >= 1) add = 1 - s.a - s.b;
+        s[s.hold] += add;
+        if (s.a + s.b >= 0.999) { s.hold = null; api.pour(false); this.judge(T, api); }
+      },
+      judge: function (T, api) {
+        var s = T.s, r = s.a / Math.max(0.001, s.a + s.b), tg = this.target(T), d = Math.abs(r - tg), c = C.sour;
+        var note = r < tg ? 'うすい…' : 'こい…';
+        if (d <= c.great) api.finish(T, 'great', T.kosa ? '濃いめ、ばっちり！' : 'わりあい、ばっちり！');
+        else if (d <= c.good) api.finish(T, 'good', r < tg ? 'ちょっとうすい' : 'ちょっとこい');
+        else api.finish(T, 'fail', note);
+      },
+      geo: function (B) {
+        var a = areas(B), M = a.M, cx = a.cx;
+        var gh = Math.min(104, M.h - 60);
+        return {
+          a: a, A: { x: cx - 100, y: M.y + 2, w: 78, h: 42 }, B: { x: cx + 22, y: M.y + 2, w: 78, h: 42 },
+          glass: { cx: cx, top: M.y + M.h - 4 - gh, bot: M.y + M.h - 4, tw: 70, bw: 56 }
+        };
+      },
+      draw: function (x, T, B, t) {
+        var g = this.geo(B), s = T.s, G = g.glass;
+        function box(r, lines, col, on) {
+          rr(x, r.x, r.y, r.w, r.h, 6, on ? '#fff6d8' : '#f2ece4', INK, 2);
+          rr(x, r.x + 4, r.y + 4, 10, r.h - 8, 3, col, INK, 1);
+          lines.forEach(function (l, i) { text(x, l, r.x + 16 + (r.w - 16) / 2, r.y + (lines.length > 1 ? 14 : 21) + i * 14, l.length > 5 ? 10 : 12, INK, 'center', 'middle'); });
+          rr(x, r.x + r.w / 2 - 5, r.y + r.h, 10, 10, 2, '#8a92a0', INK, 1.5);
+        }
+        box(g.A, aName, aCol, s.hold === 'a');
+        box(g.B, bName, bCol, s.hold === 'b');
+        // グラス
+        var H = G.bot - G.top;
+        function wAt(y) { var p = (y - G.top) / H; return G.tw + (G.bw - G.tw) * p; }
+        x.save();
+        x.beginPath(); x.moveTo(G.cx - G.tw / 2 + 3, G.top); x.lineTo(G.cx + G.tw / 2 - 3, G.top); x.lineTo(G.cx + G.bw / 2 - 3, G.bot - 3); x.lineTo(G.cx - G.bw / 2 + 3, G.bot - 3); x.closePath(); x.clip();
+        var ih = H - 3, ya = G.bot - 3 - s.a * ih, yb = ya - s.b * ih;
+        x.fillStyle = 'rgba(230,246,255,0.25)'; x.fillRect(G.cx - 50, G.top, 100, H);
+        x.fillStyle = aCol; x.fillRect(G.cx - 50, ya, 100, G.bot - ya);
+        x.fillStyle = bCol; x.fillRect(G.cx - 50, yb, 100, ya - yb);
+        if (s.a > 0 && s.b > 0) { var gg = x.createLinearGradient(0, ya - 6, 0, ya + 6); gg.addColorStop(0, bCol); gg.addColorStop(1, aCol); x.fillStyle = gg; x.fillRect(G.cx - 50, ya - 6, 100, 12); }
+        // 泡と氷
+        for (var k = 0; k < 7; k++) { var by = G.bot - 6 - ((t * 24 + k * 17) % Math.max(1, (s.a + s.b) * ih)); if (s.a + s.b > 0.05) ellp(x, G.cx - 24 + k * 8, by, 1.3, 1.3, 'rgba(255,255,255,0.8)'); }
+        rr(x, G.cx - 16, G.top + 10, 14, 14, 3, 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0.8)', 1);
+        rr(x, G.cx + 2, G.top + 18, 14, 14, 3, 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0.8)', 1);
+        x.restore();
+        x.strokeStyle = INK; x.lineWidth = 2.5;
+        x.beginPath(); x.moveTo(G.cx - G.tw / 2, G.top); x.lineTo(G.cx - G.bw / 2, G.bot); x.lineTo(G.cx + G.bw / 2, G.bot); x.lineTo(G.cx + G.tw / 2, G.top); x.stroke();
+        // めやすの線
+        var tg = this.target(T), my = G.bot - 3 - tg * ih, mw = wAt(my);
+        x.setLineDash([4, 3]); x.strokeStyle = '#ff4fa0'; x.lineWidth = 1.5;
+        x.beginPath(); x.moveTo(G.cx - mw / 2 - 6, my); x.lineTo(G.cx + mw / 2 + 6, my); x.stroke(); x.setLineDash([]);
+        text(x, T.kosa ? '1:2' : '1:3', G.cx + mw / 2 + 9, my + 4, 10, '#ff4fa0');
+        // 注いでいる線
+        if (s.hold) {
+          var fromX = s.hold === 'a' ? g.A.x + g.A.w / 2 : g.B.x + g.B.w / 2, fy = g.A.y + g.A.h + 10;
+          x.strokeStyle = s.hold === 'a' ? aCol : bCol; x.lineWidth = 4;
+          x.beginPath(); x.moveTo(fromX, fy); x.quadraticCurveTo(fromX, yb, G.cx + (s.hold === 'a' ? -8 : 8), yb); x.stroke();
+        }
+        if (T.kosa) { rr(x, B.x + 6, g.a.btn.y + 4, 84, 26, 6, '#e0242c', '#ffffff', 2); text(x, '濃いめ！', B.x + 48, g.a.btn.y + 18, 14, '#ffffff', 'center', 'middle'); }
+        text(x, 'いっぱいで完成', B.x + B.w - 8, g.a.btn.y + 22, 11, '#d8c8e8', 'right', 'middle');
+      },
+      down: function (T, px, py, api, B) {
+        var g = this.geo(B), k = null;
+        if (hit({ x: g.A.x - 4, y: g.A.y - 4, w: g.A.w + 8, h: g.A.h + 20 }, px, py)) k = 'a';
+        else if (hit({ x: g.B.x - 4, y: g.B.y - 4, w: g.B.w + 8, h: g.B.h + 20 }, px, py)) k = 'b';
+        if (k) {
+          T.s.hold = k; api.pour(true, 'sour');
+          var add = Math.min(C.sour.tapMin, 1 - T.s.a - T.s.b); T.s[k] += add;
+          if (T.s.a + T.s.b >= 0.999) { T.s.hold = null; api.pour(false); this.judge(T, api); }
+        }
+      },
+      up: function (T, api) { if (T.s.hold) { T.s.hold = null; api.pour(false); } }
+    };
+  }
+  D.lemon = sour('lemon', 'レモンサワー', 'lemon', ['レモン', 'サワーの素'], ['炭酸水'], '#f2dc4a', '#dff2ff');
+  D.midori = sour('midori', '緑ハイ', 'midori', ['しょうちゅう'], ['緑茶'], '#f2eedc', '#8cc04a');
+  D.oolong = sour('oolong', 'ウーロンハイ', 'oolong', ['しょうちゅう'], ['ウーロン', '茶'], '#f2eedc', '#b0602a');
+  D.lemon.how = function (T) { return ['素と炭酸水を長おしで注ぐ', (T.kosa ? '濃いめは 1:2' : '1:3') + ' でグラスいっぱいにすると完成']; };
+
+  // ③ お通し（ならんでいるお通しはまとめて盛れる）
+  D.otoshi = {
+    name: 'お通し', icon: 'otoshi', batch: 3,
+    how: function (T, grp) { return grp && grp.length > 1 ? ['びんをタップで' + grp.length + 'まいいっしょに盛れる', '5はいずつ盛ったら「提供する」'] : ['びんをタップするとスプーン1ぱい盛れます', '5はい盛ったら「提供する」']; },
+    init: function (T) { T.s = { n: 0, fly: [] }; },
+    update: function (T, dt) { var s = T.s; s.fly = s.fly.filter(function (f) { f.t += dt; return f.t < 0.35; }); },
+    geo: function (B, n) {
+      var a = areas(B), M = a.M, cx = a.cx;
+      n = n || 1;
+      var plates = [], rx = [54, 36, 26][n - 1];
+      var left = n === 1 ? cx - 52 : B.x + 10 + rx;
+      for (var i = 0; i < n; i++) plates.push({ cx: left + i * (rx * 2 + 8), cy: M.y + M.h - 26 - (n > 1 && i % 2 ? 14 : 0), rx: rx });
+      return { a: a, plates: plates, jar: { x: cx + 30, y: M.y + M.h - 108, w: 70, h: 104 } };
+    },
+    draw: function (x, T, B, t, grp) {
+      grp = grp || [T];
+      var g = this.geo(B, grp.length), s = T.s, J = g.jar;
+      var spots = [[0, -2], [-16, 0], [16, 0], [-8, -8], [8, -8], [0, -14], [-24, -6], [24, -6], [-12, -18], [12, -18], [0, 6], [0, -22]];
+      grp.forEach(function (m, pi) {
+        var P = g.plates[pi], k = P.rx / 54;
+        ellp(x, P.cx, P.cy + 4 * k, P.rx + 2, 16 * k, 'rgba(0,0,0,0.25)');
+        ellp(x, P.cx, P.cy, P.rx, 17 * Math.max(0.7, k), '#f8f6f0', INK, 2.5);
+        ellp(x, P.cx, P.cy - 2, P.rx * 0.7, 10 * Math.max(0.7, k), '#e8e4dc');
+        var landed = m.s.n - (m === T ? s.fly.length : 0);
+        if (m !== T) landed = m.s.n - s.fly.filter(function (f) { return f.p === pi; }).length;
+        else landed = m.s.n - s.fly.filter(function (f) { return f.p === pi; }).length;
+        for (var i = 0; i < Math.min(landed, spots.length); i++) snack(x, P.cx + spots[i][0] * Math.max(0.55, k), P.cy + spots[i][1] * Math.max(0.7, k), i);
+      });
+      // びん
+      rr(x, J.x, J.y + 10, J.w, J.h - 10, 12, 'rgba(220,240,255,0.35)', INK, 2.5);
+      rr(x, J.x + 6, J.y, J.w - 12, 14, 4, 'rgba(220,240,255,0.5)', INK, 2);
+      x.save(); x.beginPath(); x.rect(J.x + 3, J.y + 30, J.w - 6, J.h - 33); x.clip();
+      for (var k2 = 0; k2 < 26; k2++) snack(x, J.x + 10 + (k2 * 13) % (J.w - 18), J.y + J.h - 10 - Math.floor(k2 / 5) * 11, k2);
+      x.restore();
+      rr(x, J.x + 8, J.y + 16, J.w - 16, 12, 3, '#ffffff', INK, 1.5);
+      text(x, 'スナック', J.x + J.w / 2, J.y + 23, 10, INK, 'center', 'middle');
+      x.save(); x.translate(J.x + J.w - 18, J.y + 4); x.rotate(0.5);
+      rr(x, -3, -34, 6, 40, 3, '#c8d0dc', INK, 1.5); ellp(x, 0, 8, 7, 9, '#c8d0dc', INK, 1.5);
+      x.restore();
+      s.fly.forEach(function (f) {
+        var P = g.plates[f.p]; if (!P) return;
+        var p = f.t / 0.35, sx = J.x + J.w / 2, sy = J.y + 10, ex = P.cx + (f.k % 3 - 1) * 6, ey = P.cy - 10;
+        var fx = sx + (ex - sx) * p, fy = sy + (ey - sy) * p - Math.sin(p * PI) * 40;
+        ellp(x, fx, fy, 8, 6, '#c8d0dc', INK, 1.5); snack(x, fx, fy - 3, f.k);
+      });
+      if (grp.every(function (m) { return m.s.n === 0; })) text(x, 'タップ！', J.x + J.w / 2, J.y - 8, 12, '#ff4fa0', 'center');
+      button(x, g.a.btn, '提供する', grp.some(function (m) { return m.s.n > 0; }), T.btnDown);
+    },
+    down: function (T, px, py, api, B, grp) {
+      grp = grp || [T];
+      var g = this.geo(B, grp.length);
+      if (hit(g.a.btn, px, py)) {
+        if (!grp.some(function (m) { return m.s.n > 0; })) return;
+        grp.slice().forEach(function (m) {
+          var n = m.s.n, c = C.otoshi;
+          if (n === c.great) api.finish(m, 'great', 'ちょうどいい量！');
+          else if (n >= c.good[0] && n <= c.good[1]) api.finish(m, 'good', n < c.great ? 'ちょっと少なめ' : 'ちょっと多め');
+          else api.finish(m, 'fail', n < c.great ? '少なすぎ…' : '盛りすぎ…');
+        });
+        return;
+      }
+      if (hit({ x: g.jar.x - 10, y: g.jar.y - 20, w: g.jar.w + 20, h: g.jar.h + 24 }, px, py)) {
+        grp.forEach(function (m, pi) { m.s.n++; T.s.fly.push({ t: 0, k: m.s.n + pi, p: pi }); });
+        api.sfx('spoon');
+      }
+    },
+    up: function () {}
+  };
+  function snack(x, cx, cy, k) {
+    var cols = ['#d8963a', '#c87a2a', '#e8b05a', '#a8602a'];
+    ellp(x, cx - 3, cy, 3.4, 2.6, cols[k % 4], INK, 1);
+    ellp(x, cx + 3, cy + 1, 3, 2.4, cols[(k + 1) % 4], INK, 1);
+    ellp(x, cx, cy - 2.5, 2.8, 2.2, cols[(k + 2) % 4], INK, 1);
+  }
+
+  // ④ チャチャだっこ（レア）
+  D.chacha = {
+    name: 'チャチャだっこ', icon: 'chacha', rare: true,
+    how: ['チャチャを指でなでなで（PCはクリックでもOK）', 'えりいちゃんの頭をなでると、おこられちゃう'],
+    init: function (T) { T.s = { prog: 0, anger: 0, joyT: 0, last: null, on: null, hearts: [], punT: 0, blink: 0 }; },
+    update: function (T, dt, api) {
+      var s = T.s;
+      if (s.prog >= 1) { api.finish(T, 'great', 'チャチャ、うれしそう！'); return; }
+      if (s.anger >= 1) { api.finish(T, 'fail', 'えりいちゃん、おこっちゃった！'); return; }
+      s.anger = Math.max(0, s.anger - C.chacha.angerDecay * dt);
+      s.joyT = Math.max(0, s.joyT - dt);
+      s.punT = Math.max(0, s.punT - dt);
+      s.hearts = s.hearts.filter(function (h) { h.t += dt; return h.t < 0.9; });
+    },
+    geo: function (B) {
+      var a = areas(B), M = a.M, k = 3, img = S.dakko('idle', 0, 0);
+      var w = img.width * k, h = img.height * k;
+      var top = Math.round(M.y + Math.max(0, (M.h + 30 - h) / 2) - 8);
+      var left = Math.round(a.cx - w / 2);
+      return { a: a, k: k, left: left, top: top, w: w, h: h,
+        cha: { x: left + 12 * k, y: top + 18 * k, w: 24 * k, h: 27 * k },
+        head: { x: left + 5 * k, y: top - 6, w: 36 * k, h: 18 * k + 6 } };
+    },
+    draw: function (x, T, B, t) {
+      var g = this.geo(B), s = T.s;
+      var f = s.anger > 0.62 ? 'pout' : (s.anger > 0.3 ? 'annoy' : (s.joyT > 0 ? 'joy' : ((t % 3.2) < 0.14 ? 'blink' : 'idle')));
+      var img = S.dakko(f, s.joyT > 0 ? 1 : 0, s.joyT > 0 ? (Math.floor(t * 8) % 2 ? 1 : -1) : 0);
+      // うしろのキラキラ
+      ellp(x, g.left + g.w / 2, g.top + g.h * 0.55, g.w * 0.55, g.h * 0.5, 'rgba(255,160,200,0.13)');
+      sprite(x, img, g.left, g.top, g.k);
+      // ハート
+      s.hearts.forEach(function (h) { var p = h.t / 0.9; x.globalAlpha = 1 - p; text(x, '♡', h.x + Math.sin(p * 6) * 4, h.y - p * 40, 16, '#ff4f8a', 'center', 'middle', '#ffffff'); x.globalAlpha = 1; });
+      // ぷんぷん
+      if (s.anger > 0.3) {
+        var ax = g.left + g.w - 20, ay = g.top + 18, sc = 0.8 + s.anger * 0.6 + (s.punT > 0 ? 0.2 : 0);
+        angerMark(x, ax, ay, 9 * sc);
+      }
+      // メーター
+      var by = g.a.btn.y + 2;
+      text(x, 'なでなで', B.x + 8, by + 12, 11, '#ffc2d6');
+      for (var i = 0; i < 5; i++) {
+        var fill = Math.max(0, Math.min(1, s.prog * 5 - i));
+        text(x, '♥', B.x + 68 + i * 20, by + 13, 18, '#4a3a5a', 'center', 'middle');
+        if (fill > 0) { x.save(); x.beginPath(); x.rect(B.x + 59 + i * 20, by + 2, 18 * fill, 24); x.clip(); text(x, '♥', B.x + 68 + i * 20, by + 13, 18, '#ff4f8a', 'center', 'middle'); x.restore(); }
+      }
+      text(x, 'ごきげん', B.x + 8, by + 30, 11, '#c8b8d8');
+      rr(x, B.x + 60, by + 23, 96, 8, 3, '#2a1a3a', '#8a7a9a', 1);
+      rr(x, B.x + 60, by + 23, 96 * (1 - Math.min(1, s.anger)), 8, 3, s.anger > 0.6 ? '#ff5a5a' : '#8ad87a');
+      if (s.prog === 0) text(x, 'チャチャをなでて！', g.cha.x + g.cha.w / 2, g.cha.y + g.cha.h + 16, 12, '#ff4fa0', 'center', 'middle', '#1a1028');
+    },
+    touch: function (T, px, py, api, B, click) {
+      var g = this.geo(B), s = T.s;
+      if (hit(g.cha, px, py)) {
+        var d = 0;
+        if (s.last && s.on === 'cha') d = Math.hypot(px - s.last.x, py - s.last.y);
+        s.prog = Math.min(1, s.prog + (click ? C.chacha.click : d * C.chacha.drag));
+        if (click || d > 2) {
+          s.joyT = 0.45;
+          if (Math.random() < (click ? 1 : d / 40)) { s.hearts.push({ x: px, y: py - 10, t: 0 }); api.sfx('heart', Math.floor(Math.random() * 5)); }
+        }
+        s.on = 'cha';
+      } else if (hit(g.head, px, py)) {
+        var d2 = 0;
+        if (s.last && s.on === 'head') d2 = Math.hypot(px - s.last.x, py - s.last.y);
+        var before = s.anger;
+        s.anger = Math.min(1, s.anger + (click ? C.chacha.angerClick : d2 * C.chacha.angerDrag));
+        if (s.anger > 0.3 && (before <= 0.3 || (s.anger > 0.62 && before <= 0.62) || click)) { s.punT = 0.3; api.sfx('pun'); }
+        s.on = 'head';
+      } else s.on = null;
+      s.last = { x: px, y: py };
+    },
+    down: function (T, px, py, api, B) { T.s.last = null; this.touch(T, px, py, api, B, true); },
+    move: function (T, px, py, api, B) { this.touch(T, px, py, api, B, false); },
+    up: function (T) { T.s.last = null; T.s.on = null; }
+  };
+
+  // ぷんぷんマーク
+  function angerMark(x, cx, cy, r) {
+    x.strokeStyle = '#ff3a4a'; x.lineWidth = Math.max(2, r * 0.35); x.lineCap = 'round';
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) {
+      x.beginPath();
+      x.moveTo(cx + d[0] * r * 0.25, cy + d[1] * r);
+      x.quadraticCurveTo(cx + d[0] * r * 0.25, cy + d[1] * r * 0.25, cx + d[0] * r, cy + d[1] * r * 0.25);
+      x.stroke();
+    });
+    x.lineCap = 'butt';
+  }
+  function star4(x, cx, cy, r, col) {
+    x.fillStyle = col; x.beginPath();
+    x.moveTo(cx, cy - r); x.quadraticCurveTo(cx, cy, cx + r, cy); x.quadraticCurveTo(cx, cy, cx, cy + r); x.quadraticCurveTo(cx, cy, cx - r, cy); x.quadraticCurveTo(cx, cy, cx, cy - r); x.fill();
+  }
+  K.star4 = star4;
+
+  // ⑤ シャルえさ（レア）
+  D.shar = {
+    name: 'シャルえさ', icon: 'shar', rare: true,
+    how: ['えさマシンを長おしすると、ごはんが出ます', '3びょうくらいでちょうどいい量。「どうぞ」であげる'],
+    init: function (T) { T.s = { food: 0, hold: false, bits: [] }; },
+    update: function (T, dt) {
+      var s = T.s;
+      if (s.hold) { s.food += dt; if (Math.random() < dt * 30) s.bits.push({ t: 0, dx: (Math.random() - 0.5) * 8 }); }
+      s.bits = s.bits.filter(function (b) { b.t += dt; return b.t < 0.4; });
+    },
+    geo: function (B) {
+      var a = areas(B), M = a.M, cx = a.cx, k = 3;
+      var img = S.shar.sit[0];
+      return { a: a, k: k, dog: { x: M.x + 2, y: M.y + M.h - img.height * k - 2 },
+        bowl: { cx: cx + 50, cy: M.y + M.h - 14 },
+        mac: { x: cx + 20, y: M.y, w: 62, h: 56 }, gx: B.x + B.w - 24, gy: M.y + 6, gh: M.h - 22 };
+    },
+    draw: function (x, T, B, t) {
+      var g = this.geo(B), s = T.s, bw = g.bowl, m = g.mac;
+      // マシン
+      rr(x, m.x, m.y, m.w, m.h, 8, '#ffb8d0', INK, 2.5);
+      rr(x, m.x + 6, m.y + 6, m.w - 12, 22, 4, '#ffffff', INK, 1.5);
+      text(x, 'えさマシン', m.x + m.w / 2, m.y + 18, 10, INK, 'center', 'middle');
+      ellp(x, m.x + m.w / 2, m.y + 40, 9, 9, s.hold ? '#ff4f8a' : '#e0242c', INK, 2);
+      rr(x, bw.cx - 7, m.y + m.h, 14, 12, 2, '#c8b0c0', INK, 2);
+      var outY = m.y + m.h + 12;
+      // ごはんが落ちる
+      s.bits.forEach(function (b) { var p = b.t / 0.4; ellp(x, bw.cx + b.dx, outY + (bw.cy - 10 - outY) * p, 2.4, 2, '#a8602a', INK, 0.8); });
+      // おわん
+      var pile = Math.min(s.food, 5);
+      if (pile > 0) {
+        var ph = 4 + pile * 6, pw = 18 + Math.min(pile, 3.4) * 6;
+        x.save(); x.beginPath(); x.rect(bw.cx - 60, 0, 120, bw.cy - 2); x.clip();
+        ellp(x, bw.cx, bw.cy - 4, pw, ph, '#b8702a', INK, 1.5);
+        for (var k = 0; k < pile * 6; k++) ellp(x, bw.cx - pw * 0.7 + ((k * 37) % (pw * 1.4)), bw.cy - 4 - ((k * 13) % Math.max(1, ph * 0.9)), 1.8, 1.4, '#8a4a1a');
+        x.restore();
+        if (s.food > 4) for (var j = 0; j < Math.min(12, (s.food - 4) * 10); j++) ellp(x, bw.cx - 40 + ((j * 29) % 80), bw.cy + 8, 2.4, 1.8, '#a8602a', INK, 0.8);
+      }
+      ellp(x, bw.cx, bw.cy, 30, 9, '#e0507e', INK, 2);
+      x.fillStyle = '#e0507e'; x.beginPath(); x.moveTo(bw.cx - 30, bw.cy); x.lineTo(bw.cx - 24, bw.cy + 12); x.lineTo(bw.cx + 24, bw.cy + 12); x.lineTo(bw.cx + 30, bw.cy); x.fill();
+      x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
+      text(x, 'シャル', bw.cx, bw.cy + 9, 9, '#ffffff', 'center', 'middle');
+      // シャル
+      var img = S.shar.sit[Math.floor(t * (s.hold ? 6 : 2)) % 2];
+      sprite(x, img, g.dog.x, g.dog.y, g.k);
+      if (s.hold && Math.floor(t * 3) % 2) text(x, 'わくわく', g.dog.x + 90, g.dog.y + 6, 11, '#ffc2d6', 'center');
+      if (s.food === 0) text(x, '長おし', m.x + m.w / 2, m.y - 6, 12, '#ff4fa0', 'center');
+      gauge(x, g.gx, g.gy, 12, g.gh, s.food, 5, zonesFor(C.shar), '');
+      button(x, g.a.btn, 'どうぞ', s.food > 0.1, T.btnDown);
+    },
+    down: function (T, px, py, api, B) {
+      var g = this.geo(B);
+      if (hit(g.a.btn, px, py)) {
+        var f = T.s.food, c = C.shar; if (f <= 0.1) return;
+        if (f >= c.great[0] && f <= c.great[1]) { api.sfx('wan'); api.finish(T, 'great', 'シャル、大よろこび！'); }
+        else if (f >= c.good[0] && f <= c.good[1]) api.finish(T, 'good', f < c.great[0] ? 'ちょっと少なめ' : 'ちょっと多め');
+        else api.finish(T, 'fail', f < c.good[0] ? 'たりない…' : '多すぎ…');
+        return;
+      }
+      if (hit({ x: g.mac.x - 6, y: g.mac.y - 6, w: g.mac.w + 12, h: g.mac.h + 24 }, px, py)) { T.s.hold = true; api.pour(true, 'kibble'); }
+    },
+    up: function (T, api) { if (T.s.hold) { T.s.hold = false; api.pour(false); } }
+  };
+
+  // ⑥ シャンパン（レア）
+  D.champ = {
+    name: 'シャンパン', icon: 'champ', rare: true,
+    how: function (T) {
+      var s = T.s;
+      if (s.phase === 'cork') return ['①せんを長おしして、ぬこう'];
+      if (s.phase === 'ice') return ['②トングをタップ：1回で氷1こ', 'グラスの数だけ！多すぎるとしっぱい'];
+      return ['③ビンを長おしで注ぐ（はなすと次のグラス）', 'ぜんぶちょうどいい量なら大成功'];
+    },
+    init: function (T) {
+      var c = C.champ, n = c.glasses[0] + Math.floor(Math.random() * (c.glasses[1] - c.glasses[0] + 1));
+      T.s = { phase: 'cork', cork: 0, n: n, ice: 0, fills: [], cur: 0, hold: null, iceFly: [], corkFly: -1 };
+      for (var i = 0; i < n; i++) T.s.fills.push(0);
+    },
+    update: function (T, dt, api) {
+      var s = T.s;
+      s.iceFly = s.iceFly.filter(function (f) { f.t += dt; return f.t < 0.3; });
+      if (s.corkFly >= 0) s.corkFly += dt;
+      if (s.hold === 'cork') {
+        s.cork += dt;
+        if (s.cork >= C.champ.corkHold) { s.hold = null; s.phase = 'ice'; s.corkFly = 0; api.sfx('pop'); }
+      } else if (s.hold === 'pour') {
+        s.fills[s.cur] += C.champ.rate * dt;
+        if (s.fills[s.cur] > 1) { s.hold = null; api.pour(false); api.finish(T, 'fail', 'あふれた！'); }
+      }
+    },
+    geo: function (B) {
+      var a = areas(B), M = a.M, n = 4;
+      var bottle = { x: M.x + 14, y: M.y + 4, w: 40, h: M.h - 8 };
+      var bucket = { x: M.x + M.w - 64, y: M.y + M.h - 50, w: 54, h: 46 };
+      var tongs = { x: bucket.x - 4, y: M.y + 6, w: bucket.w + 8, h: M.h - 8 };
+      return { a: a, M: M, bottle: bottle, bucket: bucket, tongs: tongs };
+    },
+    glassPos: function (g, n, i) {
+      var x0 = g.bottle.x + g.bottle.w + 22, x1 = g.bucket.x - 18;
+      var cx = n === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / (n - 1);
+      return { cx: cx, bot: g.M.y + g.M.h - 4, h: Math.min(84, g.M.h - 30) };
+    },
+    draw: function (x, T, B, t) {
+      var g = this.geo(B), s = T.s, b = g.bottle, self = this;
+      // グラス
+      for (var i = 0; i < s.n; i++) {
+        var G = this.glassPos(g, s.n, i), bh = G.h * 0.62, top = G.bot - G.h;
+        x.strokeStyle = INK; x.lineWidth = 2;
+        x.beginPath(); x.moveTo(G.cx, top + bh); x.lineTo(G.cx, G.bot - 3); x.stroke();
+        ellp(x, G.cx, G.bot - 2, 9, 2.6, '#dff2ff', INK, 1.5);
+        x.save(); x.beginPath(); x.moveTo(G.cx - 9, top); x.lineTo(G.cx + 9, top); x.lineTo(G.cx + 6, top + bh); x.lineTo(G.cx - 6, top + bh); x.closePath(); x.clip();
+        x.fillStyle = 'rgba(230,246,255,0.3)'; x.fillRect(G.cx - 10, top, 20, bh);
+        var lv = Math.min(1, s.fills[i]) * bh;
+        x.fillStyle = '#f6e6a0'; x.fillRect(G.cx - 10, top + bh - lv, 20, lv);
+        if (lv > 3) { x.fillStyle = '#fffaf0'; x.fillRect(G.cx - 10, top + bh - lv, 20, 2); }
+        if (s.ice > i && !s.iceFly.some(function (f) { return f.i === i; })) rr(x, G.cx - 4, top + bh - 10, 8, 8, 2, 'rgba(255,255,255,0.75)', '#8ab8d8', 1);
+        // めやす
+        var y1 = top + bh - C.champ.great[1] * bh, y0 = top + bh - C.champ.great[0] * bh;
+        x.fillStyle = 'rgba(110,230,130,0.28)'; x.fillRect(G.cx - 10, y1, 20, y0 - y1);
+        x.restore();
+        x.strokeStyle = INK; x.lineWidth = 2;
+        x.beginPath(); x.moveTo(G.cx - 9, top); x.lineTo(G.cx - 6, top + bh); x.lineTo(G.cx + 6, top + bh); x.lineTo(G.cx + 9, top); x.stroke();
+        if (s.phase === 'pour' && i === s.cur) text(x, '▼', G.cx, top - 6, 12, '#ff4fa0', 'center');
+      }
+      // ボトル
+      var tilt = 0;
+      x.save(); x.translate(b.x + b.w / 2, b.y + b.h); x.rotate(tilt);
+      var bw = b.w, bh2 = b.h;
+      x.fillStyle = '#2e5a32'; x.strokeStyle = INK; x.lineWidth = 2.5;
+      x.beginPath(); x.moveTo(-bw / 2, 0); x.lineTo(-bw / 2, -bh2 * 0.55); x.quadraticCurveTo(-bw / 2, -bh2 * 0.72, -7, -bh2 * 0.78); x.lineTo(-7, -bh2 + 12); x.lineTo(7, -bh2 + 12); x.lineTo(7, -bh2 * 0.78); x.quadraticCurveTo(bw / 2, -bh2 * 0.72, bw / 2, -bh2 * 0.55); x.lineTo(bw / 2, 0); x.closePath(); x.fill(); x.stroke();
+      rr(x, -bw / 2 + 4, -bh2 * 0.42, bw - 8, bh2 * 0.22, 3, '#fff6d8', INK, 1.5);
+      text(x, '★', 0, -bh2 * 0.31 + 4, 12, '#c8902a', 'center');
+      rr(x, -8, -bh2 + 12, 16, 22, 2, '#f2c14e', INK, 1.5);
+      if (s.phase === 'cork') {
+        rr(x, -6, -bh2 + 2, 12, 12, 3, '#d8b080', INK, 1.5);
+        if (s.cork > 0) { x.strokeStyle = '#ff4fa0'; x.lineWidth = 3; x.beginPath(); x.arc(0, -bh2 + 8, 13, -PI / 2, -PI / 2 + PI * 2 * Math.min(1, s.cork / C.champ.corkHold)); x.stroke(); }
+      }
+      x.restore();
+      if (s.corkFly >= 0 && s.corkFly < 0.7) { var p = s.corkFly / 0.7; rr(x, b.x + b.w / 2 - 6 + p * 40, b.y - p * 40 + p * p * 60, 12, 12, 3, '#d8b080', INK, 1.5); text(x, 'ポン！', b.x + b.w / 2 + 26, b.y + 10, 14, '#ffe07a', 'center', 'middle', '#a0105a'); }
+      // 注いでいる線
+      if (s.hold === 'pour') {
+        var G2 = this.glassPos(g, s.n, s.cur), top2 = G2.bot - G2.h, lv2 = Math.min(1, s.fills[s.cur]) * G2.h * 0.62;
+        var nx = b.x + b.w / 2 + 6, ny = b.y + 14;
+        x.strokeStyle = '#f6e6a0'; x.lineWidth = 3.5;
+        x.beginPath(); x.moveTo(nx, ny); x.quadraticCurveTo(G2.cx, ny, G2.cx, top2 + G2.h * 0.62 - lv2); x.stroke();
+      }
+      // アイスペール＋トング
+      var k2 = g.bucket;
+      rr(x, k2.x, k2.y, k2.w, k2.h, 6, '#c8d0dc', INK, 2.5);
+      text(x, '氷', k2.x + k2.w / 2, k2.y + k2.h / 2 + 3, 16, '#4a6a8a', 'center', 'middle');
+      for (var q = 0; q < 4; q++) rr(x, k2.x + 6 + q * 11, k2.y - 6 + (q % 2) * 3, 10, 10, 2, 'rgba(255,255,255,0.9)', '#8ab8d8', 1);
+      var tg = g.tongs, tcx = tg.x + tg.w / 2, tdy = s.iceFly.length ? 10 : 0;
+      x.strokeStyle = '#a8b0bc'; x.lineWidth = 4;
+      x.beginPath(); x.moveTo(tcx - 4, k2.y - 54 + tdy); x.lineTo(tcx - 10, k2.y - 14 + tdy); x.moveTo(tcx + 4, k2.y - 54 + tdy); x.lineTo(tcx + 10, k2.y - 14 + tdy); x.stroke();
+      x.strokeStyle = INK; x.lineWidth = 1.5; x.beginPath(); x.arc(tcx, k2.y - 56 + tdy, 5, PI, 0); x.stroke();
+      s.iceFly.forEach(function (f) {
+        var G3 = self.glassPos(g, s.n, f.i), p = f.t / 0.3, top3 = G3.bot - G3.h;
+        var fx = tcx + (G3.cx - tcx) * p, fy = k2.y - 20 + (top3 + G3.h * 0.5 - k2.y + 20) * p - Math.sin(p * PI) * 30;
+        rr(x, fx - 4, fy - 4, 8, 8, 2, 'rgba(255,255,255,0.9)', '#8ab8d8', 1);
+      });
+      // ステップ表示
+      var labels = ['①せん', '②氷', '③注ぐ'], ph = { cork: 0, ice: 1, pour: 2 }[s.phase];
+      labels.forEach(function (l, i) { rr(x, B.x + 6 + i * 58, g.a.btn.y + 6, 54, 24, 6, i === ph ? '#ff4fa0' : (i < ph ? '#5a8a5a' : '#3a2a5a'), '#ffffff', 1.5); text(x, l, B.x + 33 + i * 58, g.a.btn.y + 18, 12, '#ffffff', 'center', 'middle'); });
+      text(x, 'グラス ' + s.n + 'こ', B.x + B.w - 8, g.a.btn.y + 22, 12, '#ffe07a', 'right', 'middle');
+    },
+    down: function (T, px, py, api, B) {
+      var g = this.geo(B), s = T.s;
+      if (hit({ x: g.bottle.x - 8, y: g.bottle.y - 16, w: g.bottle.w + 16, h: g.bottle.h + 16 }, px, py)) {
+        if (s.phase === 'cork') s.hold = 'cork';
+        else if (s.phase === 'pour') { s.hold = 'pour'; api.pour(true, 'champ'); }
+        else api.hint('先にトングで氷を入れてね');
+        return;
+      }
+      if (hit(g.tongs, px, py)) {
+        if (s.phase === 'cork') { api.hint('先にせんをぬいてね'); return; }
+        s.ice++;
+        api.sfx('ice');
+        if (s.ice > s.n) { api.finish(T, 'fail', '氷を入れすぎ！'); return; }
+        s.iceFly.push({ t: 0, i: s.ice - 1 });
+        if (s.ice === s.n) s.phase = 'pour';
+      }
+    },
+    up: function (T, api) {
+      var s = T.s;
+      if (s.hold === 'cork') { s.hold = null; if (s.phase === 'cork') s.cork = 0; }
+      else if (s.hold === 'pour') {
+        s.hold = null; api.pour(false);
+        if (s.fills[s.cur] > 0.04) {
+          s.cur++;
+          if (s.cur >= s.n) {
+            var c = C.champ;
+            var allGreat = s.fills.every(function (f) { return f >= c.great[0] && f <= c.great[1]; });
+            var allGood = s.fills.every(function (f) { return f >= c.good[0] && f <= c.good[1]; });
+            if (allGreat) api.finish(T, 'great', 'カンパーイ！');
+            else if (allGood) api.finish(T, 'good', 'ちょっとバラつき');
+            else api.finish(T, 'fail', '量がバラバラ…');
+          }
+        }
+      }
+    }
+  };
+
+  // ⑨ チェキ撮影
+  var POSES = [
+    { id: 'heart', name: 'ハート' }, { id: 'peace', name: 'ピース' },
+    { id: 'neko', name: 'ねこ' }, { id: 'banzai', name: 'ばんざい' }
+  ];
+  K.POSES = POSES;
+  D.cheki = {
+    name: 'チェキ', icon: 'cheki',
+    how: function (T) { return ['リクエストのポーズになったしゅんかんに', 'シャッター！（おそいと目をつぶっちゃう）']; },
+    init: function (T) {
+      var req = Math.floor(Math.random() * POSES.length);
+      var cur = (req + 1 + Math.floor(Math.random() * (POSES.length - 1))) % POSES.length;
+      T.s = { req: req, cur: cur, prev: -1, tau: 0, since: 1 };
+    },
+    update: function (T, dt) {
+      var s = T.s, Dd = C.cheki.period;
+      s.tau += dt;
+      if (s.tau >= Dd) {
+        s.tau -= Dd; s.prev = s.cur;
+        var nx;
+        if (s.since >= 2 && s.cur !== s.req) nx = s.req;
+        else { do { nx = Math.floor(Math.random() * POSES.length); } while (nx === s.cur); }
+        s.cur = nx; s.since = nx === s.req ? 0 : s.since + 1;
+      }
+    },
+    geo: function (B) {
+      var a = areas(B), M = a.M;
+      var fw = 170, fh = Math.min(M.h, 168);
+      return { a: a, frame: { x: a.cx - fw / 2 - 30, y: M.y + (M.h - fh) / 2, w: fw, h: fh }, shut: { cx: B.x + B.w - 40, cy: M.y + M.h / 2 + 6, r: 30 } };
+    },
+    face: function (s) { return s.tau >= C.cheki.period - C.cheki.blink ? 'blink' : 'idle'; },
+    draw: function (x, T, B, t) {
+      var g = this.geo(B), s = T.s, F = g.frame;
+      rr(x, F.x, F.y, F.w, F.h, 8, '#ffd8e8', INK, 2);
+      for (var k = 0; k < 8; k++) star4(x, F.x + 14 + (k * 47) % (F.w - 20), F.y + 16 + (k * 31) % (F.h - 24), 3 + (Math.floor(t * 4) + k) % 3, 'rgba(255,255,255,0.9)');
+      var img = S.pose(POSES[s.cur].id, this.face(s));
+      var k3 = 3, iw = img.width * k3, ih = img.height * k3;
+      x.save(); x.beginPath(); x.rect(F.x + 2, F.y + 2, F.w - 4, F.h - 4); x.clip();
+      sprite(x, img, F.x + F.w / 2 - iw / 2, F.y + F.h - ih + 24, k3);
+      x.restore();
+      // わく
+      x.strokeStyle = '#ffffff'; x.lineWidth = 3;
+      [[F.x + 8, F.y + 8, 1, 1], [F.x + F.w - 8, F.y + 8, -1, 1], [F.x + 8, F.y + F.h - 8, 1, -1], [F.x + F.w - 8, F.y + F.h - 8, -1, -1]].forEach(function (c) {
+        x.beginPath(); x.moveTo(c[0], c[1] + 14 * c[3]); x.lineTo(c[0], c[1]); x.lineTo(c[0] + 14 * c[2], c[1]); x.stroke();
+      });
+      // リクエスト
+      rr(x, B.x + 6, g.a.btn.y + 4, 150, 28, 8, '#ffffff', INK, 2);
+      text(x, 'リクエスト：' + POSES[s.req].name, B.x + 81, g.a.btn.y + 18, 14, '#e0242c', 'center', 'middle');
+      // シャッター
+      var sh = g.shut;
+      ellp(x, sh.cx, sh.cy + 3, sh.r, sh.r, '#a0105a');
+      ellp(x, sh.cx, sh.cy, sh.r, sh.r, '#ff4fa0', '#ffffff', 3);
+      ellp(x, sh.cx, sh.cy, sh.r * 0.55, sh.r * 0.55, '#ffffff');
+      rr(x, sh.cx - 10, sh.cy - 6, 20, 14, 3, INK); rr(x, sh.cx - 5, sh.cy - 9, 8, 4, 1.5, INK);
+      ellp(x, sh.cx, sh.cy + 1, 4.5, 4.5, '#ffffff'); ellp(x, sh.cx, sh.cy + 1, 2.5, 2.5, INK);
+      text(x, 'シャッター', sh.cx, sh.cy + sh.r + 14, 11, '#ffc2d6', 'center');
+    },
+    down: function (T, px, py, api, B) {
+      var g = this.geo(B), s = T.s, sh = g.shut;
+      if (Math.hypot(px - sh.cx, py - sh.cy) > sh.r + 10 && !hit(g.frame, px, py)) return;
+      var c = C.cheki, grade, face = this.face(s), pose = s.cur;
+      if (s.cur === s.req) grade = face === 'blink' ? 'good' : 'great';
+      else if (s.prev === s.req && s.tau < c.late) { grade = 'good'; face = 'blink'; pose = s.prev; }
+      else grade = 'fail';
+      api.sfx('shutter');
+      api.photo({ pose: POSES[pose].id, face: face, grade: grade });
+      api.finish(T, grade, grade === 'great' ? 'いい写真！' : (grade === 'good' ? '目をつぶっちゃった' : 'ポーズがちがう…'));
+    },
+    up: function () {}
+  };
+
+  // 撮ったチェキ（少しのあいだ調理画面の上に出す）
+  K.drawPhoto = function (x, B, ph, age) {
+    var p = Math.min(1, age / 0.25), fade = age > 1.3 ? 1 - (age - 1.3) / 0.3 : 1;
+    if (fade <= 0) return;
+    x.save(); x.globalAlpha = fade;
+    var w = 112, h = 136, cx = B.x + B.w / 2 - 30, cy = B.y + B.h / 2;
+    x.translate(cx, cy); x.rotate((ph.grade === 'fail' ? 0.18 : -0.08) * p); x.scale(0.6 + 0.4 * p, 0.6 + 0.4 * p);
+    rr(x, -w / 2 + 3, -h / 2 + 4, w, h, 3, 'rgba(0,0,0,0.35)');
+    rr(x, -w / 2, -h / 2, w, h, 3, '#ffffff', '#d8d0d8', 1);
+    x.fillStyle = '#ffd8e8'; x.fillRect(-w / 2 + 8, -h / 2 + 8, w - 16, h - 40);
+    var img = S.pose(ph.pose, ph.face), k = 2;
+    x.save(); x.beginPath(); x.rect(-w / 2 + 8, -h / 2 + 8, w - 16, h - 40); x.clip();
+    sprite(x, img, -img.width * k / 2, -h / 2 + 8 + (h - 40) - img.height * k + 18, k);
+    x.restore();
+    text(x, ph.grade === 'great' ? 'えりい ♡' : (ph.grade === 'good' ? 'ぱちっ…？' : 'あれ？'), 0, h / 2 - 14, 13, '#e0507e', 'center', 'middle');
+    x.restore();
+  };
+})();

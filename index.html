@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1a1028">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>リリロゼてんてこまい</title>
+<meta name="claude:search" content="スマホで遊べるミニゲーム。本棚の壁のお店で、入口から入ってきてスツールにすわったお客さんの注文（ビール・レモンサワー・緑ハイ・ウーロンハイ・お通し・チェキ、レアのチャチャだっこ・シャルえさ・シャンパン）を、下の調理画面でつくって出します。注文は時間がたつと消えます。大成功・成功でスコア、失敗はマイナス。同じメニューを続けるとてきぱきボーナス。ビールとお通しはまとめてつくれます。制限時間2分、ゆったり平日といそがし華金休日の2モード。BGMはオリジナル曲。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<button id="mute" type="button" aria-label="音">🔊</button>
+<div id="hud" class="hide"><button id="quit" type="button" aria-label="やめる">×</button></div>
+
+<div id="title" class="panel">
+  <div class="box">
+    <canvas id="pic-erii" width="47" height="53"></canvas>
+    <h1>リリロゼてんてこまい</h1>
+    <p class="lead">お客さんの注文を、どんどんつくって出そう！</p>
+    <ul class="how">
+      <li>お客さんがすわると、下に<b>注文カード</b>が出ます（さいだい5まい）</li>
+      <li>カードをタップすると調理画面が切りかわります。つくりかたは画面の上に出ます</li>
+      <li><b>大成功・成功</b>でスコア、<b>失敗</b>はマイナス。カードは時間がたつと消えちゃう</li>
+      <li>同じメニューを続けて出すと<b>てきぱきボーナス</b>。ビールとお通しはまとめてつくれます</li>
+      <li>制限時間は<b>2分</b></li>
+    </ul>
+    <div class="menu">
+      <span>ビール</span><span>レモンサワー</span><span>お通し</span>
+      <span>緑ハイ</span><span>ウーロンハイ</span><span>チェキ</span>
+      <span class="rare">★チャチャだっこ</span><span class="rare">★シャルえさ</span><span class="rare">★シャンパン</span>
+    </div>
+    <div class="diffs">
+      <button id="btn-easy" class="diff" type="button">ゆったり平日<span class="sub2">のリリロゼ</span><span id="best-easy" class="best"></span></button>
+      <button id="btn-busy" class="diff" type="button">いそがし華金休日<span class="sub2">のリリロゼ</span><span id="best-busy" class="best"></span></button>
+    </div>
+    <p class="credit">BGM はオリジナル曲です</p>
+  </div>
+</div>
+
+<div id="result" class="panel low hide">
+  <div class="box">
+    <h2>閉店！</h2>
+    <p id="r-diff" class="small"></p>
+    <table>
+      <tr><th>大成功</th><td id="r-great"></td></tr>
+      <tr><th>成功</th><td id="r-good"></td></tr>
+      <tr><th>失敗</th><td id="r-fail"></td></tr>
+      <tr><th>時間切れ</th><td id="r-expire"></td></tr>
+      <tr><th>てきぱき最高</th><td id="r-streak"></td></tr>
+      <tr class="em"><th>スコア</th><td id="r-score"></td></tr>
+    </table>
+    <p id="r-comment" class="comment"></p>
+    <p id="r-best" class="small"></p>
+    <div class="row">
+      <button id="again" type="button">もういちど</button>
+      <button id="to-title" type="button" class="sub">タイトルへ</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/pix.js"></script>
+<script src="js/real.js"></script>
+<script src="js/erii.js"></script>
+<script src="js/people.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/cook.js"></script>
+<script src="js/game.js"></script>
+<script>
+  window.TD.G.init();
+  (function () {
+    var c = document.getElementById('pic-erii'), x = c.getContext('2d'), img = window.TD.S.dakko('joy', 1, 0);
+    c.width = img.width; c.height = img.height; x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0);
+  })();
+</script>
+</body>
+</html>

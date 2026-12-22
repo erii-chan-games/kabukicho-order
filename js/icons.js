@@ -1,0 +1,52 @@
+// icons.js : メニューの小さいアイコン（14x14 のドット絵）
+(function () {
+  'use strict';
+  var TD = window.TD, S = TD.S;
+  var ell = TD.ell, rect = TD.rect, poly = TD.poly;
+
+  function glass(x, liquid, top) {
+    poly(x, [3, 2, 11, 2, 10, 13, 4, 13], '#dff2ff');
+    poly(x, [3.6, 5, 10.4, 5, 9.8, 12.4, 4.2, 12.4], liquid);
+    if (top) rect(x, 3.6, 4, 6.8, 1.4, top);
+    rect(x, 4.5, 6, 1, 5, 'rgba(255,255,255,0.7)');
+  }
+  var DRAW = {
+    beer: function (x) {
+      rect(x, 2, 3, 8, 10, '#f4b632'); rect(x, 2, 2, 8, 3, '#fffaf0'); ell(x, 4, 2.4, 2, 1.4, '#fffaf0'); ell(x, 8, 2.2, 2, 1.4, '#fffaf0');
+      x.strokeStyle = '#dff2ff'; x.lineWidth = 1.6; x.strokeRect(10.5, 5, 2, 5);
+      rect(x, 3.5, 6, 1, 6, '#ffe27a');
+    },
+    lemon: function (x) { glass(x, '#f6ea8a'); ell(x, 10.5, 3, 2.6, 2.6, '#ffe23a'); ell(x, 10.5, 3, 1.4, 1.4, '#fff6b0'); },
+    midori: function (x) { glass(x, '#8cc04a'); rect(x, 9, 1, 1, 5, '#e0607a'); },
+    oolong: function (x) { glass(x, '#b0602a'); rect(x, 9, 1, 1, 5, '#e0607a'); },
+    otoshi: function (x) {
+      ell(x, 7, 10, 6, 2.6, '#f2f0ea'); ell(x, 7, 9.4, 4.4, 1.6, '#d8d4cc');
+      ell(x, 5, 8, 1.6, 1.3, '#d8963a'); ell(x, 8, 7.5, 1.6, 1.3, '#c87a2a'); ell(x, 7, 6.2, 1.5, 1.2, '#e8b05a'); ell(x, 9.5, 8.4, 1.4, 1.2, '#a8602a');
+    },
+    cheki: function (x) {
+      rect(x, 2, 1.5, 10, 11.5, '#ffffff'); rect(x, 3, 2.5, 8, 7, '#ffb8d0');
+      ell(x, 7, 6, 2, 2, '#fbe0d0'); ell(x, 7, 4.8, 2.4, 1.4, '#221a1e'); rect(x, 4, 4.5, 1, 3, '#221a1e'); rect(x, 9, 4.5, 1, 3, '#221a1e');
+      rect(x, 5, 8, 4, 1.5, '#a8343a');
+    },
+    chacha: function (x) {
+      ell(x, 7, 8, 5, 4.6, '#b8622f'); ell(x, 5, 3.8, 2.4, 2, '#b8622f'); ell(x, 9, 3.6, 2.4, 2, '#d4854f');
+      ell(x, 2.5, 9, 2, 3, '#8a4019'); ell(x, 11.5, 9, 2, 3, '#8a4019');
+      ell(x, 7, 10, 2.6, 1.8, '#d4854f');
+      rect(x, 5, 7, 1, 1, '#1b1418'); rect(x, 8, 7, 1, 1, '#1b1418'); rect(x, 6.5, 9, 1, 1, '#1b1418');
+    },
+    shar: function (x) {
+      ell(x, 7, 7.5, 5, 4.6, '#ffffff'); ell(x, 2.5, 9, 2.2, 4, '#f4ebdc'); ell(x, 11.5, 9, 2.2, 4, '#f4ebdc');
+      poly(x, [4, 1.5, 7, 3.2, 4, 4.5], '#ff86b4'); poly(x, [10, 1.5, 7, 3.2, 10, 4.5], '#ff86b4');
+      rect(x, 5, 7, 1, 1, '#1b1418'); rect(x, 8, 7, 1, 1, '#1b1418'); rect(x, 6.5, 9, 1, 1, '#1b1418');
+    },
+    champ: function (x) {
+      poly(x, [5, 6, 9, 6, 10, 13, 4, 13], '#2e5a32'); rect(x, 6, 1.5, 2, 5, '#2e5a32'); rect(x, 5.6, 1, 2.8, 3, '#f2c14e');
+      rect(x, 4.5, 8.5, 5, 2.5, '#fff6d8');
+      ell(x, 11.5, 3, 0.8, 0.8, '#fff6b0'); ell(x, 2.5, 4, 0.7, 0.7, '#fff6b0'); ell(x, 12, 7, 0.6, 0.6, '#fff6b0');
+    }
+  };
+  S.icon = {};
+  S.buildIcons = function () {
+    Object.keys(DRAW).forEach(function (k) { S.icon[k] = TD.pix(14, 14, DRAW[k], { outline: '#2a1418', threshold: 90 }); });
+  };
+})();
