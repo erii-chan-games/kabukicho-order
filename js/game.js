@@ -167,7 +167,7 @@
     else c.done++;
     if (c.strikes >= CFG.angryLeave) leave(c, 'mad');
     else if (c.done + c.strikes >= c.want) leave(c, c.strikes ? 'idle' : 'joy');
-    else if (menu === 'otoshi') { c.orderT = rnd(0.3, 0.7); addPop(V.seatX(c.seat), SHOP_Y + 30, 'ドリンクは？', '#ffffff', 9); } // お通しのあとすぐ1杯目
+    else if (menu === 'otoshi') { c.orderT = 0; c.firstDrink = true; addPop(V.seatX(c.seat), SHOP_Y + 30, 'ドリンクは？', '#ffffff', 9); } // お通しのあとすぐ1杯目
     else c.orderT = rnd(st.M.next[0], st.M.next[1]);  // 出してから次の注文まで（秒、モードごと）
   }
   function updateCustomers(dt) {
@@ -181,13 +181,7 @@
       } else if (c.state === 'hop') {
         if (c.t >= 0.35) { c.state = 'sit'; c.t = 0; }
       } else if (c.state === 'sit') {
-        if (!c.task && st.mode === 'play') {
-          c.orderT -= dt;
-          if (c.orderT <= 0) {
-            if (st.tasks.length < CFG.maxTasks) makeTask(c);
-            else c.orderT = 0.6;
-          }
-        }
+        if (!c.task && st.mode === 'play') c.orderT -= dt;
       } else if (c.state === 'down') {
         c.moodT += dt;
         if (c.t >= 0.6) { c.state = 'out'; c.t = 0; if (st.seats[c.seat] === c) st.seats[c.seat] = null; }
@@ -197,6 +191,15 @@
       }
     });
     st.cust = st.cust.filter(function (c) { return c.state !== 'gone'; });
+    // 注文：お通しのあとの1杯目のドリンクがいちばん先（カードに空きがあればすぐ）
+    if (st.mode === 'play') {
+      st.cust.filter(function (c) { return c.state === 'sit' && !c.task && c.orderT <= 0; })
+        .sort(function (a, b) { return (b.firstDrink ? 1 : 0) - (a.firstDrink ? 1 : 0); })
+        .forEach(function (c) {
+          if (st.tasks.length < CFG.maxTasks) { makeTask(c); c.firstDrink = false; }
+          else if (!c.firstDrink) c.orderT = 0.6;
+        });
+    }
     // 入口のドア
     var near = st.cust.some(function (c) { return (c.state === 'in' || c.state === 'out') && c.x < 34; });
     st.door += ((near ? 1 : 0) - st.door) * Math.min(1, dt * 10);
