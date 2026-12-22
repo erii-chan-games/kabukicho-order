@@ -500,10 +500,11 @@
   // ⑤ シャルえさ（レア）
   D.shar = {
     name: 'シャルえさ', icon: 'shar', rare: true,
-    how: ['えさマシンを長おしすると、ごはんが出ます', '2びょうくらいでちょうどいい量。「どうぞ」であげる'],
+    how: ['えさマシンを長おしすると、ごはんが出ます', '2びょうくらいがちょうどいい。はなすとあげるよ'],
     init: function (T) { T.s = { food: 0, hold: false, bits: [] }; },
-    update: function (T, dt) {
+    update: function (T, dt, api) {
       var s = T.s;
+      if (s.hold && s.food >= 3.5) { s.hold = false; api.pour(false); this.judge(T, api); return; } // 出しすぎで自動しっぱい
       if (s.hold) { s.food += dt; if (Math.random() < dt * 30) s.bits.push({ t: 0, dx: (Math.random() - 0.5) * 8 }); }
       s.bits = s.bits.filter(function (b) { b.t += dt; return b.t < 0.4; });
     },
@@ -545,20 +546,25 @@
       if (s.hold && Math.floor(t * 3) % 2) text(x, 'わくわく', g.dog.x + 90, g.dog.y + 6, 11, '#ffc2d6', 'center');
       if (s.food === 0) text(x, '長おし', m.x + m.w / 2, m.y - 6, 12, '#ff4fa0', 'center');
       gauge(x, g.gx, g.gy, 12, g.gh, s.food, 3.5, zonesFor(C.shar), '');
-      button(x, g.a.btn, 'どうぞ', s.food > 0.1, T.btnDown);
+    },
+    // 指をはなしたら、そのままシャルにあげて判定
+    judge: function (T, api) {
+      var f = T.s.food, c = C.shar;
+      if (f >= c.great[0] && f <= c.great[1]) { api.sfx('wan'); api.finish(T, 'great', 'シャル、大よろこび！'); }
+      else if (f >= c.good[0] && f <= c.good[1]) api.finish(T, 'good', f < c.great[0] ? 'ちょっと少なめ' : 'ちょっと多め');
+      else api.finish(T, 'fail', f < c.good[0] ? 'たりない…' : '多すぎ…');
     },
     down: function (T, px, py, api, B) {
       var g = this.geo(B);
-      if (hit(g.a.btn, px, py)) {
-        var f = T.s.food, c = C.shar; if (f <= 0.1) return;
-        if (f >= c.great[0] && f <= c.great[1]) { api.sfx('wan'); api.finish(T, 'great', 'シャル、大よろこび！'); }
-        else if (f >= c.good[0] && f <= c.good[1]) api.finish(T, 'good', f < c.great[0] ? 'ちょっと少なめ' : 'ちょっと多め');
-        else api.finish(T, 'fail', f < c.good[0] ? 'たりない…' : '多すぎ…');
-        return;
-      }
       if (hit({ x: g.mac.x - 6, y: g.mac.y - 6, w: g.mac.w + 12, h: g.mac.h + 24 }, px, py)) { T.s.hold = true; api.pour(true, 'kibble'); }
     },
-    up: function (T, api) { if (T.s.hold) { T.s.hold = false; api.pour(false); } }
+    up: function (T, api) {
+      if (!T.s.hold) return;
+      T.s.hold = false; api.pour(false);
+      if (T.done) return; // 時間切れで閉じたとき
+      if (T.s.food <= 0.1) { T.s.food = 0; return; } // 一瞬さわっただけならノーカウント
+      this.judge(T, api);
+    }
   };
 
   // ⑥ シャンパン（レア）
