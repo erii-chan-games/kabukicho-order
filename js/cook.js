@@ -1093,7 +1093,7 @@
   var SHOT_LIQ = [['#eef6ff', 'rgba(235,245,255,0.9)', 0.7], ['#3a8af0', '#3a8af0', 0.1], ['#56d060', '#56d060', 0.1], ['#ff7aa8', '#ff7aa8', 0.1]];
   D.shot = {
     name: 'ショット', icon: 'shot', bonus: true, scoreKey: 'shot',
-    how: ['ボトルを長おしで注ぐ。はなすとそのまま提供', '小さいグラスなので、あっというまにいっぱい！'],
+    how: ['ボトルを長おしで注ぐ。はなすとそのまま提供', 'あふれなければ多いほどいい！ぴったりでボーナス'],
     init: function (T) {
       var r = Math.random(), k = 0, acc = 0;
       for (var i = 0; i < SHOT_LIQ.length; i++) { acc += SHOT_LIQ[i][2]; if (r < acc) { k = i; break; } }
@@ -1149,8 +1149,9 @@
       if (!s.hold) return;
       s.hold = false; api.pour(false);
       if (s.v < 0.03) { s.v = 0; return; }
-      if (s.v >= c.great[0] && s.v <= c.great[1]) api.finish(T, 'great', 'クイッと一杯！');
-      else if (s.v >= c.good[0] && s.v <= c.good[1]) api.finish(T, 'good', s.v < c.great[0] ? 'ちょっと少なめ' : 'ぎりぎり！');
+      if (s.v >= c.manteki) { T.plus = { v: c.mantekiBonus, label: 'まんテキショットボーナス' }; api.sfx('bonus'); api.finish(T, 'great', 'まんテキ！ぴったり！'); }
+      else if (s.v >= c.great[0]) api.finish(T, 'great', 'クイッと一杯！');
+      else if (s.v >= c.good[0]) api.finish(T, 'good', 'ちょっと少なめ');
       else api.finish(T, 'fail', '少なすぎ…');
     }
   };

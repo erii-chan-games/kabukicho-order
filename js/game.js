@@ -15,7 +15,7 @@
     seats: 8, maxTasks: 5,                  // 席の数・注文カードのさいだい枚数
     firstOrder: [0.4, 1.4],                 // すわってから最初の注文まで（秒）
     angryLeave: 2,                          // 時間切れがこの回数になったら怒って帰る
-    life: { normal: 30, rare: 48 },        // 注文が消えるまでの秒数
+    life: { normal: 30, rare: 43 },        // 注文が消えるまでの秒数
     firstCustomer: 0.6,                     // 最初のお客さんが来るまで
     noSpawnLast: 6,                         // のこりこの秒数になったら新しいお客さんは来ない
     // 注文の出やすさ（通常）
@@ -35,7 +35,7 @@
     },
     // シャンパン救済：この経過秒数の時点で、直前1分にシャンパン（ブランデー）が出ていなければ、次の注文を強制でシャンパンに
     champRescue: { at: [60, 120], window: 60, brandy: 0.08 },
-    clearHeal: 2,                           // シャンパン・ブランデー以外を成功させると、ほかの注文の待ち時間がこれだけ（秒）回復
+    clearHeal: 1.5,                         // シャンパン・ブランデー以外を成功させると、ほかの注文の待ち時間がこれだけ（秒）回復
     kosaBonus: 45,                          // 濃いめを成功させたときのボーナス
     streak: { per: 20, max: 100 },          // てきぱきボーナス：同じメニュー連続 (n-1)×per、上限max
     walk: 64,                               // お客さんの歩く速さ（ドット/秒）
@@ -47,7 +47,7 @@
     champ: { corkHold: 0.8, glasses: [2, 4], rate: 0.55, great: [0.62, 0.92], good: [0.45, 0.98], ice2: 30 },   // ice2: 氷2このグラス1つごとの減点
     cheki: { period: 0.85, blink: 0.2, late: 0.2 },
     soft: { rate: 0.34, tapMin: 0.02, serve: 0.90, full: 0.98 },       // ソフトドリンク：serve以上ではなすと提供、full以上は「いれすぎ！」
-    shot: { rate: 0.8, great: [0.75, 0.90], good: [0.60, 0.99] },      // ボーナスのショット（1秒ちょっとでいっぱい）
+    shot: { rate: 0.8, great: [0.75, 1.0], good: [0.60, 0.75], manteki: 0.99, mantekiBonus: 50 }, // ボーナスのショット（1秒ちょっとでいっぱい）。あふれなければ多いほどいい。manteki以上はまんテキボーナス
     dish: { plates: 10, stroke: 36, turn: 6, click: 0.5, every: 10 },  // 皿洗い：お通しをevery回出すごとに発生。片道strokeドットのひとなでで1まい（5往復で完了）。turnドットもどると折り返し
     shotEvery: 3                                                         // 3こ同時に出す・同じメニューを3れんぞくでショットが1つ追加
   };
@@ -56,6 +56,7 @@
 
   var SHORT = { greentea: '緑茶', cola: 'コーラ', oolongtea: 'ウーロン茶', shot: 'ショット', dish: '皿洗い', dogfind: '犬さがし', beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロンハイ', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
   var SOURS = { lemon: 1, midori: 1, oolong: 1 };
+  var STREAK_GROUP = { oolongtea: 'oolong', greentea: 'midori' };
   var CAT = { cardgame: 'game', hilo: 'game', dogfind: 'game', dish: 'work', shot: 'bonus' };
   var CARD_COL = { normal: ['#fff6fa', '#8a6a9a'], rare: ['#fff0b8', '#c8902a'], game: ['#f0f6ff', '#6a8ac8'], work: ['#eff9f0', '#5a9a6a'], bonus: ['#fff3ea', '#e8803a'] };
 
@@ -368,11 +369,14 @@
     T.done = true;
     A.pour(false);
     var kind = T.def.rare ? 'rare' : 'normal';
-    var base = CFG.score[T.def.scoreKey || kind][grade], bonus = 0, teki = 0;
+    var base = CFG.score[T.def.scoreKey || kind][grade], bonus = 0, teki = 0, kb = 0, pb = 0;
     if (grade === 'miss') { /* はずれてもマイナスなし、てきぱきもそのまま */ }
     else if (grade !== 'fail') {
-      if (T.kosa) bonus = CFG.kosaBonus;
-      if (st.streak.menu === T.menu) { st.streak.n++; st.streakCust.push(T.cust); } else { st.streak = { menu: T.menu, n: 1 }; st.streakCust = [T.cust]; }
+      if (T.kosa) kb = CFG.kosaBonus;
+      if (T.plus) pb = T.plus.v;
+      bonus = kb + pb;
+      var sk = STREAK_GROUP[T.menu] || T.menu;   // ウーロン茶とウーロンハイ、緑茶と緑ハイは同じメニューあつかい
+      if (st.streak.menu === sk) { st.streak.n++; st.streakCust.push(T.cust); } else { st.streak = { menu: sk, n: 1 }; st.streakCust = [T.cust]; }
       // 同じメニュー3れんぞく（てきぱき2回）でショット
       // お通しはショットの条件にしない（3つたまるのを待つ作戦になってしまうので）
       if (T.menu !== 'shot' && T.menu !== 'otoshi' && st.streak.n % CFG.shotEvery === 0) queueShot(st.streakCust.slice(-CFG.shotEvery));
@@ -388,7 +392,8 @@
     A.sfx(grade === 'great' ? 'great' : (grade === 'good' ? 'good' : (grade === 'miss' ? 'tap' : 'fail')));
     if (teki) setTimeout(function () { A.sfx('bonus'); }, 180);
     var lines = [];
-    if (bonus) lines.push('濃いめボーナス +' + bonus);
+    if (kb) lines.push('濃いめボーナス +' + kb);
+    if (pb) lines.push(T.plus.label + ' +' + pb);
     if (teki) lines.push('てきぱき×' + st.streak.n + ' +' + teki);
     if (minus) lines.push(T.minus.label);
     if (st.flash && st.flash.t === 0 && st.flash.batch === st.t) {
