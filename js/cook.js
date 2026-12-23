@@ -911,7 +911,9 @@
     name: 'ハイロー', icon: 'hilo',
     how: ['ふせたカードは、表のカードより大きい？小さい？', 'あたれば点数、はずれてもマイナスなし'],
     init: function (T) {
-      T.s = { open: 2 + Math.floor(Math.random() * 11), hid: 1 + Math.floor(Math.random() * 13), su1: Math.floor(Math.random() * 4), su2: Math.floor(Math.random() * 4), pick: null, t: 0 };
+      var open = 2 + Math.floor(Math.random() * 11), hid = 1 + Math.floor(Math.random() * 12);
+      if (hid >= open) hid++;   // ふせたカードは表と同じ数字にしない（A〜Kのうち表以外の12しゅるいから）
+      T.s = { open: open, hid: hid, su1: Math.floor(Math.random() * 4), su2: Math.floor(Math.random() * 4), pick: null, t: 0 };
     },
     update: function (T, dt, api) {
       var s = T.s;
@@ -919,8 +921,7 @@
       s.t += dt;
       if (s.t > 0.55 && !s.done) {
         s.done = true;
-        if (s.hid === s.open) api.finish(T, 'miss', '同じ数字…ひきわけ');
-        else if ((s.hid > s.open) === (s.pick === 'hi')) api.finish(T, 'great', 'あたり！');
+        if ((s.hid > s.open) === (s.pick === 'hi')) api.finish(T, 'great', 'あたり！');
         else api.finish(T, 'miss', 'はずれ…でもセーフ');
       }
     },
