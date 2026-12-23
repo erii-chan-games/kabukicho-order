@@ -579,21 +579,22 @@
   }
 
   // ================= 描く =================
-  // 成功したシャンパン・ブランデーを、カウンターの右はしから左へ並べる（描くのは PARTY_MAX 本まで）
+  // 成功したシャンパン・ブランデーの空きボトルを、閉店までカウンターの右はしから左へ飾る（描くのは PARTY_MAX 本まで）
   var PARTY_MAX = 8;
   function drawPartyBottles(x, t) {
     var T = V.COUNTER_TOP, list = st.party || [];
     for (var i = 0; i < Math.min(PARTY_MAX, list.length); i++) {
       var b = list[i], bx = V.SW - 7 - i * 6;
       if (b.menu === 'brandy') {
-        x.fillStyle = '#c87a2a'; x.fillRect(bx - 1, T - 7, 5, 7);           // こはく色のまるいボトル
-        x.fillStyle = '#e8a860'; x.fillRect(bx - 1, T - 7, 1, 7);
+        x.fillStyle = '#e8dcc8'; x.fillRect(bx - 1, T - 7, 5, 7);           // 飲みおわった透明なまるいボトル
+        x.fillStyle = '#c87a2a'; x.fillRect(bx - 1, T - 1, 5, 1);           // 底にのこったひとしずく
+        x.fillStyle = '#ffffff'; x.fillRect(bx - 1, T - 7, 1, 6);
         x.fillStyle = '#f8f6fc'; x.fillRect(bx, T - 11, 3, 4);              // 白いわんこのティーカップ
         x.fillStyle = '#e8c060'; x.fillRect(bx, T - 12, 3, 1);              // ティアラ
       } else {
         x.fillStyle = '#b04a62'; x.fillRect(bx, T - 9, 4, 9);               // ローズピンクのボトル
         x.fillStyle = '#2e4a2e'; x.fillRect(bx + 1, T - 13, 2, 4);          // 緑の首
-        x.fillStyle = '#f2c8d6'; x.fillRect(bx + 1, T - 14, 2, 1);          // ピンクの封
+        x.fillStyle = '#1e2a1e'; x.fillRect(bx + 1, T - 13, 2, 1);          // せんをぬいた口（からっぽ）
         x.fillStyle = '#7a2a3e'; x.fillRect(bx, T - 5, 4, 2);               // ラベル
         x.fillStyle = 'rgba(255,255,255,0.3)'; x.fillRect(bx, T - 9, 1, 9);
       }
