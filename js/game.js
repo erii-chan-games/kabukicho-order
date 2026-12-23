@@ -476,6 +476,7 @@
 
   // ================= ライバル店（対戦モードのCPU） =================
   // 相手の調理画面はなし。注文が来て、時間がたつと乱数で大成功・成功・失敗が決まるだけ
+  var RIVAL_ICON = { chacha: 'bulldog', shar: 'tosa' };
   function rivalInit() {
     var vs = st.M.vs;
     st.rv = vs ? { cfg: CFG.rival[vs], orders: [], work: null, arriveT: 1.5, score: 0, stats: { great: 0, good: 0, fail: 0, expire: 0, jam: 0 }, streak: { menu: null, n: 0 }, party: 0, lastChampAt: -999, rescueIdx: 0, force: false, pops: [], uid: 1 } : null;
@@ -606,7 +607,7 @@
     shown.forEach(function (o, k) {
       var ix = 84 + k * 22, iy = y + 2;
       rr(ctx, ix - 1, iy, 18, 17, 3, o.jam ? '#f3ecf0' : (K.defs[o.menu].rare ? '#fff0b8' : '#fff6fa'), o.jam ? '#8a2a4a' : '#8a6a9a', o.jam ? 1.5 : 1);
-      var ic = S.icon[K.defs[o.menu].icon];
+      var ic = S.icon[RIVAL_ICON[o.menu] || K.defs[o.menu].icon];   // シャル・チャチャはリリロゼの子なので、ライバル店ではゴツい犬に
       if (ic) ctx.drawImage(ic, ix + 1, iy + 1, 14, 14);
       if (busyIds.indexOf(o.id) >= 0 && rv.work) { ctx.fillStyle = '#ffe07a'; ctx.fillRect(ix - 1, iy + 18, 18 * Math.min(1, rv.work.t / rv.work.dur), 1.5); }
       else if (!o.jam) { var p = Math.max(0, o.life / o.max); ctx.fillStyle = p > 0.5 ? '#5ac85a' : (p > 0.25 ? '#f0b040' : '#e04a4a'); ctx.fillRect(ix - 1, iy + 18, 18 * p, 1.5); }
