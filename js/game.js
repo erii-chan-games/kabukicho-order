@@ -111,7 +111,7 @@
   function reset(mode) {
     st.modeKey = mode; st.M = CFG.modes[mode];
     st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [];
-    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0;
+    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0;
     st.score = 0; st.left = st.M.time || CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
     st.stats = { great: 0, good: 0, fail: 0, expire: 0, served: 0 };
@@ -427,6 +427,7 @@
     if (!T.def.party && (grade === 'great' || grade === 'good')) st.tasks.forEach(function (o) { if (o !== T && !o.done) o.life = Math.min(o.max, o.life + CFG.clearHeal); });
     // シャンパンはお店じゅうで拍手。ほかの注文の待ち時間も満タンにもどる
     if (T.def.party && grade !== 'fail') {
+      st.party.push({ menu: T.menu, t: st.t });   // 成功したボトルはカウンターの右はしに並ぶ
       st.tasks.forEach(function (o) { if (o !== T && !o.done) o.life = o.max; });
       if (st.tasks.length > 1) addPop(W / 2, CARD_Y + 24, 'みんなの待ち時間が回復！', '#9ae8ff', 13);
       setTimeout(function () { A.sfx('applause', grade === 'great' ? 2 : 1); }, 150);
@@ -578,6 +579,28 @@
   }
 
   // ================= 描く =================
+  // 成功したシャンパン・ブランデーを、カウンターの右はしから左へ並べる（描くのは PARTY_MAX 本まで）
+  var PARTY_MAX = 8;
+  function drawPartyBottles(x, t) {
+    var T = V.COUNTER_TOP, list = st.party || [];
+    for (var i = 0; i < Math.min(PARTY_MAX, list.length); i++) {
+      var b = list[i], bx = V.SW - 7 - i * 6;
+      if (b.menu === 'brandy') {
+        x.fillStyle = '#c87a2a'; x.fillRect(bx - 1, T - 7, 5, 7);           // こはく色のまるいボトル
+        x.fillStyle = '#e8a860'; x.fillRect(bx - 1, T - 7, 1, 7);
+        x.fillStyle = '#f8f6fc'; x.fillRect(bx, T - 11, 3, 4);              // 白いわんこのティーカップ
+        x.fillStyle = '#e8c060'; x.fillRect(bx, T - 12, 3, 1);              // ティアラ
+      } else {
+        x.fillStyle = '#b04a62'; x.fillRect(bx, T - 9, 4, 9);               // ローズピンクのボトル
+        x.fillStyle = '#2e4a2e'; x.fillRect(bx + 1, T - 13, 2, 4);          // 緑の首
+        x.fillStyle = '#f2c8d6'; x.fillRect(bx + 1, T - 14, 2, 1);          // ピンクの封
+        x.fillStyle = '#7a2a3e'; x.fillRect(bx, T - 5, 4, 2);               // ラベル
+        x.fillStyle = 'rgba(255,255,255,0.3)'; x.fillRect(bx, T - 9, 1, 9);
+      }
+      var age = t - b.t;
+      if (age >= 0 && age < 1.2 && Math.floor(age * 8) % 2 === 0) { x.fillStyle = '#fff6b0'; x.fillRect(bx + 1, T - 18, 1, 3); x.fillRect(bx, T - 17, 3, 1); }   // 並んだときのキラッ
+    }
+  }
   function drawShop() {
     var x = sx, t = st.t;
     x.imageSmoothingEnabled = false;
@@ -597,6 +620,7 @@
     var eimg = S.eriiSmall(arms, ef, e.walk > 0 ? (Math.floor(e.walk * 5) % 2 ? 1 : -1) : 0);
     x.drawImage(eimg, Math.round(e.x - eimg.width / 2), V.COUNTER_TOP - 26 - (e.walk > 0 && Math.floor(e.walk * 5) % 2 ? 1 : 0));
     x.drawImage(V.counter, 0, 0);
+    drawPartyBottles(x, t);
     // スツールとすわっているお客さん
     for (var i = 0; i < CFG.seats; i++) { V.stoolLegs(x, V.seatX(i)); V.stoolSeat(x, V.seatX(i)); }
     st.cust.forEach(function (c) {
@@ -807,6 +831,20 @@
     $('r-fail').textContent = st.stats.fail;
     $('r-expire').textContent = st.stats.expire;
     $('r-streak').textContent = st.maxStreak >= 2 ? st.maxStreak + 'れんぞく' : '-';
+    // 成功したシャンパン・ブランデーの数だけ小さいアイコン
+    var pr = $('r-party-row'), pc = $('r-party');
+    if (pr && pc) {
+      var list = st.party || [];
+      pr.style.display = list.length ? '' : 'none';
+      pc.innerHTML = '';
+      list.slice(0, 20).forEach(function (b) {
+        var img = document.createElement('img');
+        try { img.src = S.icon[b.menu === 'brandy' ? 'brandy' : 'champ'].toDataURL(); } catch (e) {}
+        img.className = 'party-ic'; img.alt = b.menu === 'brandy' ? 'ブランデー' : 'シャンパン';
+        pc.appendChild(img);
+      });
+      if (list.length > 20) { var more = document.createElement('span'); more.textContent = ' ×' + list.length; pc.appendChild(more); }
+    }
     $('r-score').textContent = st.score;
     var big = st.score >= BIG_DAY;
     $('r-comment').textContent = big ? 'きょうは「リリロゼ大繁盛の日！」 上手すぎます！' : 'きょうのあなたは「' + rankOf(st.modeKey, st.score) + '」';
