@@ -1265,7 +1265,7 @@
   var DOG_SHAPES = ['pointy', 'poodle', 'floppy', 'fold'];
   var DOG_COLS = [['#fbf8f2', '#f0e4d4', '#e8d8c4'], ['#a8602a', '#d8a070', '#7a4018'], ['#3a3034', '#6a5a60', '#1e181a'], ['#e8b050', '#f6d8a0', '#b88028'], ['#9aa0a8', '#d0d4da', '#6a7078']];
   // シャル・チャチャ（ほんものの2ひき）は、すわった正面の絵で
-  var DOG_LOOKALIKE = [1, 2, 5];   // 白いプードル・白いたれ耳・茶色のプードル：シャルとチャチャに見えるので、犬さがしには出さない
+  var DOG_LOOKALIKE = [1, 2, 5];   // 白いプードル・白いたれ耳・茶色のプードル：シャルとチャチャに見えるので、2ひきが正解の回だけ出さない
   function drawDog(x, cx, cy, sz, kind) {
     if (kind === 'shar' || kind === 'chacha') {
       var img = (kind === 'shar' ? S.sharFront : S.chaFront).sit[0], hh = sz * 1.05, ww = hh * img.width / img.height;
@@ -1296,9 +1296,10 @@
     name: '犬さがし', icon: 'dogfind',
     how: ['左と右、どちらにもいるワンちゃんが1ぴきだけ', 'そのワンちゃんをタップ！ちがう子だと失敗'], per: 5,
     init: function (T) {
-      var kinds = shuffle(Array.from({ length: DOG_SHAPES.length * DOG_COLS.length }, function (_, i) { return i; }).filter(function (k) { return DOG_LOOKALIKE.indexOf(k) < 0; })).slice(0, this.per * 2 - 1);
-      // たまに（1割）両方にいる子がシャルかチャチャ。見つけるとボーナス。ハズレの子には2ひきは出さない
-      if (Math.random() < C.dogStar.chance) kinds[0] = Math.random() < 0.5 ? 'shar' : 'chacha';
+      // たまに（1割）両方にいる子がシャルかチャチャ。見つけるとボーナス。ハズレの子には2ひきは出さず、その回だけ見まちがえそうな子もはずす
+      var star = Math.random() < C.dogStar.chance;
+      var kinds = shuffle(Array.from({ length: DOG_SHAPES.length * DOG_COLS.length }, function (_, i) { return i; }).filter(function (k) { return !star || DOG_LOOKALIKE.indexOf(k) < 0; })).slice(0, this.per * 2 - 1);
+      if (star) kinds[0] = Math.random() < 0.5 ? 'shar' : 'chacha';
       var common = kinds[0], csz = 0.82 + Math.random() * 0.3, n = this.per;
       function side(list) {
         var slots = shuffle(Array.from({ length: n }, function (_, i) { return i; })), rot = Math.random() * PI * 2;
