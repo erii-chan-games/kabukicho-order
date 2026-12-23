@@ -1408,11 +1408,18 @@
     }
     return ckShuffle(['ラー', 'メン', 'チャー', 'ハン', 'シュー', 'マイ', 'タン', 'メン'].slice(0, n));
   }
+  // どのメニューを1つ目に作っても、のこりで2つ目が作れる配り方か
+  function ckRest(cards, m) { var r = cards.slice(); m.forEach(function (t) { r.splice(r.indexOf(t), 1); }); return r; }
+  function ckSafe(cards) {
+    var first = CK_MENUS.filter(function (m) { return ckCan(m, cards); });
+    return first.length > 0 && first.every(function (m) { var r = ckRest(cards, m); return CK_MENUS.some(function (m2) { return ckCan(m2, r); }); });
+  }
   D.chuka = {
     name: '妨害：中華カード', icon: 'chuka', jam: true, staff: true, scoreKey: 'jam',
     how: ['カードを順番にえらんでメニューを2つ作る', '2まいのメニューは20点、3まいは50点'],
     init: function (T) {
-      var deck = ckDeal(8, 2);
+      var deck = ckDeal(8, 2), tries = 0;
+      while (!ckSafe(deck) && tries++ < 100) deck = ckDeal(8, 2);   // 詰む配り方は引き直す（平均1.14回）
       T.s = { cards: deck.map(function (t) { return { t: t, gone: false }; }), sel: [], made: [], pts: 0, pop: null, bad: 0, fin: false, winT: 0 };
     },
     update: function (T, dt, api) {
@@ -1464,11 +1471,7 @@
         if (m && (m.length === picked.length)) {
           s.made.push(m); s.pts += m.length === 2 ? 20 : 50; s.pop = { s: ckName(m), t: 0 }; api.sfx('bonus');
           if (s.made.length === 1) {
-            s.sel.forEach(function (j) { s.cards[j].gone = true; });   // 1つ目のメニューの札は場から消す
-            var rest = s.cards.filter(function (c) { return !c.gone; }).map(function (c) { return c.t; });
-            if (!CK_MENUS.some(function (mm) { return ckCan(mm, rest); })) {   // のこりで作れるメニューがなければ、のこりの札を配りなおす
-              var nd = ckDeal(rest.length, 1), q = 0; s.cards.forEach(function (c) { if (!c.gone) c.t = nd[q++]; });
-            }
+            s.sel.forEach(function (j) { s.cards[j].gone = true; });   // 1つ目のメニューの札は場から消す（詰まない配り方なので、のこりで必ず2つ目が作れる）
           }
           s.sel = [];
         } else if (picked.length >= 3) { s.sel = []; s.bad = 0.7; api.sfx('fail'); }
@@ -1477,7 +1480,7 @@
     },
     up: function () {}
   };
-  K.chuka = { menus: CK_MENUS, deal: ckDeal, find: ckFind, can: ckCan, max: CK_MAX };
+  K.chuka = { menus: CK_MENUS, deal: ckDeal, find: ckFind, can: ckCan, max: CK_MAX, safe: ckSafe };
 
   D.mahjong = {
     name: '妨害：スピード麻雀', icon: 'mahjong', jam: true, scoreKey: 'jam',
