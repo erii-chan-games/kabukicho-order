@@ -95,3 +95,7 @@ tr.em th, tr.em td { color: #ffe07a; font-size: 20px; }
 #net-jam:disabled { opacity: 0.45; }
 #net-host .diff.sel { outline: 3px solid #ffe07a; }
 #net-start:disabled { opacity: 0.45; }
+.sound-list { display: grid; gap: 6px; margin: 6px 0 4px; }
+.sound-list button { width: 100%; text-align: left; font-size: 14px; padding: 8px 10px; }
+.sound-list button .bpm { float: right; font-size: 12px; color: #ffe07a; }
+.sound-list button.on { outline: 3px solid #ffe07a; }
