@@ -23,6 +23,7 @@
     vsParty: { lead: 1, catchup: 0.12 },
     online: { losingRare: 1.3, helpEvery: 3 },   // あいことば対戦：負けているあいだのレアの来やすさ（画面には出さない）。helpEvery：時間切れ何回で内勤さんのベル1こ（どのモードでも）
     jamSkip: { jamdog: 200, jamdish: 200, mahjong: 300, chuka: 300 },   // 妨害タスクを「即座に終わらせる」ときに引かれる点数（ベルがあればベルを使ってタダ）   // 対戦：シャンパン・ブランデーの本数差は1本まで。少ない側は少し来やすい
+    hiloJoker: 1 / 27,   // ハイロー：ふせたカードがジョーカーになる割合（54まいに2まい）
     chashuWait: 2.5,   // 中華料理カード：「チャー」「シュー」をえらんだまま何秒止まったらツッコミを出すか
     chinitsu: 2.5,   // スピード麻雀を清一色であがったときの点数の倍率
     partyJamChuka: 0.5,   // シャンパン・ブランデーで相手に送る妨害のうち、中華料理カードになる割合（のこりはスピード麻雀）
@@ -426,7 +427,8 @@
     pour: function (on, kind) { A.pour(on, kind); },
     sfx: function (n, a) { A.sfx(n, a); },
     hint: function (s) { st.hint = { s: s, t: 0 }; A.sfx('tap', -12); },
-    photo: function (ph) { st.photo = { ph: ph, t: 0 }; }
+    photo: function (ph) { st.photo = { ph: ph, t: 0 }; },
+    shot: function (T) { queueShot([T.cust]); }   // ハイローのジョーカー：ふだんのショットと同じ（対戦中は相手に妨害も飛ぶ）
   };
 
   function finish(T, grade, note) {

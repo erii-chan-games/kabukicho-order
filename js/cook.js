@@ -898,6 +898,14 @@
       for (var d = -h; d < w + h; d += 8) { x.beginPath(); x.moveTo(-w / 2 + 4 + d, -h / 2 + 4); x.lineTo(-w / 2 + 4 + d - h, h / 2 - 4); x.stroke(); }
       x.restore();
       text(x, '?', 0, 2, 28, '#ffffff', 'center', 'middle', INK);
+    } else if (r === 0) {   // ジョーカー
+      rr(x, -w / 2, -h / 2, w, h, 6, '#ffffff', INK, 2);
+      var jc = ['#e0242c', '#2a6ad8', '#2a9a4a', '#f0a020'];
+      'JOKER'.split('').forEach(function (ch, i) { text(x, ch, -w / 2 + 8, -h / 2 + 10 + i * 9, 8, jc[i % 4], 'center', 'middle'); });
+      x.fillStyle = '#f2c14e'; x.beginPath(); [-12, -6, -6, -20, 0, -8, 6, -20, 12, -6, 9, 4, -9, 4].forEach(function (v, i, a) { if (i % 2) return; if (i) x.lineTo(v, a[i + 1]); else x.moveTo(v, a[i + 1]); }); x.closePath(); x.fill();   // 道化の帽子
+      ellp(x, -6, -21, 2.4, 2.4, '#e0242c'); ellp(x, 6, -21, 2.4, 2.4, '#2a6ad8'); ellp(x, 0, -10, 2, 2, '#2a9a4a');
+      ellp(x, 0, 12, 9, 9, '#fbe0d0', INK, 1.2); x.fillStyle = INK; x.fillRect(-4, 10, 2, 2); x.fillRect(2, 10, 2, 2);
+      x.strokeStyle = '#c84a5a'; x.lineWidth = 1.5; x.beginPath(); x.arc(0, 14, 4, 0.15 * PI, 0.85 * PI); x.stroke();
     } else {
       rr(x, -w / 2, -h / 2, w, h, 6, '#ffffff', INK, 2);
       text(x, RANK[r], -w / 2 + 10, -h / 2 + 13, 13, SUIT[su][1], 'center', 'middle');
@@ -913,6 +921,7 @@
     init: function (T) {
       var open = 2 + Math.floor(Math.random() * 11), hid = 1 + Math.floor(Math.random() * 12);
       if (hid >= open) hid++;   // ふせたカードは表と同じ数字にしない（A〜Kのうち表以外の12しゅるいから）
+      if (Math.random() < C.hiloJoker) hid = 0;   // たまにジョーカー（リリロゼルール：あたり＋ショット）
       T.s = { open: open, hid: hid, su1: Math.floor(Math.random() * 4), su2: Math.floor(Math.random() * 4), pick: null, t: 0 };
     },
     update: function (T, dt, api) {
@@ -921,7 +930,8 @@
       s.t += dt;
       if (s.t > 0.55 && !s.done) {
         s.done = true;
-        if ((s.hid > s.open) === (s.pick === 'hi')) api.finish(T, 'great', 'あたり！');
+        if (s.hid === 0) { api.finish(T, 'great', 'ジョーカー！あたり＋ショット'); if (api.shot) api.shot(T); }
+        else if ((s.hid > s.open) === (s.pick === 'hi')) api.finish(T, 'great', 'あたり！');
         else api.finish(T, 'miss', 'はずれ…でもセーフ');
       }
     },
@@ -944,7 +954,7 @@
         text(x, b[1], r.x + r.w / 2, r.y + 36, 15, '#ffffff', 'center', 'middle');
         text(x, b[2], r.x + r.w / 2, r.y + 54, 10, '#ffffff', 'center', 'middle');
       });
-      text(x, '表は2〜Q、ふせたカードはA〜K', B.x + B.w / 2, g.a.btn.y + 22, 11, '#d8c8e8', 'center', 'middle');
+      text(x, '表は2〜Q、ふせたカードはA〜K（たまにジョーカー）', B.x + B.w / 2, g.a.btn.y + 22, 11, '#d8c8e8', 'center', 'middle');
     },
     down: function (T, px, py, api, B) {
       var g = this.geo(B), s = T.s;
