@@ -225,7 +225,7 @@
     st.tasks.push(T);
     A.sfx('tap', 0);
     if (def.jam) T.jam = true;
-    addPop(W / 2, CARD_Y + 24, menu === 'dish' ? 'お皿がたまってきた！' : (def.jam ? (st.rv && st.rv.remote ? '相手' : 'ライバル店') + 'から妨害が来た！' : ''), def.jam ? '#ff8aa8' : '#9ae8ff', 12);
+    addPop(W / 2, CARD_Y + 24, menu === 'dish' ? 'お皿がたまってきた！' : (def.jam ? 'ライバル店から妨害が来た！' : ''), def.jam ? '#ff8aa8' : '#9ae8ff', 12);
   }
   // 割りこみの注文（皿洗い・ショット）：カードに空きができたらすぐ入れる
   function processQueue() {
@@ -572,7 +572,7 @@
   // ライバル店からこちらへ妨害が来る
   function getJam(menu) {
     st.queue.push({ menu: menu });
-    addPop(W / 2, SHOP_Y + 34, (st.rv && st.rv.remote ? '相手' : 'ライバル店') + 'から妨害！', '#ff8aa8', 12);
+    addPop(W / 2, SHOP_Y + 34, 'ライバル店から妨害！', '#ff8aa8', 12);
     A.sfx('pun');
   }
   function rivalScore(rv, o, grade) {
@@ -689,7 +689,7 @@
     for (var i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : '#3a7ad8'; ctx.fillRect(sx - 1 + i * 4.5, sy + 1, 4.5, 4); }
     ctx.fillStyle = '#6a3e24'; ctx.fillRect(sx + 6, sy + 9, 4, 7);
     ctx.fillStyle = '#9ae8ff'; ctx.fillRect(sx + 1.5, sy + 8, 3, 3); ctx.fillRect(sx + 11.5, sy + 8, 3, 3);
-    text(ctx, rv.remote ? '相手のお店' : 'ライバル店', 26, y + 9, 8, '#9ae8ff');
+    text(ctx, 'ライバル店', 26, y + 9, 8, '#9ae8ff');   // あいことば対戦でも、相手はライバル店（ゴツ犬）の見た目
     text(ctx, String(rv.score), 26, y + 19, 11, '#ffffff');
     // 注文（さいだい5つ）
     var busyIds = rv.work ? rv.work.list.map(function (o) { return o.id; }) : [];
@@ -1148,8 +1148,8 @@
     if (st.M.online) {
       var os = st.rv ? st.rv.score : 0, od = st.score - os;
       if (st.oppLeft) { $('r-comment').textContent = '相手が退出しました'; $('r-comment').className = 'comment'; }
-      else { $('r-comment').textContent = od > 0 ? '勝ち！相手に ' + od + '点差' : (od < 0 ? '負け…相手に ' + (-od) + '点差' : 'ひきわけ！'); $('r-comment').className = od > 0 ? 'comment big' : 'comment'; }
-      $('r-best').textContent = '相手 ' + os + '点（妨害クリア：あなた ' + (st.stats.jam || 0) + '・相手 ' + (st.rv ? st.rv.stats.jam : 0) + '）';
+      else { $('r-comment').textContent = od > 0 ? '勝ち！ライバル店に ' + od + '点差' : (od < 0 ? '負け…ライバル店に ' + (-od) + '点差' : 'ひきわけ！'); $('r-comment').className = od > 0 ? 'comment big' : 'comment'; }
+      $('r-best').textContent = 'ライバル店 ' + os + '点（妨害クリア：あなた ' + (st.stats.jam || 0) + '・ライバル店 ' + (st.rv ? st.rv.stats.jam : 0) + '）';
       if (od > 0 && !st.oppLeft) setTimeout(function () { A.sfx('applause', 2); }, 400);
       hide('hud'); show('result');
       return;
