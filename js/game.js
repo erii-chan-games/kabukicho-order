@@ -13,10 +13,10 @@
       busy: { name: 'いそがし華金休日のリリロゼ', short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9 },
       // ライバル店との対決（ひとり営業の記録とは別。ベストスコアは保存しない）
       vsEasy: { name: 'ライバル店と対決（やさしめ）', short: '対決やさしめ', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, time: 150, vs: 'easy' },
-      vsHard: { name: 'ライバル店と対決（むずかしめ）', short: '対決むずかしめ', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, vs: 'hard' },
+      vsHard: { name: 'ライバル店と対決（むずかしめ）', short: '対決むずかしめ', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'hard' },
       // あいことば対戦（相手はもう1台の人。?online のときだけ入口が出る。ベストスコアは保存しない）
       onEasy: { name: 'あいことば対戦（平日）', short: '対戦平日', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, time: 150, online: true },
-      onBusy: { name: 'あいことば対戦（華金）', short: '対戦華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, online: true }
+      onBusy: { name: 'あいことば対戦（華金）', short: '対戦華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, online: true }
     },
     // ライバル店（CPU）：arrive=注文が来る間かく、work=1品にかかる秒数、odds=[大成功, 成功]の確率（のこりは失敗）
     mahjongShow: 1.5,   // スピード麻雀：あがった手牌を見せる秒数
@@ -160,6 +160,9 @@
 
   // ================= お客さん =================
   function jamDrainRate() { return (st.M && st.M.jamDrain) || CFG.jamDrain; }   // 妨害1つあたりの待ち時間の減り（華金は少し強め）
+  // 妨害ひとつぶんの減り。華金はスピード麻雀・中華料理カード（シャンパン・ブランデー枠）がさらに強め
+  function jamDrainOf(menu) { return (st.M && st.M.jamDrainRare && (menu === 'mahjong' || menu === 'chuka')) ? st.M.jamDrainRare : jamDrainRate(); }
+  function jamDrainSum(list) { var d = 0; list.forEach(function (o) { if (o.jam && !o.done) d += jamDrainOf(o.menu); }); return d; }
   function partyOn() { return st.tasks.some(function (t) { return t.def.party; }); }
   // 対戦のときだけ：シャンパン・ブランデーの本数を、こちらとライバル店で1本差までにそろえる
   // 'block' = もう1本多いので出さない、'behind' = 少ないので少し来やすく、'' = ふつう
@@ -642,7 +645,7 @@
     }
     // 待ち時間・時間切れ
     var busyIds = rv.work ? rv.work.list.map(function (o) { return o.id; }) : [];
-    var rDrain = 1 + jamDrainRate() * rv.orders.filter(function (o) { return o.jam; }).length;
+    var rDrain = 1 + jamDrainSum(rv.orders);
     rv.orders.slice().forEach(function (o) {
       if (o.jam || busyIds.indexOf(o.id) >= 0) return;
       o.life -= dt * rDrain;
@@ -812,7 +815,7 @@
       // タスク
       var selT = selTask(), grp = group(selT);
       if (grp.length > 1) { var mx = Math.max.apply(null, grp.map(function (m) { return m.life; })); grp.forEach(function (m) { m.life = mx; m.max = Math.max(m.max, mx); }); }
-      var nJam = st.tasks.filter(function (t) { return t.jam && !t.done; }).length, drain = 1 + jamDrainRate() * nJam;
+      var drain = 1 + jamDrainSum(st.tasks);
       st.tasks.slice().forEach(function (T) {
         if (T.done) return;
         if (!T.staff) T.life -= dt * drain;
@@ -1095,7 +1098,7 @@
     if (st.mode !== 'title') drawRival();
     drawHUD();
     var nj = st.mode === 'play' ? st.tasks.filter(function (t) { return t.jam && !t.done; }).length : 0;
-    if (nj) { rr(ctx, W - 132, SHOP_Y + 114, 128, 15, 5, 'rgba(60,10,30,0.88)', '#ff8aa8', 1.5); text(ctx, '妨害×' + nj + '：待ち時間が' + Math.round(jamDrainRate() * nj * 100) + '%はやく減る', W - 68, SHOP_Y + 122, 8, '#ffc2d6', 'center', 'middle'); }
+    if (nj) { rr(ctx, W - 132, SHOP_Y + 114, 128, 15, 5, 'rgba(60,10,30,0.88)', '#ff8aa8', 1.5); text(ctx, '妨害×' + nj + '：待ち時間が' + Math.round(jamDrainSum(st.tasks) * 100) + '%はやく減る', W - 68, SHOP_Y + 122, 8, '#ffc2d6', 'center', 'middle'); }
     if (st.help > 0 && st.mode === 'play') { rr(ctx, 104, SHOP_Y + 113, st.help > 1 ? 34 : 19, 17, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); ctx.drawImage(S.icon.bell, 106.5, SHOP_Y + 114.5, 14, 14); if (st.help > 1) text(ctx, '×' + st.help, 129, SHOP_Y + 122, 9, '#ffe07a', 'center', 'middle'); }   // 内勤さんのベル
     if (st.mode !== 'title' && st.streak && st.streak.n >= 2) { rr(ctx, 26, SHOP_Y + 114, 74, 15, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); text(ctx, 'てきぱき×' + st.streak.n, 63, SHOP_Y + 122, 10, '#ffe07a', 'center', 'middle'); }
     drawCards();
