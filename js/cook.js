@@ -1375,6 +1375,110 @@
       pos.forEach(function (p) { ellp(x, mx + p[0], my + p[1], 6.5, 6.5, '#2a6ad8', INK, 1); ellp(x, mx + p[0], my + p[1], 3, 3, '#e0242c'); });
     }
   }
+  // ---------------- 妨害：中華料理カード（シャンパン・ブランデーで届く妨害の半分はこれ） ----------------
+  // 2文字ずつ書いた正方形のカード8まいから、順番にえらんでメニューを2つ作る
+  var CK_MAX = { 'エビ': 2, 'ミソ': 1, 'シオ': 1, 'サン': 2, 'テン': 2, 'シン': 2 };   // ここにない札は何まいでも
+  var CK_FREE = ['ラー', 'メン', 'シュー', 'マイ', 'タン', 'ハン', 'チャー'];
+  var CK_ALL = Object.keys(CK_MAX).concat(CK_FREE);
+  var CK_MENUS = [
+    ['ラー', 'メン'], ['シオ', 'ラー', 'メン'], ['ミソ', 'ラー', 'メン'], ['チャー', 'シュー', 'メン'],
+    ['タン', 'メン'], ['タン', 'タン', 'メン'], ['チャー', 'ハン'], ['エビ', 'チャー', 'ハン'],
+    ['テン', 'シン', 'ハン'], ['シュー', 'マイ'], ['エビ', 'シュー', 'マイ'], ['サン', 'ラー', 'タン']
+  ];
+  function ckName(m) { return m.join(''); }
+  function ckFind(sel) { var k = sel.join('|'); for (var i = 0; i < CK_MENUS.length; i++) if (CK_MENUS[i].join('|') === k) return CK_MENUS[i]; return null; }
+  function ckCount(list) { var c = {}; list.forEach(function (t) { c[t] = (c[t] || 0) + 1; }); return c; }
+  function ckCan(m, cards) { var have = ckCount(cards), need = ckCount(m); for (var k in need) if ((have[k] || 0) < need[k]) return false; return true; }
+  function ckRoom(c, t) { return !(t in CK_MAX) || (c[t] || 0) < CK_MAX[t]; }
+  function ckShuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  // n まいの札を作る。必ず作れるメニューを want こ（重ならずに）ふくめる
+  function ckDeal(n, want) {
+    for (var tries = 0; tries < 200; tries++) {
+      var cards = [], ok = true;
+      for (var w = 0; w < want; w++) {
+        var m = CK_MENUS[Math.floor(Math.random() * CK_MENUS.length)];
+        if (m.length === 2 && Math.random() < 0.5) m = CK_MENUS[Math.floor(Math.random() * CK_MENUS.length)];   // 3まいのメニューを少し多めに
+        cards = cards.concat(m);
+      }
+      var c = ckCount(cards);
+      for (var k in CK_MAX) if ((c[k] || 0) > CK_MAX[k]) ok = false;
+      if (!ok || cards.length > n) continue;
+      while (cards.length < n) { var t = CK_ALL[Math.floor(Math.random() * CK_ALL.length)]; if (ckRoom(c, t)) { cards.push(t); c[t] = (c[t] || 0) + 1; } }
+      return ckShuffle(cards);
+    }
+    return ckShuffle(['ラー', 'メン', 'チャー', 'ハン', 'シュー', 'マイ', 'タン', 'メン'].slice(0, n));
+  }
+  D.chuka = {
+    name: '妨害：中華カード', icon: 'chuka', jam: true, staff: true, scoreKey: 'jam',
+    how: ['カードを順番にえらんでメニューを2つ作る', '2まいのメニューは20点、3まいは50点'],
+    init: function (T) {
+      var deck = ckDeal(8, 2);
+      T.s = { cards: deck.map(function (t) { return { t: t, gone: false }; }), sel: [], made: [], pts: 0, pop: null, bad: 0, fin: false, winT: 0 };
+    },
+    update: function (T, dt, api) {
+      var s = T.s;
+      if (s.pop) { s.pop.t += dt; if (s.pop.t > 1.2) s.pop = null; }
+      if (s.bad > 0) s.bad = Math.max(0, s.bad - dt);
+      if (s.made.length >= 2) { s.winT += dt; if (s.winT >= 0.9 && !s.fin) { s.fin = true; T.jamScore = s.pts; api.finish(T, 'great', 'メニュー2つ完成！妨害クリア'); } }
+    },
+    geo: function (B) {
+      var a = areas(B), M = a.M, cw = Math.min(56, Math.floor((M.w - 30) / 4)), gap = 8;
+      var x0 = a.cx - (cw * 4 + gap * 3) / 2, y0 = M.y + 34;
+      var rects = [];
+      for (var i = 0; i < 8; i++) rects.push({ x: x0 + (i % 4) * (cw + gap), y: y0 + Math.floor(i / 4) * (cw + gap), w: cw, h: cw });
+      return { a: a, M: M, rects: rects };
+    },
+    draw: function (x, T, B, t) {
+      var g = this.geo(B), s = T.s, round = s.made.length;
+      var selCol = round === 0 ? '#ff6aa8' : '#5ab8ff';   // 1つ目のメニューはピンク、2つ目は水色
+      // いまえらんでいる札
+      var cur = s.sel.map(function (i) { return s.cards[i].t; }).join('') || (round >= 2 ? '' : 'カードをえらんでね');
+      text(x, cur, g.a.cx, g.M.y + 16, 14, s.sel.length ? selCol : '#d8c8e8', 'center', 'middle');
+      s.cards.forEach(function (c, i) {
+        if (c.gone) return;
+        var r = g.rects[i], k = s.sel.indexOf(i), on = k >= 0;
+        var shake = s.bad > 0 && on ? Math.sin(t * 60) * 2 : 0;
+        rr(x, r.x + 2, r.y + 3, r.w, r.h, 6, 'rgba(0,0,0,0.35)');
+        rr(x, r.x + shake, r.y - (on ? 4 : 0), r.w, r.h, 6, on ? (round === 0 ? '#ffe0ee' : '#e0f0ff') : '#fff6e4', on ? selCol : '#b8302a', on ? 3 : 2);
+        rr(x, r.x + 4 + shake, r.y + 4 - (on ? 4 : 0), r.w - 8, r.h - 8, 4, null, on ? selCol : '#e0a030', 1);   // 内がわの細い金のふち
+        text(x, c.t, r.x + r.w / 2 + shake, r.y + r.h / 2 - (on ? 4 : 0), c.t.length >= 3 ? 13 : 16, '#8a1a1a', 'center', 'middle');
+        if (on) { ellp(x, r.x + r.w - 7 + shake, r.y + 3 - 4, 6, 6, selCol, '#ffffff', 1); text(x, String(k + 1), r.x + r.w - 7 + shake, r.y + 3 - 4, 9, '#ffffff', 'center', 'middle'); }
+      });
+      // できたメニュー
+      var by = g.rects[7].y + g.rects[7].h + 16;
+      text(x, 'できた：' + (s.made.length ? s.made.map(function (m) { return ckName(m) + '（' + (m.length === 2 ? 20 : 50) + '）'; }).join('・') : 'まだなし'), g.a.cx, by, 11, '#ffe07a', 'center', 'middle');
+      if (s.bad > 0) text(x, 'そんなメニューはないよ！', g.a.cx, by + 16, 12, '#ff8aa8', 'center', 'middle');
+      if (s.pop) { var al = 1 - Math.max(0, s.pop.t - 0.8) / 0.4; x.globalAlpha = al; text(x, s.pop.s + '！', g.a.cx, g.M.y + g.M.h / 2 + 6, 22, '#ffe07a', 'center', 'middle', '#3a0a2a'); x.globalAlpha = 1; }
+    },
+    down: function (T, px, py, api, B) {
+      var g = this.geo(B), s = T.s;
+      if (s.made.length >= 2) return;
+      for (var i = 0; i < 8; i++) {
+        var r = g.rects[i];
+        if (s.cards[i].gone || !hit({ x: r.x - 2, y: r.y - 6, w: r.w + 4, h: r.h + 8 }, px, py)) continue;
+        var k = s.sel.indexOf(i);
+        if (k >= 0) { if (k === s.sel.length - 1) { s.sel.pop(); api.sfx('tap', 0); } return; }   // さいごにえらんだ札をもう一度タップで取り消し
+        s.sel.push(i); api.sfx('tap', 2);
+        var picked = s.sel.map(function (j) { return s.cards[j].t; }), m = ckFind(picked);
+        // 2まいのメニューは2まい目で、それ以外は3まい目で判定
+        if (m && (m.length === picked.length)) {
+          s.made.push(m); s.pts += m.length === 2 ? 20 : 50; s.pop = { s: ckName(m), t: 0 }; api.sfx('bonus');
+          if (s.made.length === 1) {
+            s.sel.forEach(function (j) { s.cards[j].gone = true; });   // 1つ目のメニューの札は場から消す
+            var rest = s.cards.filter(function (c) { return !c.gone; }).map(function (c) { return c.t; });
+            if (!CK_MENUS.some(function (mm) { return ckCan(mm, rest); })) {   // のこりで作れるメニューがなければ、のこりの札を配りなおす
+              var nd = ckDeal(rest.length, 1), q = 0; s.cards.forEach(function (c) { if (!c.gone) c.t = nd[q++]; });
+            }
+          }
+          s.sel = [];
+        } else if (picked.length >= 3) { s.sel = []; s.bad = 0.7; api.sfx('fail'); }
+        return;
+      }
+    },
+    up: function () {}
+  };
+  K.chuka = { menus: CK_MENUS, deal: ckDeal, find: ckFind, can: ckCan, max: CK_MAX };
+
   D.mahjong = {
     name: '妨害：スピード麻雀', icon: 'mahjong', jam: true, scoreKey: 'jam',
     how: ['いらない牌をタップで捨てて、1まいひく', '同じ牌3まいか1・2・3の並びを2組そろえたらクリア'],

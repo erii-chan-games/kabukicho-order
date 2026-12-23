@@ -22,13 +22,14 @@
     mahjongShow: 1.5,   // スピード麻雀：あがった手牌を見せる秒数
     vsParty: { lead: 1, catchup: 0.12 },
     online: { losingRare: 1.3, helpEvery: 3 },   // あいことば対戦：負けているあいだのレアの来やすさ（画面には出さない）。helpEvery：時間切れ何回で内勤さんのベル1こ（どのモードでも）
-    jamSkip: { jamdog: 200, jamdish: 200, mahjong: 300 },   // 妨害タスクを「即座に終わらせる」ときに引かれる点数（ベルがあればベルを使ってタダ）   // 対戦：シャンパン・ブランデーの本数差は1本まで。少ない側は少し来やすい
+    jamSkip: { jamdog: 200, jamdish: 200, mahjong: 300, chuka: 300 },   // 妨害タスクを「即座に終わらせる」ときに引かれる点数（ベルがあればベルを使ってタダ）   // 対戦：シャンパン・ブランデーの本数差は1本まで。少ない側は少し来やすい
     chinitsu: 2.5,   // スピード麻雀を清一色であがったときの点数の倍率
+    partyJamChuka: 0.5,   // シャンパン・ブランデーで相手に送る妨害のうち、中華料理カードになる割合（のこりはスピード麻雀）
     shotJamDish: 0.2,   // ショットで相手に送る妨害のうち、皿洗い20まいになる割合（のこりは6ぴき犬さがし）
     jamDrain: 0.15,   // 対戦：居座っている妨害タスク1つにつき、ほかの注文の待ち時間がこれだけ速く減る（0.15 = 15%）
     rival: {
-      easy: { arrive: [3.6, 6.0], work: [3.8, 5.5], odds: [0.65, 0.25], jamWork: { jamdog: [5, 8], jamdish: [8, 12], mahjong: [6, 10] } },
-      hard: { arrive: [2.1, 3.8], work: [2.5, 3.8], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], jamdish: [6, 9], mahjong: [4, 7] }, aim: true, safeLife: 9, losingRare: 1.7 }   // losingRare: 負けているあいだのレアの来やすさ。aim: ショット（＝6ぴき犬さがしを送る）を狙う
+      easy: { arrive: [3.6, 6.0], work: [3.8, 5.5], odds: [0.65, 0.25], jamWork: { jamdog: [5, 8], jamdish: [8, 12], mahjong: [6, 10], chuka: [6, 10] } },
+      hard: { arrive: [2.1, 3.8], work: [2.5, 3.8], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], jamdish: [6, 9], mahjong: [4, 7], chuka: [4, 7] }, aim: true, safeLife: 9, losingRare: 1.7 }   // losingRare: 負けているあいだのレアの来やすさ。aim: ショット（＝6ぴき犬さがしを送る）を狙う
     },
     seats: 8, maxTasks: 5,                  // 席の数・注文カードのさいだい枚数
     firstOrder: [0.4, 1.4],                 // すわってから最初の注文まで（秒）
@@ -74,10 +75,10 @@
   G.CFG = CFG;
   K.setConfig(CFG);
 
-  var SHORT = { jamdish: '皿洗い20', jamdog: '犬さがし', mahjong: '麻雀', greentea: '緑茶', cola: 'コーラ', oolongtea: 'ウーロン茶', shot: 'ショット', dish: '皿洗い', dogfind: '犬さがし', beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロンハイ', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
+  var SHORT = { chuka: '中華', jamdish: '皿洗い20', jamdog: '犬さがし', mahjong: '麻雀', greentea: '緑茶', cola: 'コーラ', oolongtea: 'ウーロン茶', shot: 'ショット', dish: '皿洗い', dogfind: '犬さがし', beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロンハイ', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
   var SOURS = { lemon: 1, midori: 1, oolong: 1 };
   var STREAK_GROUP = { oolongtea: 'oolong', greentea: 'midori' };
-  var CAT = { cardgame: 'game', hilo: 'game', dogfind: 'game', dish: 'work', shot: 'bonus', jamdog: 'jam', jamdish: 'jam', mahjong: 'jam' };
+  var CAT = { cardgame: 'game', hilo: 'game', dogfind: 'game', dish: 'work', shot: 'bonus', jamdog: 'jam', jamdish: 'jam', mahjong: 'jam', chuka: 'jam' };
   var CARD_COL = { normal: ['#fff6fa', '#8a6a9a'], rare: ['#fff0b8', '#c8902a'], game: ['#f0f6ff', '#6a8ac8'], work: ['#eff9f0', '#5a9a6a'], bonus: ['#fff3ea', '#e8803a'], jam: ['#d9c2ea', '#5aa82a'] };   // 妨害は毒っぽい紫と緑
 
   // ================= 画面 =================
@@ -231,7 +232,7 @@
       if (q.menu === 'dish') {
         if (st.tasks.some(function (t) { return t.menu === 'dish'; })) continue;
         makeStaffTask('dish');
-      } else if (q.menu === 'jamdog' || q.menu === 'jamdish' || q.menu === 'mahjong') {
+      } else if (q.menu === 'jamdog' || q.menu === 'jamdish' || q.menu === 'mahjong' || q.menu === 'chuka') {
         makeStaffTask(q.menu);
       } else {
         var ok = function (c) { return c.state === 'sit' && !c.task && c.orders; };
@@ -433,6 +434,7 @@
     A.pour(false);
     var kind = T.def.rare ? 'rare' : 'normal';
     var base = CFG.score[T.def.scoreKey || kind][grade], bonus = 0, teki = 0, kb = 0, pb = 0;
+    if (T.jamScore != null && grade !== 'fail') base = T.jamScore;   // 中華料理カード：作ったメニューの点数
     if (T.chinitsu && grade !== 'fail') base = Math.round(base * CFG.chinitsu);   // スピード麻雀の清一色
     if (grade === 'miss' || T.def.jam) { /* はずれてもマイナスなし、てきぱきもそのまま（妨害タスクもてきぱきに関係しない） */ }
     else if (grade !== 'fail') {
@@ -480,7 +482,7 @@
     // シャンパンはお店じゅうで拍手。ほかの注文の待ち時間も満タンにもどる
     if (T.def.party && grade !== 'fail') {
       st.party.push({ menu: T.menu, t: st.t });   // 成功したボトルはカウンターの右はしに並ぶ
-      sendJam('mahjong');   // 対戦中なら、ライバル店にスピード麻雀の妨害
+      sendJam(partyJam());   // 対戦中なら、ライバル店にスピード麻雀か中華料理カードの妨害
       st.tasks.forEach(function (o) { if (o !== T && !o.done) o.life = o.max; });
       if (st.tasks.length > 1) addPop(W / 2, CARD_Y + 24, 'みんなの待ち時間が回復！', '#9ae8ff', 13);
       setTimeout(function () { A.sfx('applause', grade === 'great' ? 2 : 1); }, 150);
@@ -556,6 +558,7 @@
   }
   function rivalPop(s, col) { if (st.rv) st.rv.pops.push({ s: s, col: col || '#ffffff', t: 0 }); }
   // こちらからライバル店へ妨害を送る
+  function partyJam() { return Math.random() < CFG.partyJamChuka ? 'chuka' : 'mahjong'; }
   function shotJam() { return Math.random() < CFG.shotJamDish ? 'jamdish' : 'jamdog'; }
   function sendJam(menu) {
     var rv = st.rv; if (!rv || st.mode !== 'play') return;
@@ -579,7 +582,7 @@
       if (rv.streak.menu === sk) rv.streak.n++; else rv.streak = { menu: sk, n: 1 };
       if (rv.streak.n >= 2) gain += Math.min(CFG.streak.max, CFG.streak.per * (rv.streak.n - 1));
       if (o.menu !== 'shot' && o.menu !== 'otoshi' && rv.streak.n % CFG.shotEvery === 0) rivalShot(rv);
-      if (def.party) { rv.party++; rv.sent.mahjong++; getJam('mahjong'); rivalPop((o.menu === 'brandy' ? 'ブランデー' : 'シャンパン') + '成功', '#ffe07a'); }
+      if (def.party) { rv.party++; rv.sent.mahjong++; getJam(partyJam()); rivalPop((o.menu === 'brandy' ? 'ブランデー' : 'シャンパン') + '成功', '#ffe07a'); }
     } else rv.streak = { menu: null, n: 0 };
     rv.score = Math.max(0, rv.score + gain);
   }
@@ -1213,7 +1216,7 @@
     rv.orders = (p.od || []).filter(function (o) { return o && K.defs[o[0]]; }).map(function (o, i) { return { id: i, menu: o[0], jam: !!o[1], life: +o[2] || 0, max: 1 }; });
   };
   // 相手から妨害が届いた
-  G.netJam = function (menu) { if (st.mode === 'play' && st.M.online && (menu === 'jamdog' || menu === 'jamdish' || menu === 'mahjong')) getJam(menu); };
+  G.netJam = function (menu) { if (st.mode === 'play' && st.M.online && (menu === 'jamdog' || menu === 'jamdish' || menu === 'mahjong' || menu === 'chuka')) getJam(menu); };
   // 相手がいなくなった
   G.netLeft = function () {
     if (!st.M || !st.M.online) return;
