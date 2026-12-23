@@ -116,7 +116,7 @@
 
   function initCast() {
     st.erii = { x: 150, tx: 150, walk: 0, joyT: 0 };
-    st.cast = S.CASTS.map(function (c, i) { return { i: i, state: 'off', timer: 2 + i * 5 + Math.random() * 4, x: V.STAFF_X, tx: 0, walk: 0, joyT: 0 }; });
+    st.cast = S.CASTS.map(function (c, i) { return { i: i, rare: !!c.rare, dy: c.dy || 0, state: 'off', timer: c.rare ? rnd(4, 10) : 2 + i * 5 + Math.random() * 4, x: V.STAFF_X, tx: 0, walk: 0, joyT: 0 }; });
   }
 
   function reset(mode) {
@@ -326,7 +326,7 @@
       if (c.state === 'off') {
         c.timer -= dt;
         if (c.timer <= 0) {
-          if (onStage >= 2) { c.timer = 3; return; }
+          if (onStage >= 3) { c.timer = c.rare ? 1 : 3; return; }
           c.state = 'enter'; c.x = V.STAFF_X; onStage++;
           var tries = 0;
           do { c.tx = rnd(70, 222); tries++; } while (tries < 8 && (Math.abs(c.tx - e.tx) < 26 || st.cast.some(function (o) { return o !== c && o.state !== 'off' && Math.abs(o.tx - c.tx) < 24; })));
@@ -336,7 +336,7 @@
         var dd = tx - c.x;
         if (Math.abs(dd) > 1) { c.x += Math.sign(dd) * Math.min(Math.abs(dd), 40 * dt); c.walk += dt; }
         else if (c.state === 'enter') { c.state = 'stay'; c.timer = rnd(6, 14); c.walk = 0; }
-        else { c.state = 'off'; c.timer = rnd(5, 15); c.walk = 0; }
+        else { c.state = 'off'; c.timer = c.rare ? rnd(3, 8) : rnd(8, 18); c.walk = 0; }   // ときどき入るキャストさんは多めにはときどき
       } else if (c.state === 'stay') {
         c.timer -= dt;
         if (c.timer <= 0) { c.state = 'exit'; }
@@ -805,7 +805,7 @@
       if (c.state === 'off') return;
       var spr = S.castSprites(c.i);
       var img = c.walk > 0 ? spr.walk[Math.floor(c.walk * 6) % 4] : (c.joyT > 0 ? spr.joy : ((t + c.i) % 3.4 < 0.14 ? spr.blink : spr.idle));
-      x.drawImage(img, Math.round(c.x - img.width / 2), V.COUNTER_TOP - 29 - (c.walk > 0 && Math.floor(c.walk * 6) % 2 ? 1 : 0));
+      x.drawImage(img, Math.round(c.x - img.width / 2), V.COUNTER_TOP - 29 + c.dy - (c.walk > 0 && Math.floor(c.walk * 6) % 2 ? 1 : 0));
     });
     var e = st.erii, T = selTask();
     var arms = T && T.menu === 'chacha' ? 'dakko' : (e.joyT > 0.6 ? 'wave' : 'down');

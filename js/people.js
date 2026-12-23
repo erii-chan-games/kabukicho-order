@@ -111,12 +111,17 @@
     { hair: '#5a3a28', style: 'long', dress: '#2a2030', trim: '#ffffff', ribbon: '#e0607a' },
     { hair: '#e8c890', style: 'bob', dress: '#30305a', trim: '#ffffff', ribbon: '#5ab8c8' },
     { hair: '#3a2a3a', style: 'pony', dress: '#6a2a3a', trim: '#f2c14e', ribbon: '#ffffff' },
-    { hair: '#1e1a22', style: 'suit', dress: '#1a1a22', trim: '#ffffff', ribbon: '#1a1a22' } // 黒服の内勤さん
+    { hair: '#1e1a22', style: 'suit', dress: '#1a1a22', trim: '#ffffff', ribbon: '#1a1a22' }, // 黒服の内勤さん
+    // ときどき入るキャストさん（お店の制服：タータンチェックのブレザー・白い襟・赤いリボン。dy は奥での立ち位置の高さ）
+    // A：黒髪ストレートのロング、ぱっつん前髪、髪かざりなし。えりいちゃんと同じくらいの背
+    { rare: true, dy: 5, hair: '#1a1418', style: 'long', blunt: true, noAcc: true, dress: '#a8323a', plaid: ['#d8bc8c', '#5a2a22'], trim: '#c8a878', ribbon: '#e8302a', blazer: true },
+    // B：黒髪ストレートのボブ、ぱっつん前髪、片がわに髪どめ。少し背が高め
+    { rare: true, dy: 2, hair: '#1a1418', style: 'bob', blunt: true, clip: '#8a3a32', dress: '#a8323a', plaid: ['#d8bc8c', '#5a2a22'], trim: '#c8a878', ribbon: '#e8302a', blazer: true }
   ];
   S.CASTS = CASTS;
   function drawCast(x, c, o) {
     var cx = 9, hy = 8, step = o.step || 0, sk = '#fbe0d0';
-    if (c.style === 'long') ell(x, cx, hy + 5, 6.4, 7.5, c.hair);
+    if (c.style === 'long') { if (c.blunt) rect(x, 3, hy - 3, 12, 17, c.hair); else ell(x, cx, hy + 5, 6.4, 7.5, c.hair); }   // ぱっつんロングはまっすぐ下へ
     if (c.style === 'pony') ell(x, cx + 6, hy + 3, 2.2, 5, c.hair);
     // 足
     var lf = step > 0 ? 1 : 0, rf = step < 0 ? 1 : 0;
@@ -144,18 +149,29 @@
     }
     // ドレス
     poly(x, [5, 13, 13, 13, 15, 23, 3, 23], c.dress);
+    if (c.plaid) {   // タータンチェック（たて・よこの線）
+      x.save(); x.beginPath(); x.moveTo(5, 13); x.lineTo(13, 13); x.lineTo(15, 23); x.lineTo(3, 23); x.closePath(); x.clip();
+      for (var px = 3; px < 16; px += 3) { rect(x, px, 13, 1, 10, c.plaid[0]); }
+      for (var py = 14; py < 23; py += 3) { rect(x, 3, py, 12, 1, c.plaid[1]); }
+      x.restore();
+    }
     rect(x, 3, 22, 12, 1, c.trim);
-    rect(x, 7, 13, 4, 6, c.trim); // エプロンふうの白
+    if (c.blazer) {   // 白いシャツの襟と赤いリボンタイ
+      poly(x, [6.5, 13, 11.5, 13, 9, 17], '#ffffff');
+      poly(x, [7, 14.5, 9, 15.5, 7, 16.5], c.ribbon); poly(x, [11, 14.5, 9, 15.5, 11, 16.5], c.ribbon); rect(x, 8.5, 15, 1, 2.5, c.ribbon);
+    } else rect(x, 7, 13, 4, 6, c.trim); // エプロンふうの白
     rect(x, 3, 13.5, 2, 6, c.dress); rect(x, 13, 13.5, 2, 6, c.dress);
     ell(x, 4, 20, 1.2, 1.2, sk); ell(x, 14, 20, 1.2, 1.2, sk);
     rect(x, 8, 11.5, 2, 2, sk);
-    poly(x, [6.5, 13, 9, 15, 6.5, 16], c.ribbon); poly(x, [11.5, 13, 9, 15, 11.5, 16], c.ribbon);
+    if (!c.blazer) { poly(x, [6.5, 13, 9, 15, 6.5, 16], c.ribbon); poly(x, [11.5, 13, 9, 15, 11.5, 16], c.ribbon); }
     // 頭
     ell(x, cx, hy, 5.2, 5, sk);
     ell(x, cx, hy - 2.6, 5.6, 3.4, c.hair);
-    poly(x, [4, hy - 2, 14, hy - 2, 13, hy + 0.5, 9, hy - 1, 5, hy + 0.5], c.hair);
+    if (c.blunt) rect(x, 4, hy - 2.5, 10, 2, c.hair);   // ぱっつん前髪
+    else poly(x, [4, hy - 2, 14, hy - 2, 13, hy + 0.5, 9, hy - 1, 5, hy + 0.5], c.hair);
     rect(x, 3.5, hy - 1, 2, c.style === 'bob' ? 6 : 9, c.hair); rect(x, 12.5, hy - 1, 2, c.style === 'bob' ? 6 : 9, c.hair);
-    poly(x, [cx + 2, hy - 6, cx + 5, hy - 8, cx + 5, hy - 4], c.ribbon);
+    if (c.clip) { rect(x, 12, hy - 2.5, 2.5, 2.5, c.clip); rect(x, 12.6, hy - 2, 1.2, 1.2, '#f0e0d0'); }   // 片がわの髪どめ
+    else if (!c.noAcc) poly(x, [cx + 2, hy - 6, cx + 5, hy - 8, cx + 5, hy - 4], c.ribbon);
     var f = o.face || 'idle';
     if (f === 'joy' || f === 'blink') { rect(x, 6, hy + 1, 2, 1, INK); rect(x, 10, hy + 1, 2, 1, INK); }
     else { rect(x, 6.5, hy, 1, 2, INK); rect(x, 10.5, hy, 1, 2, INK); }
