@@ -20,7 +20,7 @@
     jamDrain: 0.15,   // 対戦：居座っている妨害タスク1つにつき、ほかの注文の待ち時間がこれだけ速く減る（0.15 = 15%）
     rival: {
       easy: { arrive: [3.6, 6.0], work: [3.8, 5.5], odds: [0.65, 0.25], jamWork: { jamdog: [5, 8], mahjong: [6, 10] } },
-      hard: { arrive: [2.1, 3.8], work: [2.5, 3.8], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], mahjong: [4, 7] } }
+      hard: { arrive: [2.1, 3.8], work: [2.5, 3.8], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], mahjong: [4, 7] }, aim: true, safeLife: 9 }   // aim: ショット（＝6ぴき犬さがしを送る）を狙う
     },
     seats: 8, maxTasks: 5,                  // 席の数・注文カードのさいだい枚数
     firstOrder: [0.4, 1.4],                 // すわってから最初の注文まで（秒）
@@ -480,7 +480,7 @@
   var RIVAL_ICON = { chacha: 'bulldog', shar: 'tosa' };
   function rivalInit() {
     var vs = st.M.vs;
-    st.rv = vs ? { cfg: CFG.rival[vs], orders: [], work: null, arriveT: 1.5, score: 0, stats: { great: 0, good: 0, fail: 0, expire: 0, jam: 0 }, streak: { menu: null, n: 0 }, party: 0, lastChampAt: -999, rescueIdx: 0, force: false, pops: [], uid: 1 } : null;
+    st.rv = vs ? { cfg: CFG.rival[vs], orders: [], work: null, arriveT: 1.5, score: 0, stats: { great: 0, good: 0, fail: 0, expire: 0, jam: 0 }, streak: { menu: null, n: 0 }, sent: { jamdog: 0, mahjong: 0 }, party: 0, lastChampAt: -999, rescueIdx: 0, force: false, pops: [], uid: 1 } : null;
   }
   function rivalPick(rv) {
     if (rv.force) { rv.force = false; return Math.random() < CFG.champRescue.brandy ? 'brandy' : 'champ'; }
@@ -524,7 +524,7 @@
       if (rv.streak.menu === sk) rv.streak.n++; else rv.streak = { menu: sk, n: 1 };
       if (rv.streak.n >= 2) gain += Math.min(CFG.streak.max, CFG.streak.per * (rv.streak.n - 1));
       if (o.menu !== 'shot' && o.menu !== 'otoshi' && rv.streak.n % CFG.shotEvery === 0) rivalShot(rv);
-      if (def.party) { rv.party++; getJam('mahjong'); rivalPop((o.menu === 'brandy' ? 'ブランデー' : 'シャンパン') + '成功', '#ffe07a'); }
+      if (def.party) { rv.party++; rv.sent.mahjong++; getJam('mahjong'); rivalPop((o.menu === 'brandy' ? 'ブランデー' : 'シャンパン') + '成功', '#ffe07a'); }
     } else rv.streak = { menu: null, n: 0 };
     rv.score = Math.max(0, rv.score + gain);
   }
@@ -532,7 +532,31 @@
     if (rv.lastShotT === st.t) return;
     rv.lastShotT = st.t;
     rivalAdd(rv, 'shot');
+    rv.sent.jamdog++;
     getJam('jamdog');
+  }
+  // むずかしめのライバル店：ショット（ビール3つ同時・同じメニュー3れんぞく）を狙って、6ぴき犬さがしを送りつける
+  // 時間切れになりそうな注文は先に出す。同じメニューが2つ来ていたら、3つ目が来るまでとっておく
+  function rivalAim(rv, normal, drain) {
+    var safe = rv.cfg.safeLife;
+    var urgent = normal.filter(function (o) { return o.life / drain < safe; });
+    if (urgent.length) return urgent[0];
+    var grp = function (o) { return STREAK_GROUP[o.menu] || o.menu; };
+    var aimable = function (o) { return o.menu !== 'otoshi' && o.menu !== 'shot' && !K.defs[o.menu].party; };
+    var cnt = {};
+    normal.forEach(function (o) { if (aimable(o)) cnt[grp(o)] = (cnt[grp(o)] || 0) + 1; });
+    // 1) いまのれんぞくを続けられるなら続ける
+    var cont = normal.filter(function (o) { return aimable(o) && rv.streak.menu === grp(o) && o.menu !== 'beer'; });
+    if (cont.length) return cont[0];
+    // 2) ビールが3つ（いっしょに出してショット）
+    if ((cnt.beer || 0) >= CFG.shotEvery) return normal.filter(function (o) { return o.menu === 'beer'; })[0];
+    // 3) 同じメニューが3つそろったら、れんぞくで出しはじめる
+    var trio = normal.filter(function (o) { return aimable(o) && o.menu !== 'beer' && cnt[grp(o)] >= CFG.shotEvery; });
+    if (trio.length) return trio[0];
+    // 4) ひとつしかない注文やお通しを先に出す（2つそろっているものは3つ目を待つ）
+    var single = normal.filter(function (o) { return !aimable(o) || cnt[grp(o)] < 2; });
+    if (single.length) return single[0];
+    return null;   // 2つずつのペアしかない：3つ目が来るか、時間がなくなるまで待つ
   }
   function updateRival(dt) {
     var rv = st.rv; if (!rv) return;
@@ -564,10 +588,14 @@
       }
     });
     // つくる
+    var pick = null;
     if (!rv.work && rv.orders.length) {
       var normal = rv.orders.filter(function (o) { return !o.jam; }).sort(function (a, b) { return a.life - b.life; });
       var jams = rv.orders.filter(function (o) { return o.jam; });
       var pick = (jams.length && (!normal.length || Math.random() < 0.3)) ? jams[0] : normal[0];
+      if (c.aim && !pick.jam) pick = rivalAim(rv, normal, rDrain);
+    }
+    if (!rv.work && rv.orders.length && pick) {
       var list = [pick];
       if (K.defs[pick.menu].batch) list = list.concat(normal.filter(function (o) { return o !== pick && o.menu === pick.menu; }).slice(0, K.defs[pick.menu].batch - 1));
       var dur = pick.jam ? rnd(c.jamWork[pick.menu][0], c.jamWork[pick.menu][1]) : rnd(c.work[0], c.work[1]) * (K.defs[pick.menu].party ? 2 : (pick.menu === 'shot' || pick.menu === 'hilo' ? 0.6 : 1));
