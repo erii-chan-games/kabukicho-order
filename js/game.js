@@ -21,7 +21,8 @@
     // ライバル店（CPU）：arrive=注文が来る間かく、work=1品にかかる秒数、odds=[大成功, 成功]の確率（のこりは失敗）
     mahjongShow: 1.5,   // スピード麻雀：あがった手牌を見せる秒数
     vsParty: { lead: 1, catchup: 0.12 },
-    online: { losingRare: 1.3, helpEvery: 3 },   // あいことば対戦：負けているあいだのレアの来やすさ（画面には出さない）、時間切れ何回で内勤さんのベル1こ   // 対戦：シャンパン・ブランデーの本数差は1本まで。少ない側は少し来やすい
+    online: { losingRare: 1.3, helpEvery: 3 },   // あいことば対戦：負けているあいだのレアの来やすさ（画面には出さない）。helpEvery：時間切れ何回で内勤さんのベル1こ（どのモードでも）
+    jamSkip: { jamdog: 200, mahjong: 300 },   // 妨害タスクを「即座に終わらせる」ときに引かれる点数（ベルがあればベルを使ってタダ）   // 対戦：シャンパン・ブランデーの本数差は1本まで。少ない側は少し来やすい
     jamDrain: 0.15,   // 対戦：居座っている妨害タスク1つにつき、ほかの注文の待ち時間がこれだけ速く減る（0.15 = 15%）
     rival: {
       easy: { arrive: [3.6, 6.0], work: [3.8, 5.5], odds: [0.65, 0.25], jamWork: { jamdog: [5, 8], mahjong: [6, 10] } },
@@ -401,6 +402,19 @@
       }
     }
   }
+  // 妨害タスクを「即座に終わらせる」：点数を引いて（ベルがあればベルを使ってタダで）すぐ片づける
+  function skipRect(B) { return { x: B.x + B.w - 112, y: B.y + 5, w: 106, h: 20 }; }
+  function skipJam(T) {
+    if (T.done || !T.def.jam) return;
+    var cost = CFG.jamSkip[T.menu] || 200, bell = st.help > 0;
+    if (bell) st.help--; else st.score = Math.max(0, st.score - cost);
+    T.done = true;
+    st.stats.jam = (st.stats.jam || 0) + 1;
+    endHold();
+    A.sfx(bell ? 'bell' : 'tap', 1);
+    addPop(W / 2, CARD_Y + 24, bell ? 'ベルを鳴らしたら内勤さんが片づけてくれた！' : '妨害を片づけた −' + cost, bell ? '#9ae8ff' : '#ff8aa8', 12);
+    removeTask(T);
+  }
   function addPop(x, y, s, col, size) { st.pops.push({ x: x, y: y, s: s, col: col, size: size || 12, t: 0 }); }
 
   var api = {
@@ -477,8 +491,8 @@
   G._finish = function (T, g) { finish(T, g || 'great', ''); }; // テスト用
   function expire(T) {
     if (T.done) return;
-    // あいことば対戦：内勤さんのベルがあれば、鳴らすと内勤さんが時間切れの注文を「成功」で出してくれる
-    if (st.M.online && st.help > 0 && !T.def.jam) {
+    // 内勤さんのベルがあれば、鳴らすと内勤さんが時間切れの注文を「成功」で出してくれる
+    if (st.help > 0 && !T.def.jam) {
       st.help--;
       if (st.sel === T.id) endHold();
       addPop(W / 2, CARD_Y + 24, 'ベルを鳴らしたら内勤さんが来てくれた！', '#9ae8ff', 12); A.sfx('bell');
@@ -492,7 +506,7 @@
     st.stats.expire++;
     st.streak = { menu: null, n: 0 };
     A.sfx('expire');
-    if (st.M.online && st.stats.expire % CFG.online.helpEvery === 0) { st.help++; addPop(W / 2, CARD_Y + 40, '内勤さんのベル +1', '#ffe07a', 12); }
+    if (st.stats.expire % CFG.online.helpEvery === 0) { st.help++; addPop(W / 2, CARD_Y + 40, '内勤さんのベル +1', '#ffe07a', 12); }
     addPop(V.seatX(T.seat), SHOP_Y + 38, String(pen), '#ff7a8a', 12);
     if (st.sel === T.id) T.def.up(T, api, group(T));
     st.tasks = st.tasks.filter(function (x) { return x !== T; });
@@ -714,6 +728,7 @@
       } else if (y >= COOK_Y) {
         var T2 = selTask();
         if (!T2) return;
+        if (T2.def.jam && K.hit(skipRect(cookBox()), x, y)) { ptr.target = null; skipJam(T2); return; }
         ptr.target = 'cook';
         T2.btnDown = K.hit(K.areas(cookBox()).btn, x, y);
         T2.def.down(T2, x, y, api, cookBox(), group(T2));
@@ -1027,6 +1042,13 @@
       ctx.save(); ctx.beginPath(); ctx.rect(B.x + 2, B.y + 2, B.w - 4, B.h - 4); ctx.clip();
       T.def.draw(ctx, T, B, st.t, grp);
       ctx.restore();
+      if (T.def.jam) {   // 右上の「即座に終わらせる」ボタン（ベルを持っていれば点数のかわりにベルのマーク）
+        var sr = skipRect(B), bellOn = st.help > 0;
+        rr(ctx, sr.x, sr.y, sr.w, sr.h, 6, bellOn ? '#2a4a6a' : '#5a1a3a', bellOn ? '#9ae8ff' : '#ff8aa8', 1.5);
+        text(ctx, '即座に終わらせる', sr.x + 6, sr.y + sr.h / 2 + 0.5, 9, '#ffffff', 'left', 'middle');
+        if (bellOn) ctx.drawImage(S.icon.bell, sr.x + sr.w - 19, sr.y + 3, 14, 14);
+        else text(ctx, '−' + (CFG.jamSkip[T.menu] || 200), sr.x + sr.w - 6, sr.y + sr.h / 2 + 0.5, 10, '#ffc2d6', 'right', 'middle');
+      }
       if (grp.length > 1) { rr(ctx, B.x + B.w - 84, B.y + 5, 78, 17, 6, '#ffe07a', '#a0105a', 2); text(ctx, '×' + grp.length + ' まとめて', B.x + B.w - 45, B.y + 14, 11, '#a0105a', 'center', 'middle'); }
     }
     if (st.hint) { var a = 1 - Math.max(0, st.hint.t - 1) / 0.4; ctx.globalAlpha = a; rr(ctx, B.x + 30, B.y + B.h / 2 - 16, B.w - 60, 28, 8, 'rgba(26,16,40,0.9)', '#ffe07a', 2); text(ctx, st.hint.s, B.x + B.w / 2, B.y + B.h / 2 - 1, 12, '#ffe07a', 'center', 'middle'); ctx.globalAlpha = 1; }
@@ -1057,7 +1079,7 @@
     drawHUD();
     var nj = st.mode === 'play' ? st.tasks.filter(function (t) { return t.jam && !t.done; }).length : 0;
     if (nj) { rr(ctx, W - 132, SHOP_Y + 114, 128, 15, 5, 'rgba(60,10,30,0.88)', '#ff8aa8', 1.5); text(ctx, '妨害×' + nj + '：待ち時間が' + Math.round(CFG.jamDrain * nj * 100) + '%はやく減る', W - 68, SHOP_Y + 122, 8, '#ffc2d6', 'center', 'middle'); }
-    if (st.M && st.M.online && st.help > 0 && st.mode === 'play') { rr(ctx, 104, SHOP_Y + 113, st.help > 1 ? 34 : 19, 17, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); ctx.drawImage(S.icon.bell, 106.5, SHOP_Y + 114.5, 14, 14); if (st.help > 1) text(ctx, '×' + st.help, 129, SHOP_Y + 122, 9, '#ffe07a', 'center', 'middle'); }   // 内勤さんのベル
+    if (st.help > 0 && st.mode === 'play') { rr(ctx, 104, SHOP_Y + 113, st.help > 1 ? 34 : 19, 17, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); ctx.drawImage(S.icon.bell, 106.5, SHOP_Y + 114.5, 14, 14); if (st.help > 1) text(ctx, '×' + st.help, 129, SHOP_Y + 122, 9, '#ffe07a', 'center', 'middle'); }   // 内勤さんのベル
     if (st.mode !== 'title' && st.streak && st.streak.n >= 2) { rr(ctx, 26, SHOP_Y + 114, 74, 15, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); text(ctx, 'てきぱき×' + st.streak.n, 63, SHOP_Y + 122, 10, '#ffe07a', 'center', 'middle'); }
     drawCards();
     drawCook();
