@@ -1,4 +1,6 @@
-// あいことば対戦（テスト）：2台がつながるかだけをためす。ひとり営業・CPU対戦・ベストスコアには関わらない
+// あいことば対戦：2台が同じあいことばの部屋に入り、CPU対戦と同じルールで点数を競う
+// 部屋を先に作った人（ホスト）が平日か華金を選んで「はじめる」。ひとり営業・CPU対戦・ベストスコアには関わらない
+// Firebase のルール：rooms/$room/players/$uid は本人だけが書ける、rooms/$room/events/$eid は1回きりで from=自分
 const $ = (id) => document.getElementById(id);
 const V = '10.12.2';
 const firebaseConfig = {
@@ -10,11 +12,16 @@ const firebaseConfig = {
   messagingSenderId: '334651187004',
   appId: '1:334651187004:web:448a414704235e84fc0839'
 };
-let fb = null, me = null, room = null, offs = [], joinedAt = 0;
+const SYNC_MS = 400;   // 自分のようすを書く間かく
+let fb = null, me = null, room = null, offs = [], offset = 0;
+let players = {}, host = false, peer = null, mode = 'onBusy', match = null, timer = null, peerSeen = false;
+const G = () => window.TD && window.TD.G;
 const status = (s) => { $('net-status').textContent = s; };
 const log = (s) => { $('net-log').textContent = s; };
+const nowS = () => Date.now() + offset;   // サーバーの時計にあわせた今
 async function load() {
   if (fb) return fb;
+  if (window.__NET_MOCK__) { fb = await window.__NET_MOCK__(); return fb; }   // テスト用のにせ Firebase
   const [app, auth, db] = await Promise.all([
     import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
     import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`),
@@ -28,11 +35,75 @@ async function roomName(word) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lilly-roserium:' + word.trim()));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');   // 64けたの16進
 }
-function why(e) { return (e && (e.code || e.message)) ? String(e.code || e.message) : String(e); }
+const why = (e) => String((e && (e.code || e.message)) || e);
+const R = (path) => fb.D.ref(fb.db, `rooms/${room}/${path}`);
+function send(ev) {
+  if (!fb || !room) return Promise.resolve();
+  return fb.D.push(R('events'), Object.assign({ from: me, at: fb.D.serverTimestamp() }, ev)).catch((e) => log('送れませんでした：' + why(e)));
+}
+function inGame() { const g = G(); return !!(g && g.isOnline && g.isOnline()); }
+function startSync() {
+  stopSync();
+  timer = setInterval(() => {
+    if (!fb || !room || !match) return;
+    const g = G(); if (!g || !g.netState) return;
+    fb.D.update(R(`players/${me}`), { m: match, st: g.netState() }).catch(() => {});
+  }, SYNC_MS);
+}
+function stopSync() { if (timer) { clearInterval(timer); timer = null; } }
+function refreshLobby() {
+  const ids = Object.keys(players);
+  const others = ids.filter((k) => k !== me);
+  // ホスト＝いちばん先に入った人（同時なら番号の小さいほう）
+  const order = ids.slice().sort((a, b) => ((players[a].at || 0) - (players[b].at || 0)) || (a < b ? -1 : 1));
+  host = order[0] === me;
+  const pid = others.length ? others.sort((a, b) => ((players[a].at || 0) - (players[b].at || 0)))[0] : null;
+  if (peer && !pid && (match || inGame())) { const g = G(); if (g && g.netLeft) g.netLeft(); log('相手が退出しました'); match = null; }
+  peer = pid;
+  if (pid) peerSeen = true;
+  $('net-host').style.display = host && peer ? '' : 'none';
+  $('net-start').style.display = host ? '' : 'none';
+  $('net-start').disabled = !(host && peer);
+  $('net-jam').disabled = !peer;
+  if (!room) return;
+  if (!peer) { status('入りました。相手を待っています…'); $('net-peer').textContent = ''; $('net-mode').textContent = ''; return; }
+  status('つながった！');
+  $('net-peer').textContent = ids.length > 2 ? '部屋に ' + ids.length + '人います（2人で遊んでください）' : '相手：いる';
+  if (host) $('net-mode').textContent = (mode === 'onEasy' ? '平日（2分半）' : '華金（3分）') + 'で「はじめる」を押してください';
+  else $('net-mode').textContent = '相手が「はじめる」を押すのを待っています';
+  // 試合中なら相手のようすを帯に出す
+  if (peer && match && players[peer] && players[peer].m === match && players[peer].st) { const g = G(); if (g && g.netPeer) g.netPeer(players[peer].st); }
+}
+function setMode(m) {
+  mode = m;
+  $('net-easy').classList[m === 'onEasy' ? 'add' : 'remove']('sel');
+  $('net-busy').classList[m === 'onBusy' ? 'add' : 'remove']('sel');
+  refreshLobby();
+}
+function onEvent(snap) {
+  const ev = snap.val() || {};
+  const myAt = players[me] && players[me].at, cutoff = myAt ? myAt - 1000 : nowS() - 15000;
+  if (!ev.at || ev.at < cutoff) return;   // 入る前の合図は読まない
+  if (ev.type === 'start') {
+    if (ev.mode !== 'onEasy' && ev.mode !== 'onBusy') return;
+    match = ev.id; log('');
+    $('net').style.display = 'none';
+    const g = G(); if (!g) return;
+    try { window.TD.A.unlock(); } catch (e) {}
+    g.start(ev.mode);
+    startSync();
+    return;
+  }
+  if (ev.from === me) return;
+  if (ev.type === 'jam' && ev.m === match) { const g = G(); if (g && g.netJam) g.netJam(ev.menu); return; }
+  if (ev.type === 'jamtest') { log('相手から「妨害テスト」が届いた！'); try { window.TD.A.sfx('pun'); } catch (e) {} }
+}
 async function leave() {
+  stopSync();
   offs.forEach((f) => { try { f(); } catch (e) {} }); offs = [];
-  if (fb && room && me) { try { await fb.D.remove(fb.D.ref(fb.db, `rooms/${room}/players/${me}`)); } catch (e) {} }
-  room = null; $('net-jam').disabled = true; $('net-peer').textContent = '';
+  if (fb && room && me) { try { await fb.D.remove(R(`players/${me}`)); } catch (e) {} }
+  room = null; match = null; peer = null; players = {}; host = false;
+  $('net-jam').disabled = true; $('net-start').disabled = true; $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-host').style.display = 'none';
 }
 async function join() {
   const word = $('net-word').value;
@@ -44,36 +115,38 @@ async function join() {
     if (!auth.currentUser) await A.signInAnonymously(auth);
     me = auth.currentUser.uid;
     room = await roomName(word);
-    const myRef = D.ref(db, `rooms/${room}/players/${me}`);
+    offs.push(D.onValue(D.ref(db, '.info/serverTimeOffset'), (s) => { offset = +s.val() || 0; }));
+    const myRef = R(`players/${me}`);
     await D.onDisconnect(myRef).remove();
     await D.set(myRef, { on: true, at: D.serverTimestamp() });
-    joinedAt = Date.now();
     status('入りました。相手を待っています…');
-    offs.push(D.onValue(D.ref(db, `rooms/${room}/players`), (snap) => {
-      const v = snap.val() || {};
-      const others = Object.keys(v).filter((k) => k !== me);
-      if (others.length) { status('つながった！'); $('net-peer').textContent = '相手：いる（' + others.length + '人）'; $('net-jam').disabled = false; }
-      else { status('入りました。相手を待っています…'); $('net-peer').textContent = '相手：まだいない'; $('net-jam').disabled = true; }
-    }, (e) => status('読めませんでした：' + why(e))));
-    offs.push(D.onChildAdded(D.ref(db, `rooms/${room}/events`), (snap) => {
-      const ev = snap.val() || {};
-      if (ev.from === me || (ev.at && ev.at < joinedAt - 60000)) return;
-      log('相手から「妨害テスト」が届いた！');
-      try { window.TD && window.TD.A && window.TD.A.sfx && window.TD.A.sfx('pun'); } catch (e) {}
-    }, (e) => log('合図を読めませんでした：' + why(e))));
+    offs.push(D.onValue(R('players'), (snap) => { players = snap.val() || {}; refreshLobby(); }, (e) => status('読めませんでした：' + why(e))));
+    offs.push(D.onChildAdded(R('events'), onEvent, (e) => log('合図を読めませんでした：' + why(e))));
   } catch (e) { status('つなげませんでした：' + why(e)); }
 }
-async function sendJam() {
-  if (!fb || !room) return;
-  try {
-    await fb.D.push(fb.D.ref(fb.db, `rooms/${room}/events`), { from: me, type: 'jamtest', at: fb.D.serverTimestamp() });
-    log('「妨害テスト」を送りました');
-  } catch (e) { log('送れませんでした：' + why(e)); }
+// game.js から呼ばれるところ
+function hook() {
+  const g = G(); if (!g) return false;
+  g.net = {
+    send: (ev) => send(Object.assign({ m: match }, ev)),
+    ended: () => {},   // 終わったあとも点数は書きつづける（相手の結果画面のため）
+    again: () => { $('net').style.display = 'flex'; refreshLobby(); },   // 結果画面の「もういちど」：部屋の画面へ
+    leave: () => { leave(); }
+  };
+  return true;
 }
+if (!hook()) window.addEventListener('load', hook);
 // アドレスの最後に ?online がついているときだけボタンを出す
 if ($('btn-net') && /(^|[?&])online(=|&|$)/.test(location.search.slice(1))) $('btn-net').style.display = '';
 $('btn-net') && $('btn-net').addEventListener('click', () => { $('net').style.display = 'flex'; });
 $('net-back').addEventListener('click', async () => { await leave(); $('net').style.display = 'none'; status('まだ入っていません'); log(''); });
 $('net-join').addEventListener('click', join);
 $('net-word').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); join(); } });
-$('net-jam').addEventListener('click', sendJam);
+$('net-easy').addEventListener('click', () => setMode('onEasy'));
+$('net-busy').addEventListener('click', () => setMode('onBusy'));
+$('net-start').addEventListener('click', () => {
+  if (!host || !peer) return;
+  send({ type: 'start', mode: mode, id: Math.random().toString(36).slice(2, 10) });
+});
+$('net-jam').addEventListener('click', () => { send({ type: 'jamtest' }).then(() => log('「妨害テスト」を送りました')); });
+setMode('onBusy');

@@ -13,11 +13,15 @@
       busy: { name: 'いそがし華金休日のリリロゼ', short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180 },
       // ライバル店との対決（ひとり営業の記録とは別。ベストスコアは保存しない）
       vsEasy: { name: 'ライバル店と対決（やさしめ）', short: '対決やさしめ', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, time: 150, vs: 'easy' },
-      vsHard: { name: 'ライバル店と対決（むずかしめ）', short: '対決むずかしめ', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, vs: 'hard' }
+      vsHard: { name: 'ライバル店と対決（むずかしめ）', short: '対決むずかしめ', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, vs: 'hard' },
+      // あいことば対戦（相手はもう1台の人。?online のときだけ入口が出る。ベストスコアは保存しない）
+      onEasy: { name: 'あいことば対戦（平日）', short: '対戦平日', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, time: 150, online: true },
+      onBusy: { name: 'あいことば対戦（華金）', short: '対戦華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, online: true }
     },
     // ライバル店（CPU）：arrive=注文が来る間かく、work=1品にかかる秒数、odds=[大成功, 成功]の確率（のこりは失敗）
     mahjongShow: 1.5,   // スピード麻雀：あがった手牌を見せる秒数
-    vsParty: { lead: 1, catchup: 0.12 },   // 対戦：シャンパン・ブランデーの本数差は1本まで。少ない側は少し来やすい
+    vsParty: { lead: 1, catchup: 0.12 },
+    online: { losingRare: 1.3, helpEvery: 3 },   // あいことば対戦：負けているあいだのレアの来やすさ（画面には出さない）、時間切れ何回で内勤さんのベル1こ   // 対戦：シャンパン・ブランデーの本数差は1本まで。少ない側は少し来やすい
     jamDrain: 0.15,   // 対戦：居座っている妨害タスク1つにつき、ほかの注文の待ち時間がこれだけ速く減る（0.15 = 15%）
     rival: {
       easy: { arrive: [3.6, 6.0], work: [3.8, 5.5], odds: [0.65, 0.25], jamWork: { jamdog: [5, 8], mahjong: [6, 10] } },
@@ -123,7 +127,7 @@
   function reset(mode) {
     st.modeKey = mode; st.M = CFG.modes[mode];
     st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [];
-    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0; st.partyN = 0;
+    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0; st.partyN = 0; st.help = 0; st.oppLeft = false;
     st.score = 0; st.left = st.M.time || CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
     st.stats = { great: 0, good: 0, fail: 0, expire: 0, served: 0 };
@@ -139,6 +143,7 @@
     if (!A.muted()) A.bgmStart(true);
   };
   G.toTitle = function () {
+    if (st.M && st.M.online && G.net && G.net.leave) G.net.leave();   // あいことば対戦の部屋から出る
     endHold();
     st.mode = 'title'; st.cust = []; st.tasks = []; st.sel = null; st.seats = []; st.flash = null; st.photo = null;
     hide('result'); hide('hud'); show('title');
@@ -167,7 +172,8 @@
     if (gate === 'behind' && !partyOn() && rareOn < CFG.maxRare && st.elapsed > CFG.rareFrom && Math.random() < CFG.vsParty.catchup) return pickParty();
     // 同じレアは同時に2つ出さない
     var rareOk = CFG.rare.filter(function (k) { return !st.tasks.some(function (t) { return t.menu === k; }) && !(gate === 'block' && K.defs[k].party); });
-    if (st.elapsed > CFG.rareFrom && rareOn < CFG.maxRare && rareOk.length && Math.random() < CFG.rareChance) {
+    var luck = st.M.online && st.rv && st.score < st.rv.score ? CFG.online.losingRare : 1;   // あいことば対戦：負けているとレアが少し来やすい
+    if (st.elapsed > CFG.rareFrom && rareOn < CFG.maxRare && rareOk.length && Math.random() < CFG.rareChance * luck) {
       var rt = 0; rareOk.forEach(function (k) { rt += CFG.rareWeights[k] || 1; });
       var rr2 = Math.random() * rt;
       for (var ri = 0; ri < rareOk.length; ri++) { rr2 -= CFG.rareWeights[rareOk[ri]] || 1; if (rr2 <= 0) return rareOk[ri]; }
@@ -471,6 +477,14 @@
   G._finish = function (T, g) { finish(T, g || 'great', ''); }; // テスト用
   function expire(T) {
     if (T.done) return;
+    // あいことば対戦：内勤さんのベルがあれば、鳴らすと内勤さんが時間切れの注文を「成功」で出してくれる
+    if (st.M.online && st.help > 0 && !T.def.jam) {
+      st.help--;
+      if (st.sel === T.id) endHold();
+      addPop(W / 2, CARD_Y + 24, 'ベルを鳴らしたら内勤さんが来てくれた！', '#9ae8ff', 12); A.sfx('bell');
+      finish(T, 'good', '内勤さんが出してくれた！');
+      return;
+    }
     T.done = true;
     if (st.sel === T.id) { endHold(); st.flash = { grade: 'expire', note: 'お客さんが帰っちゃった…', gain: 0, lines: [], t: 0, name: T.def.name }; }
     var pen = CFG.score.expire[T.menu === 'otoshi' ? 'otoshi' : (T.def.rare ? 'rare' : 'normal')];
@@ -478,6 +492,7 @@
     st.stats.expire++;
     st.streak = { menu: null, n: 0 };
     A.sfx('expire');
+    if (st.M.online && st.stats.expire % CFG.online.helpEvery === 0) { st.help++; addPop(W / 2, CARD_Y + 40, '内勤さんのベル +1', '#ffe07a', 12); }
     addPop(V.seatX(T.seat), SHOP_Y + 38, String(pen), '#ff7a8a', 12);
     if (st.sel === T.id) T.def.up(T, api, group(T));
     st.tasks = st.tasks.filter(function (x) { return x !== T; });
@@ -491,6 +506,10 @@
   var RIVAL_ICON = { chacha: 'bulldog', shar: 'tosa' };
   function rivalInit() {
     var vs = st.M.vs;
+    if (st.M.online) {   // あいことば対戦：相手のようすはネットから届く（ここでは動かさない）
+      st.rv = { remote: true, orders: [], work: null, score: 0, stats: { jam: 0 }, party: 0, partyN: 0, sent: { jamdog: 0, mahjong: 0 }, pops: [], streak: { menu: null, n: 0 } };
+      return;
+    }
     st.rv = vs ? { cfg: CFG.rival[vs], orders: [], work: null, arriveT: 1.5, score: 0, stats: { great: 0, good: 0, fail: 0, expire: 0, jam: 0 }, streak: { menu: null, n: 0 }, sent: { jamdog: 0, mahjong: 0 }, party: 0, partyN: 0, lastChampAt: -999, rescueIdx: 0, force: false, pops: [], uid: 1 } : null;
   }
   function rivalPick(rv) {
@@ -521,13 +540,14 @@
   // こちらからライバル店へ妨害を送る
   function sendJam(menu) {
     var rv = st.rv; if (!rv || st.mode !== 'play') return;
+    if (rv.remote) { if (G.net && G.net.send) G.net.send({ type: 'jam', menu: menu }); rivalPop('妨害を送った！', '#ffe07a'); return; }
     rivalAdd(rv, menu, true);
     rivalPop('妨害を送った！', '#ffe07a');
   }
   // ライバル店からこちらへ妨害が来る
   function getJam(menu) {
     st.queue.push({ menu: menu });
-    addPop(W / 2, SHOP_Y + 34, 'ライバル店から妨害！', '#ff8aa8', 12);
+    addPop(W / 2, SHOP_Y + 34, (st.rv && st.rv.remote ? '相手' : 'ライバル店') + 'から妨害！', '#ff8aa8', 12);
     A.sfx('pun');
   }
   function rivalScore(rv, o, grade) {
@@ -577,7 +597,7 @@
   function updateRival(dt) {
     var rv = st.rv; if (!rv) return;
     rv.pops = rv.pops.filter(function (p) { p.t += dt; return p.t < 1.6; });
-    if (st.mode !== 'play') return;
+    if (st.mode !== 'play' || rv.remote) return;
     var c = rv.cfg;
     // シャンパン救済（こちらと同じルール）
     var cr = CFG.champRescue;
@@ -644,7 +664,7 @@
     for (var i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : '#3a7ad8'; ctx.fillRect(sx - 1 + i * 4.5, sy + 1, 4.5, 4); }
     ctx.fillStyle = '#6a3e24'; ctx.fillRect(sx + 6, sy + 9, 4, 7);
     ctx.fillStyle = '#9ae8ff'; ctx.fillRect(sx + 1.5, sy + 8, 3, 3); ctx.fillRect(sx + 11.5, sy + 8, 3, 3);
-    text(ctx, 'ライバル店', 26, y + 9, 8, '#9ae8ff');
+    text(ctx, rv.remote ? '相手のお店' : 'ライバル店', 26, y + 9, 8, '#9ae8ff');
     text(ctx, String(rv.score), 26, y + 19, 11, '#ffffff');
     // 注文（さいだい5つ）
     var busyIds = rv.work ? rv.work.list.map(function (o) { return o.id; }) : [];
@@ -781,6 +801,7 @@
     endHold();
     st.mode = 'end'; st.endT = 0; st.shown = false;
     A.sfx('end');
+    if (st.M.online && G.net && G.net.ended) G.net.ended();
     st.tasks.forEach(function (T) { T.done = true; });
     st.tasks = []; st.sel = null;
     st.cust.forEach(function (c) { if (c.state === 'in') c.state = 'out'; else if (c.state === 'sit' || c.state === 'hop') leave(c, 'joy'); });
@@ -1036,6 +1057,7 @@
     drawHUD();
     var nj = st.mode === 'play' ? st.tasks.filter(function (t) { return t.jam && !t.done; }).length : 0;
     if (nj) { rr(ctx, W - 132, SHOP_Y + 114, 128, 15, 5, 'rgba(60,10,30,0.88)', '#ff8aa8', 1.5); text(ctx, '妨害×' + nj + '：待ち時間が' + Math.round(CFG.jamDrain * nj * 100) + '%はやく減る', W - 68, SHOP_Y + 122, 8, '#ffc2d6', 'center', 'middle'); }
+    if (st.M && st.M.online && st.help > 0 && st.mode === 'play') { rr(ctx, 104, SHOP_Y + 113, st.help > 1 ? 34 : 19, 17, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); ctx.drawImage(S.icon.bell, 106.5, SHOP_Y + 114.5, 14, 14); if (st.help > 1) text(ctx, '×' + st.help, 129, SHOP_Y + 122, 9, '#ffe07a', 'center', 'middle'); }   // 内勤さんのベル
     if (st.mode !== 'title' && st.streak && st.streak.n >= 2) { rr(ctx, 26, SHOP_Y + 114, 74, 15, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); text(ctx, 'てきぱき×' + st.streak.n, 63, SHOP_Y + 122, 10, '#ffe07a', 'center', 'middle'); }
     drawCards();
     drawCook();
@@ -1065,7 +1087,7 @@
   function rankOf(mode, sc) { var r = RANKS[mode], out = r[0][1]; r.forEach(function (x) { if (sc >= x[0]) out = x[1]; }); return out; }
   function showResult() {
     A.sfx('result');
-    var vs = !!st.M.vs;
+    var vs = !!st.M.vs || !!st.M.online;
     var key = BEST_KEY + st.modeKey, best = vs ? 0 : +lsGet(key, 0), nb = !vs && st.score > best;
     if (nb) lsSet(key, st.score);   // 対戦モードはベストスコアに残さない
     $('r-diff').textContent = st.M.name;
@@ -1090,6 +1112,15 @@
     }
     $('r-score').textContent = st.score;
     var big = !vs && st.score >= BIG_DAY;
+    if (st.M.online) {
+      var os = st.rv ? st.rv.score : 0, od = st.score - os;
+      if (st.oppLeft) { $('r-comment').textContent = '相手が退出しました'; $('r-comment').className = 'comment'; }
+      else { $('r-comment').textContent = od > 0 ? '勝ち！相手に ' + od + '点差' : (od < 0 ? '負け…相手に ' + (-od) + '点差' : 'ひきわけ！'); $('r-comment').className = od > 0 ? 'comment big' : 'comment'; }
+      $('r-best').textContent = '相手 ' + os + '点（妨害クリア：あなた ' + (st.stats.jam || 0) + '・相手 ' + (st.rv ? st.rv.stats.jam : 0) + '）';
+      if (od > 0 && !st.oppLeft) setTimeout(function () { A.sfx('applause', 2); }, 400);
+      hide('hud'); show('result');
+      return;
+    }
     if (vs) {
       var rs = st.rv ? st.rv.score : 0, d = st.score - rs;
       $('r-comment').textContent = d > 0 ? '勝ち！ライバル店に ' + d + '点差' : (d < 0 ? '負け…ライバル店に ' + (-d) + '点差' : 'ひきわけ！');
@@ -1140,6 +1171,28 @@
   }
   function setMuteIcon() { $('mute').textContent = A.muted() ? '🔇' : '🔊'; }
 
+  // ===== あいことば対戦（net.js から呼ぶ） =====
+  // 自分のようす（相手の画面の上の帯に出す分だけ）
+  G.netState = function () {
+    return {
+      sc: st.score, pn: st.partyN, pa: st.party.length, jm: st.stats.jam || 0, md: st.mode,
+      od: st.tasks.slice(0, 7).map(function (t) { return [t.menu, t.jam ? 1 : 0, t.staff ? 1 : Math.max(0, Math.round(t.life / t.max * 100) / 100)]; })
+    };
+  };
+  // 相手のようすが届いた
+  G.netPeer = function (p) {
+    var rv = st.rv; if (!rv || !rv.remote || !p) return;
+    rv.score = +p.sc || 0; rv.partyN = +p.pn || 0; rv.party = +p.pa || 0; rv.stats.jam = +p.jm || 0;
+    rv.orders = (p.od || []).filter(function (o) { return o && K.defs[o[0]]; }).map(function (o, i) { return { id: i, menu: o[0], jam: !!o[1], life: +o[2] || 0, max: 1 }; });
+  };
+  // 相手から妨害が届いた
+  G.netJam = function (menu) { if (st.mode === 'play' && st.M.online && (menu === 'jamdog' || menu === 'mahjong')) getJam(menu); };
+  // 相手がいなくなった
+  G.netLeft = function () {
+    if (!st.M || !st.M.online) return;
+    if (st.mode === 'play' || st.mode === 'count') { st.oppLeft = true; if (st.mode === 'count') { st.mode = 'play'; } endGame(); }
+  };
+  G.isOnline = function () { return !!(st.M && st.M.online) && st.mode !== 'title'; };
   G.init = function () {
     S.buildReal(); S.buildErii(); S.buildIcons(); S.buildShop();
     shopBuf = TD.mk(V.SW, V.SH); sx = shopBuf.getContext('2d');
@@ -1152,7 +1205,7 @@
     $('btn-busy').addEventListener('click', function () { A.unlock(); G.start('busy'); });
     if ($('btn-vs-easy')) $('btn-vs-easy').addEventListener('click', function () { A.unlock(); G.start('vsEasy'); });
     if ($('btn-vs-hard')) $('btn-vs-hard').addEventListener('click', function () { A.unlock(); G.start('vsHard'); });
-    $('again').addEventListener('click', function () { A.unlock(); G.start(st.modeKey); });
+    $('again').addEventListener('click', function () { A.unlock(); if (st.M && st.M.online) { if (G.net && G.net.again) { hide('result'); hide('hud'); G.net.again(); } return; } G.start(st.modeKey); });
     $('to-title').addEventListener('click', function () { G.toTitle(); });
     $('quit').addEventListener('click', function () { A.bgmStop(); G.toTitle(); });
     $('mute').addEventListener('click', function () {
@@ -1162,7 +1215,7 @@
     });
     setMuteIcon();
     document.addEventListener('visibilitychange', function () {
-      st.paused = document.hidden;
+      st.paused = document.hidden && !(st.M && st.M.online && st.mode !== 'title');
       if (document.hidden) endHold();
       A.suspend(document.hidden);
     });
