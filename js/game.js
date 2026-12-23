@@ -17,10 +17,11 @@
     },
     // ライバル店（CPU）：arrive=注文が来る間かく、work=1品にかかる秒数、odds=[大成功, 成功]の確率（のこりは失敗）
     mahjongShow: 1.5,   // スピード麻雀：あがった手牌を見せる秒数
+    vsParty: { lead: 1, catchup: 0.12 },   // 対戦：シャンパン・ブランデーの本数差は1本まで。少ない側は少し来やすい
     jamDrain: 0.15,   // 対戦：居座っている妨害タスク1つにつき、ほかの注文の待ち時間がこれだけ速く減る（0.15 = 15%）
     rival: {
       easy: { arrive: [3.6, 6.0], work: [3.8, 5.5], odds: [0.65, 0.25], jamWork: { jamdog: [5, 8], mahjong: [6, 10] } },
-      hard: { arrive: [2.1, 3.8], work: [2.5, 3.8], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], mahjong: [4, 7] }, aim: true, safeLife: 9 }   // aim: ショット（＝6ぴき犬さがしを送る）を狙う
+      hard: { arrive: [2.1, 3.8], work: [2.5, 3.8], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], mahjong: [4, 7] }, aim: true, safeLife: 9, losingRare: 1.7 }   // losingRare: 負けているあいだのレアの来やすさ。aim: ショット（＝6ぴき犬さがしを送る）を狙う
     },
     seats: 8, maxTasks: 5,                  // 席の数・注文カードのさいだい枚数
     firstOrder: [0.4, 1.4],                 // すわってから最初の注文まで（秒）
@@ -122,7 +123,7 @@
   function reset(mode) {
     st.modeKey = mode; st.M = CFG.modes[mode];
     st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [];
-    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0;
+    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0; st.partyN = 0;
     st.score = 0; st.left = st.M.time || CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
     st.stats = { great: 0, good: 0, fail: 0, expire: 0, served: 0 };
@@ -147,15 +148,25 @@
 
   // ================= お客さん =================
   function partyOn() { return st.tasks.some(function (t) { return t.def.party; }); }
+  // 対戦のときだけ：シャンパン・ブランデーの本数を、こちらとライバル店で1本差までにそろえる
+  // 'block' = もう1本多いので出さない、'behind' = 少ないので少し来やすく、'' = ふつう
+  function partyGate(mine, other) {
+    if (!st.rv) return '';
+    if (mine >= other + CFG.vsParty.lead) return 'block';
+    return mine < other ? 'behind' : '';
+  }
+  function pickParty() { return Math.random() < CFG.champRescue.brandy ? 'brandy' : 'champ'; }
   function pickMenu() {
     // シャンパン救済（すでにシャンパンかブランデーが出ていればしない。ほかのレアがいても出す）
+    var gate = st.rv ? partyGate(st.partyN, st.rv.partyN) : '';
     if (st.forceChamp) {
       st.forceChamp = false;
-      if (!partyOn()) return Math.random() < CFG.champRescue.brandy ? 'brandy' : 'champ';
+      if (!partyOn() && gate !== 'block') return pickParty();
     }
     var rareOn = st.tasks.filter(function (t) { return t.def.rare; }).length;
+    if (gate === 'behind' && !partyOn() && rareOn < CFG.maxRare && st.elapsed > CFG.rareFrom && Math.random() < CFG.vsParty.catchup) return pickParty();
     // 同じレアは同時に2つ出さない
-    var rareOk = CFG.rare.filter(function (k) { return !st.tasks.some(function (t) { return t.menu === k; }); });
+    var rareOk = CFG.rare.filter(function (k) { return !st.tasks.some(function (t) { return t.menu === k; }) && !(gate === 'block' && K.defs[k].party); });
     if (st.elapsed > CFG.rareFrom && rareOn < CFG.maxRare && rareOk.length && Math.random() < CFG.rareChance) {
       var rt = 0; rareOk.forEach(function (k) { rt += CFG.rareWeights[k] || 1; });
       var rr2 = Math.random() * rt;
@@ -188,7 +199,7 @@
     var def = K.defs[menu];
     var life = def.rare ? CFG.life.rare : CFG.life.normal;
     var T = { id: uid++, menu: menu, def: def, seat: c.seat, cust: c, life: life, max: life, kosa: !!SOURS[menu] && Math.random() < CFG.kosaChance, born: st.elapsed };
-    if (def.party) { st.lastChampAt = st.elapsed; st.forceChamp = false; }
+    if (def.party) { st.lastChampAt = st.elapsed; st.forceChamp = false; st.partyN++; }
     def.init(T);
     c.task = T;
     st.tasks.push(T);
@@ -480,14 +491,19 @@
   var RIVAL_ICON = { chacha: 'bulldog', shar: 'tosa' };
   function rivalInit() {
     var vs = st.M.vs;
-    st.rv = vs ? { cfg: CFG.rival[vs], orders: [], work: null, arriveT: 1.5, score: 0, stats: { great: 0, good: 0, fail: 0, expire: 0, jam: 0 }, streak: { menu: null, n: 0 }, sent: { jamdog: 0, mahjong: 0 }, party: 0, lastChampAt: -999, rescueIdx: 0, force: false, pops: [], uid: 1 } : null;
+    st.rv = vs ? { cfg: CFG.rival[vs], orders: [], work: null, arriveT: 1.5, score: 0, stats: { great: 0, good: 0, fail: 0, expire: 0, jam: 0 }, streak: { menu: null, n: 0 }, sent: { jamdog: 0, mahjong: 0 }, party: 0, partyN: 0, lastChampAt: -999, rescueIdx: 0, force: false, pops: [], uid: 1 } : null;
   }
   function rivalPick(rv) {
-    if (rv.force) { rv.force = false; return Math.random() < CFG.champRescue.brandy ? 'brandy' : 'champ'; }
+    var gate = partyGate(rv.partyN, st.partyN);
+    var pOn = rv.orders.some(function (o) { return !o.jam && K.defs[o.menu].party; });
+    if (rv.force) { rv.force = false; if (!pOn && gate !== 'block') return pickParty(); }
     if (Math.random() < 0.22) return 'otoshi';   // お客さんの最初のお通しのぶん
-    var on = rv.orders.filter(function (o) { return K.defs[o.menu].rare; }).map(function (o) { return o.menu; });
-    if (st.elapsed > CFG.rareFrom && on.length < CFG.maxRare && Math.random() < CFG.rareChance) {
-      var ok = CFG.rare.filter(function (k) { return on.indexOf(k) < 0; }), tot = 0;
+    var on = rv.orders.filter(function (o) { return !o.jam && K.defs[o.menu].rare; }).map(function (o) { return o.menu; });
+    if (gate === 'behind' && !pOn && on.length < CFG.maxRare && st.elapsed > CFG.rareFrom && Math.random() < CFG.vsParty.catchup) return pickParty();
+    var rch = CFG.rareChance * (rv.cfg.losingRare && rv.score < st.score ? rv.cfg.losingRare : 1);   // むずかしめ：負けているあいだはレアが少し来やすい
+    if (st.elapsed > CFG.rareFrom && on.length < CFG.maxRare && Math.random() < rch) {
+      var ok = CFG.rare.filter(function (k) { return on.indexOf(k) < 0 && !(gate === 'block' && K.defs[k].party); }), tot = 0;
+      if (!ok.length) ok = ['beer'];
       ok.forEach(function (k) { tot += CFG.rareWeights[k] || 1; });
       var r = Math.random() * tot;
       for (var i = 0; i < ok.length; i++) { r -= CFG.rareWeights[ok[i]] || 1; if (r <= 0) return ok[i]; }
@@ -499,7 +515,7 @@
   function rivalAdd(rv, menu, jam) {
     var def = K.defs[menu], life = jam ? 1 : (def.rare ? CFG.life.rare : CFG.life.normal);
     rv.orders.push({ id: rv.uid++, menu: menu, jam: !!jam, life: life, max: life });
-    if (def.party) rv.lastChampAt = st.elapsed;
+    if (def.party && !jam) { rv.lastChampAt = st.elapsed; rv.partyN++; }
   }
   function rivalPop(s, col) { if (st.rv) st.rv.pops.push({ s: s, col: col || '#ffffff', t: 0 }); }
   // こちらからライバル店へ妨害を送る
