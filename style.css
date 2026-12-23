@@ -87,3 +87,9 @@ tr.em th, tr.em td { color: #ffe07a; font-size: 20px; }
 .vs-title { margin: 8px 0 2px; font-size: 13px; color: #9ae8ff; }
 .diff.vs { background: #3a7ad8; box-shadow: 3px 3px 0 #1a3a7a; font-size: 16px; }
 .menu .jam { color: #a8e070; }
+
+.net-box { max-width: 340px; text-align: center; }
+.net-help { font-size: 13px; margin: 4px 0 8px; }
+.net-word { width: 100%; font-size: 16px; padding: 8px 10px; border-radius: 8px; border: 2px solid #ffc2d6; margin-bottom: 6px; box-sizing: border-box; }
+.net-status { font-size: 13px; margin: 6px 0; min-height: 1em; overflow-wrap: anywhere; }
+#net-jam:disabled { opacity: 0.45; }

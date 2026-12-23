@@ -50,6 +50,7 @@
       <button id="btn-vs-easy" class="diff vs" type="button">やさしめ<span class="sub2">平日くらい・2分半</span></button>
       <button id="btn-vs-hard" class="diff vs" type="button">むずかしめ<span class="sub2">華金くらい・3分</span></button>
     </div>
+    <button id="btn-net" class="diff wide" type="button" style="display:none">あいことば対戦（テスト）<span class="sub2">2台でつながるかためす</span></button>
     <button id="reset-best" class="reset-best" type="button" style="display:none">ベストスコアを消す</button>
     <p class="credit">BGM はオリジナル曲（3曲から毎回ランダム）です</p>
   </div>
@@ -93,5 +94,19 @@
     c.width = img.width; c.height = img.height; x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0);
   })();
 </script>
+<div id="net" class="panel" style="display:none;z-index:50">
+  <div class="box net-box">
+    <p class="vs-title">あいことば対戦（テスト）</p>
+    <p class="net-help">2台で同じあいことばを入れると、つながるかをためせます。</p>
+    <input id="net-word" class="net-word" type="text" maxlength="40" placeholder="あいことば" autocomplete="off">
+    <button id="net-join" class="diff vs" type="button">入る</button>
+    <p id="net-status" class="net-status">まだ入っていません</p>
+    <p id="net-peer" class="net-status"></p>
+    <button id="net-jam" class="diff" type="button" disabled>相手に「妨害テスト」を送る</button>
+    <p id="net-log" class="net-status"></p>
+    <button id="net-back" class="reset-best" type="button">もどる</button>
+  </div>
+</div>
+<script type="module" src="js/net.js"></script>
 </body>
 </html>
