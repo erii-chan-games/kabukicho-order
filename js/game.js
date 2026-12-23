@@ -10,13 +10,13 @@
     // gap=来店の間かく、next=出してから次の注文まで、want=ひとりが頼む数（秒・品）
     modes: {
       easy: { name: 'ゆったり平日のリリロゼ', short: 'ゆったり平日', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128 },
-      busy: { name: 'いそがし華金休日のリリロゼ', short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180 },
+      busy: { name: 'いそがし華金休日のリリロゼ', short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9 },
       // ライバル店との対決（ひとり営業の記録とは別。ベストスコアは保存しない）
       vsEasy: { name: 'ライバル店と対決（やさしめ）', short: '対決やさしめ', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, time: 150, vs: 'easy' },
-      vsHard: { name: 'ライバル店と対決（むずかしめ）', short: '対決むずかしめ', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, vs: 'hard' },
+      vsHard: { name: 'ライバル店と対決（むずかしめ）', short: '対決むずかしめ', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, vs: 'hard' },
       // あいことば対戦（相手はもう1台の人。?online のときだけ入口が出る。ベストスコアは保存しない）
       onEasy: { name: 'あいことば対戦（平日）', short: '対戦平日', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, time: 150, online: true },
-      onBusy: { name: 'あいことば対戦（華金）', short: '対戦華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, online: true }
+      onBusy: { name: 'あいことば対戦（華金）', short: '対戦華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, online: true }
     },
     // ライバル店（CPU）：arrive=注文が来る間かく、work=1品にかかる秒数、odds=[大成功, 成功]の確率（のこりは失敗）
     mahjongShow: 1.5,   // スピード麻雀：あがった手牌を見せる秒数
@@ -210,7 +210,7 @@
     if (!c.orders && c.noOtoshi && !forced) addPop(V.seatX(c.seat), SHOP_Y + 26, 'お通しなしで', '#ffffff', 9);
     c.orders = (c.orders || 0) + 1;
     var def = K.defs[menu];
-    var life = def.rare ? CFG.life.rare : CFG.life.normal;
+    var life = (def.rare ? CFG.life.rare : CFG.life.normal) * (st.M.life || 1);   // 華金は少しシビア
     var T = { id: uid++, menu: menu, def: def, seat: c.seat, cust: c, life: life, max: life, kosa: !!SOURS[menu] && Math.random() < CFG.kosaChance, born: st.elapsed };
     if (def.party) { st.lastChampAt = st.elapsed; st.forceChamp = false; st.partyN++; }
     def.init(T);
@@ -558,7 +558,7 @@
     return 'beer';
   }
   function rivalAdd(rv, menu, jam) {
-    var def = K.defs[menu], life = jam ? 1 : (def.rare ? CFG.life.rare : CFG.life.normal);
+    var def = K.defs[menu], life = jam ? 1 : (def.rare ? CFG.life.rare : CFG.life.normal) * (st.M.life || 1);
     rv.orders.push({ id: rv.uid++, menu: menu, jam: !!jam, life: life, max: life });
     if (def.party && !jam) { rv.lastChampAt = st.elapsed; rv.partyN++; }
   }
