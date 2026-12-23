@@ -35,7 +35,8 @@
     },
     seats: 8, maxTasks: 5,                  // 席の数・注文カードのさいだい枚数
     firstOrder: [0.4, 1.4],                 // すわってから最初の注文まで（秒）
-    noOtoshi: 0.1,                          // お通しを断るお客さんの割合（最初からドリンクを頼む）
+    noOtoshi: 0.1,
+    otoshiFirst: 3,                         // 開店から最初のこの人数は、お通しを断らない（対戦で差が出ないように）                          // お通しを断るお客さんの割合（最初からドリンクを頼む）
     angryLeave: 2,                          // 時間切れがこの回数になったら怒って帰る
     life: { normal: 30, rare: 43 },        // 注文が消えるまでの秒数
     firstCustomer: 0.6,                     // 最初のお客さんが来るまで
@@ -133,7 +134,7 @@
   function reset(mode) {
     st.modeKey = mode; st.M = CFG.modes[mode];
     st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [];
-    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0; st.partyN = 0; st.help = 0; st.oppLeft = false;
+    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0; st.partyN = 0; st.help = 0; st.oppLeft = false; st.custN = 0;
     st.score = 0; st.left = st.M.time || CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
     st.stats = { great: 0, good: 0, fail: 0, expire: 0, served: 0 };
@@ -198,7 +199,7 @@
     var seat = free[Math.floor(Math.random() * free.length)];
     var look = S.randomLook();
     var c = { id: uid++, look: look, spr: S.personSprites(look), seat: seat, x: V.DOOR_X, state: 'in', t: 0, mood: 'idle',
-      want: st.M.want[0] + Math.floor(Math.random() * (st.M.want[1] - st.M.want[0] + 1)), noOtoshi: Math.random() < CFG.noOtoshi, done: 0, strikes: 0, orderT: rnd(CFG.firstOrder[0], CFG.firstOrder[1]), task: null, fx: null };
+      want: st.M.want[0] + Math.floor(Math.random() * (st.M.want[1] - st.M.want[0] + 1)), noOtoshi: ++st.custN > CFG.otoshiFirst && Math.random() < CFG.noOtoshi, done: 0, strikes: 0, orderT: rnd(CFG.firstOrder[0], CFG.firstOrder[1]), task: null, fx: null };
     st.seats[seat] = c;
     st.cust.push(c);
     A.sfx('bell');
