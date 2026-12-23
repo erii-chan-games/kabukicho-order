@@ -1362,24 +1362,36 @@
   D.mahjong = {
     name: '妨害：スピード麻雀', icon: 'mahjong', jam: true, scoreKey: 'jam',
     how: ['いらない牌をタップで捨てて、1まいひく', '同じ牌3まいか1・2・3の並びを2組そろえたらクリア'],
+    // 手牌は左に5まい（理牌ずみ）＋すき間＋右にツモ牌1まい。左から捨てたときだけツモ牌をまぜて理牌する
     init: function (T) {
       var pool = [];
       MJ_SUITS.forEach(function (su) { for (var n = 1; n <= 3; n++) for (var k = 0; k < 4; k++) pool.push(su + n); });
-      var hand;
+      var six;
       do {
         for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), tt = pool[i]; pool[i] = pool[j]; pool[j] = tt; }
-        hand = mjSort(pool.slice(0, 6));
-      } while (mjWin(hand));   // 配った時点で上がっている手は配りなおす
-      T.s = { hand: hand, pool: pool.slice(6), last: -1, lastT: 0, won: false, moves: 0 };
+        six = pool.slice(0, 6);
+      } while (mjWin(mjSort(six.slice())));   // 配った時点で上がっている手は配りなおす
+      T.s = { hand: mjSort(six.slice(0, 5)), tsumo: six[5], pool: pool.slice(6), drawT: 9, won: false, winT: 0, moves: 0 };
     },
-    update: function (T, dt) { T.s.lastT += dt; },
+    update: function (T, dt, api) {
+      var s = T.s;
+      s.drawT += dt;
+      if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow && !s.fin) { s.fin = true; api.finish(T, 'great', 'あがり！妨害クリア'); } }
+    },
     geo: function (B) {
-      var a = areas(B), M = a.M, w = 38, gap = 4, tot = 6 * w + 5 * gap;
-      return { a: a, w: w, h: 52, x0: a.cx - tot / 2 + w / 2, step: w + gap, cy: M.y + M.h / 2 };
+      var a = areas(B), M = a.M, w = 36, gap = 4, extra = 12, tot = 6 * w + 4 * gap + extra;
+      var x0 = a.cx - tot / 2 + w / 2;
+      return { a: a, w: w, h: 50, xs: [0, 1, 2, 3, 4].map(function (i) { return x0 + i * (w + gap); }).concat([x0 + 4 * (w + gap) + w + extra]), cy: M.y + M.h / 2 };
     },
-    draw: function (x, T, B) {
-      var g = this.geo(B), s = T.s;
-      s.hand.forEach(function (t, i) { mjTile(x, g.x0 + i * g.step, g.cy, g.w, g.h, t, s.last === i && s.lastT < 0.15); });
+    draw: function (x, T, B, t) {
+      var g = this.geo(B), s = T.s, tiles = s.hand.concat([s.tsumo]);
+      if (s.won) {
+        var gl = 0.5 + 0.5 * Math.sin(t * 10);
+        rr(x, g.xs[0] - g.w / 2 - 8, g.cy - g.h / 2 - 16, g.xs[5] - g.xs[0] + g.w + 16, g.h + 24, 10, 'rgba(255,224,122,' + (0.15 + 0.15 * gl) + ')', '#ffe07a', 2);
+      }
+      tiles.forEach(function (tl, i) { mjTile(x, g.xs[i], g.cy, g.w, g.h, tl, (i === 5 && s.drawT < 0.12) || s.won); });
+      if (s.won) text(x, 'あがり！', g.a.cx, g.cy - g.h / 2 - 30, 24, '#ffe07a', 'center', 'middle', '#3a0a2a');
+      else text(x, 'ツモ', g.xs[5], g.cy - g.h / 2 - 12, 10, '#b8f070', 'center', 'middle');
       text(x, 'のこりの山 ' + s.pool.length + 'まい（捨てた牌も山にもどる）', g.a.cx, g.cy + 50, 10, '#d8c8e8', 'center', 'middle');
       text(x, 'ツモ ' + s.moves + '回', g.a.cx, g.a.btn.y + 18, 13, '#ffc2d6', 'center', 'middle');
     },
@@ -1387,15 +1399,13 @@
       var g = this.geo(B), s = T.s;
       if (s.won) return;
       for (var i = 0; i < 6; i++) {
-        var cx = g.x0 + i * g.step;
-        if (Math.abs(px - cx) <= g.step / 2 && Math.abs(py - g.cy) <= g.h / 2 + 30) {   // 牌のたての列ならどこでも反応（テキパキ捨てられるように）
-          var out = s.hand.splice(i, 1)[0];
-          s.pool.push(out);
-          var k = Math.floor(Math.random() * s.pool.length), inn = s.pool.splice(k, 1)[0];
-          s.hand.push(inn); mjSort(s.hand);
-          s.last = s.hand.indexOf(inn); s.lastT = 0; s.moves++;
+        if (Math.abs(px - g.xs[i]) <= g.w / 2 + 2 && Math.abs(py - g.cy) <= g.h / 2 + 30) {   // 牌のたての列ならどこでも反応
+          if (i === 5) s.pool.push(s.tsumo);                                  // ツモ切り：左の5まいはそのまま
+          else { s.pool.push(s.hand.splice(i, 1)[0]); s.hand.push(s.tsumo); mjSort(s.hand); }   // 左から捨てたら、ツモ牌をまぜて理牌
+          s.tsumo = s.pool.splice(Math.floor(Math.random() * s.pool.length), 1)[0];
+          s.drawT = 0; s.moves++;
           api.sfx('tap', 2);
-          if (mjWin(s.hand)) { s.won = true; api.finish(T, 'great', 'あがり！妨害クリア'); }
+          if (mjWin(mjSort(s.hand.concat([s.tsumo])))) { s.won = true; s.winT = 0; api.sfx('bonus'); }   // あがった手を少し見せてから完了
           return;
         }
       }
