@@ -31,7 +31,7 @@
     jamDrain: 0.15,   // 対戦：居座っている妨害タスク1つにつき、ほかの注文の待ち時間がこれだけ速く減る（0.15 = 15%）
     rival: {
       easy: { arrive: [3.6, 6.0], work: [3.8, 5.5], odds: [0.65, 0.25], jamWork: { jamdog: [5, 8], jamdish: [8, 12], mahjong: [6, 10], chuka: [6, 10] } },
-      hard: { arrive: [2.1, 3.8], work: [2.5, 3.8], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], jamdish: [6, 9], mahjong: [4, 7], chuka: [4, 7] }, aim: true, safeLife: 9, losingRare: 1.7 }   // losingRare: 負けているあいだのレアの来やすさ。aim: ショット（＝6ぴき犬さがしを送る）を狙う
+      hard: { arrive: [2.1, 3.8], work: [2.5, 3.8], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], jamdish: [6, 9], mahjong: [4, 7], chuka: [4, 7] }, aim: true, safeLife: 9, losingRare: 2.2, losingWork: 0.92, losingGreat: 0.04 }   // 負けているあいだだけ（画面には出さない）：losingRare レアの来やすさ、losingWork 1品にかかる時間の倍率、losingGreat 大成功の確率の上乗せ。aim: ショット（＝6ぴき犬さがしを送る）を狙う
     },
     seats: 8, maxTasks: 5,                  // 席の数・注文カードのさいだい枚数
     firstOrder: [0.4, 1.4],                 // すわってから最初の注文まで（秒）
@@ -662,7 +662,8 @@
     if (!rv.work && rv.orders.length && pick) {
       var list = [pick];
       if (K.defs[pick.menu].batch) list = list.concat(normal.filter(function (o) { return o !== pick && o.menu === pick.menu; }).slice(0, K.defs[pick.menu].batch - 1));
-      var dur = pick.jam ? rnd(c.jamWork[pick.menu][0], c.jamWork[pick.menu][1]) : rnd(c.work[0], c.work[1]) * (K.defs[pick.menu].party ? 2 : (pick.menu === 'shot' || pick.menu === 'hilo' ? 0.6 : 1));
+      var behind = c.losingRare && rv.score < st.score;   // むずかしめ：負けているあいだは少し手ぎわがよくなる
+      var dur = (behind && c.losingWork ? c.losingWork : 1) * (pick.jam ? rnd(c.jamWork[pick.menu][0], c.jamWork[pick.menu][1]) : rnd(c.work[0], c.work[1]) * (K.defs[pick.menu].party ? 2 : (pick.menu === 'shot' || pick.menu === 'hilo' ? 0.6 : 1)));
       rv.work = { list: list, t: 0, dur: dur };
     }
     if (rv.work) {
@@ -672,7 +673,8 @@
         rv.work = null;
         w.list.forEach(function (o) {
           rv.orders = rv.orders.filter(function (x) { return x !== o; });
-          var r = Math.random(), g = o.jam ? 'great' : (r < c.odds[0] ? 'great' : (r < c.odds[0] + c.odds[1] ? 'good' : 'fail'));
+          var gb = c.losingGreat && rv.score < st.score ? c.losingGreat : 0;
+          var r = Math.random(), g = o.jam ? 'great' : (r < c.odds[0] + gb ? 'great' : (r < c.odds[0] + c.odds[1] ? 'good' : 'fail'));
           grades.push(g);
           rivalScore(rv, o, g);
         });
