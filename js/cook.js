@@ -1352,8 +1352,17 @@
     if (sut === 'm') {
       text(x, ['一', '二', '三'][n - 1], mx, my - 8, 15, INK, 'center', 'middle');
       text(x, '萬', mx, my + 10, 14, '#c0202a', 'center', 'middle');
+    } else if (sut === 's' && n === 1) {
+      // 1索は鳥：緑の羽のひよこ（オリジナル）
+      ellp(x, mx, my + 3, 9, 8, '#ffd84a', INK, 1.2);              // からだ
+      ellp(x, mx + 1, my - 7, 6, 6, '#ffd84a', INK, 1.2);          // あたま
+      x.fillStyle = '#2a9a4a'; x.beginPath(); x.moveTo(mx - 3, my + 1); x.quadraticCurveTo(mx - 13, my - 3, mx - 11, my + 8); x.quadraticCurveTo(mx - 6, my + 6, mx - 3, my + 1); x.fill();   // 緑の羽
+      x.strokeStyle = '#1a5a2a'; x.lineWidth = 1; x.stroke();
+      x.fillStyle = INK; x.beginPath(); x.arc(mx + 3, my - 8, 1.2, 0, Math.PI * 2); x.fill();   // 目
+      x.fillStyle = '#f08a2a'; x.beginPath(); x.moveTo(mx + 6, my - 7); x.lineTo(mx + 10, my - 5.5); x.lineTo(mx + 6, my - 4.5); x.closePath(); x.fill();   // くちばし
+      x.fillStyle = '#f08a2a'; x.fillRect(mx - 3, my + 10, 1.5, 3); x.fillRect(mx + 2, my + 10, 1.5, 3);   // あし
     } else if (sut === 's') {
-      for (var i = 0; i < n; i++) { var sx = mx + (i - (n - 1) / 2) * 8; rr(x, sx - 2.5, my - 13, 5, 26, 2, '#2a9a4a', '#1a5a2a', 1); x.fillStyle = '#1a5a2a'; x.fillRect(sx - 2.5, my - 1, 5, 1.5); }
+      for (var i = 0; i < n; i++) { var sx = mx + (i - (n - 1) / 2) * 8; rr(x, sx - 2.5, my - 13, 5, 26, 2, '#2a9a4a', '#1a5a2a', 1); }
     } else {
       var pos = n === 1 ? [[0, 0]] : (n === 2 ? [[0, -8], [0, 8]] : [[-7, -10], [0, 0], [7, 10]]);
       pos.forEach(function (p) { ellp(x, mx + p[0], my + p[1], 6.5, 6.5, '#2a6ad8', INK, 1); ellp(x, mx + p[0], my + p[1], 3, 3, '#e0242c'); });
