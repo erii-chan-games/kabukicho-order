@@ -23,6 +23,7 @@
     vsParty: { lead: 1, catchup: 0.12 },
     online: { losingRare: 1.3, helpEvery: 3 },   // あいことば対戦：負けているあいだのレアの来やすさ（画面には出さない）。helpEvery：時間切れ何回で内勤さんのベル1こ（どのモードでも）
     jamSkip: { jamdog: 200, jamdish: 200, mahjong: 300 },   // 妨害タスクを「即座に終わらせる」ときに引かれる点数（ベルがあればベルを使ってタダ）   // 対戦：シャンパン・ブランデーの本数差は1本まで。少ない側は少し来やすい
+    chinitsu: 2.5,   // スピード麻雀を清一色であがったときの点数の倍率
     shotJamDish: 0.2,   // ショットで相手に送る妨害のうち、皿洗い20まいになる割合（のこりは6ぴき犬さがし）
     jamDrain: 0.15,   // 対戦：居座っている妨害タスク1つにつき、ほかの注文の待ち時間がこれだけ速く減る（0.15 = 15%）
     rival: {
@@ -432,6 +433,7 @@
     A.pour(false);
     var kind = T.def.rare ? 'rare' : 'normal';
     var base = CFG.score[T.def.scoreKey || kind][grade], bonus = 0, teki = 0, kb = 0, pb = 0;
+    if (T.chinitsu && grade !== 'fail') base = Math.round(base * CFG.chinitsu);   // スピード麻雀の清一色
     if (grade === 'miss' || T.def.jam) { /* はずれてもマイナスなし、てきぱきもそのまま（妨害タスクもてきぱきに関係しない） */ }
     else if (grade !== 'fail') {
       if (T.kosa) kb = CFG.kosaBonus;
@@ -455,6 +457,7 @@
     A.sfx(grade === 'great' ? 'great' : (grade === 'good' ? 'good' : (grade === 'miss' ? 'tap' : 'fail')));
     if (teki) setTimeout(function () { A.sfx('bonus'); }, 180);
     var lines = [];
+    if (T.chinitsu && grade !== 'fail') lines.push('清一色 ×' + CFG.chinitsu);
     if (kb) lines.push('濃いめボーナス +' + kb);
     if (pb) lines.push(T.plus.label + ' +' + pb);
     if (teki) lines.push('てきぱき×' + st.streak.n + ' +' + teki);

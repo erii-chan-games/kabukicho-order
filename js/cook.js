@@ -1392,7 +1392,7 @@
     update: function (T, dt, api) {
       var s = T.s;
       s.drawT += dt;
-      if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow && !s.fin) { s.fin = true; api.finish(T, 'great', 'あがり！妨害クリア'); } }
+      if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow && !s.fin) { s.fin = true; api.finish(T, 'great', T.chinitsu ? '清一色！点数2.5倍' : 'あがり！妨害クリア'); } }
     },
     geo: function (B) {
       var a = areas(B), M = a.M, w = 36, gap = 4, extra = 12, tot = 6 * w + 4 * gap + extra;
@@ -1406,7 +1406,7 @@
         rr(x, g.xs[0] - g.w / 2 - 8, g.cy - g.h / 2 - 16, g.xs[5] - g.xs[0] + g.w + 16, g.h + 24, 10, 'rgba(255,224,122,' + (0.15 + 0.15 * gl) + ')', '#ffe07a', 2);
       }
       tiles.forEach(function (tl, i) { mjTile(x, g.xs[i], g.cy, g.w, g.h, tl, (i === 5 && s.drawT < 0.12) || s.won); });
-      if (s.won) text(x, 'あがり！', g.a.cx, g.cy - g.h / 2 - 30, 24, '#ffe07a', 'center', 'middle', '#3a0a2a');
+      if (s.won) text(x, T.chinitsu ? '清一色！' : 'あがり！', g.a.cx, g.cy - g.h / 2 - 30, 24, T.chinitsu ? '#ff9ad8' : '#ffe07a', 'center', 'middle', '#3a0a2a');
       else text(x, 'ツモ', g.xs[5], g.cy - g.h / 2 - 12, 10, '#b8f070', 'center', 'middle');
       text(x, 'のこりの山 ' + s.pool.length + 'まい（捨てた牌も山にもどる）', g.a.cx, g.cy + 50, 10, '#d8c8e8', 'center', 'middle');
       text(x, 'ツモ ' + s.moves + '回', g.a.cx, g.a.btn.y + 18, 13, '#ffc2d6', 'center', 'middle');
@@ -1421,7 +1421,7 @@
           s.tsumo = s.pool.splice(Math.floor(Math.random() * s.pool.length), 1)[0];
           s.drawT = 0; s.moves++;
           api.sfx('tap', 2);
-          if (mjWin(mjSort(s.hand.concat([s.tsumo])))) { s.won = true; s.winT = 0; api.sfx('bonus'); }   // あがった手を少し見せてから完了
+          if (mjWin(mjSort(s.hand.concat([s.tsumo])))) { s.won = true; s.winT = 0; api.sfx('bonus'); var su = s.tsumo[0]; T.chinitsu = s.hand.every(function (h) { return h[0] === su; }); }   // 清一色（1しゅるいだけ）なら点数2.5倍   // あがった手を少し見せてから完了
           return;
         }
       }
