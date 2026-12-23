@@ -1397,6 +1397,7 @@
     ['テン', 'シン', 'ハン'], ['シュー', 'マイ'], ['エビ', 'シュー', 'マイ'], ['サン', 'ラー', 'タン']
   ];
   var CK_FAKE = ['ハン|チャー|ハン', 'ハン|ラー|メン', 'シン|ラー|メン', 'エビ|ラー|メン'];   // ありそうだけどウチのメニューにないもの
+  var CK_THREE = CK_MENUS.filter(function (m) { return m.length === 3; });
   function ckName(m) { return m.join(''); }
   function ckFind(sel) { var k = sel.join('|'); for (var i = 0; i < CK_MENUS.length; i++) if (CK_MENUS[i].join('|') === k) return CK_MENUS[i]; return null; }
   function ckCount(list) { var c = {}; list.forEach(function (t) { c[t] = (c[t] || 0) + 1; }); return c; }
@@ -1408,8 +1409,7 @@
     for (var tries = 0; tries < 200; tries++) {
       var cards = [], ok = true;
       for (var w = 0; w < want; w++) {
-        var m = CK_MENUS[Math.floor(Math.random() * CK_MENUS.length)];
-        if (m.length === 2 && Math.random() < 0.5) m = CK_MENUS[Math.floor(Math.random() * CK_MENUS.length)];   // 3まいのメニューを少し多めに
+        var m = CK_THREE[Math.floor(Math.random() * CK_THREE.length)];   // 配る時点で、3まいのメニューを2つ必ず入れる
         cards = cards.concat(m);
       }
       var c = ckCount(cards);
