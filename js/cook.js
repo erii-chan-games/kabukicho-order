@@ -1264,7 +1264,14 @@
   // 左と右に7ひきずつ。1しゅるいだけ左右おなじワンちゃんがいる（同じ絵）。どちらかをタップで大成功
   var DOG_SHAPES = ['pointy', 'poodle', 'floppy', 'fold'];
   var DOG_COLS = [['#fbf8f2', '#f0e4d4', '#e8d8c4'], ['#a8602a', '#d8a070', '#7a4018'], ['#3a3034', '#6a5a60', '#1e181a'], ['#e8b050', '#f6d8a0', '#b88028'], ['#9aa0a8', '#d0d4da', '#6a7078']];
+  // シャル・チャチャ（ほんものの2ひき）は、すわった正面の絵で
+  var DOG_LOOKALIKE = [1, 2, 5];   // 白いプードル・白いたれ耳・茶色のプードル：シャルとチャチャに見えるので、犬さがしには出さない
   function drawDog(x, cx, cy, sz, kind) {
+    if (kind === 'shar' || kind === 'chacha') {
+      var img = (kind === 'shar' ? S.sharFront : S.chaFront).sit[0], hh = sz * 1.05, ww = hh * img.width / img.height;
+      x.drawImage(img, cx - ww / 2, cy - hh / 2, ww, hh);
+      return;
+    }
     var sh = DOG_SHAPES[kind % 4], C3 = DOG_COLS[Math.floor(kind / 4)], fur = C3[0], muz = C3[1], ear = C3[2];
     var r = sz / 2;
     x.save(); x.translate(cx, cy);
@@ -1289,7 +1296,9 @@
     name: '犬さがし', icon: 'dogfind',
     how: ['左と右、どちらにもいるワンちゃんが1ぴきだけ', 'そのワンちゃんをタップ！ちがう子だと失敗'], per: 5,
     init: function (T) {
-      var kinds = shuffle(Array.from({ length: DOG_SHAPES.length * DOG_COLS.length }, function (_, i) { return i; })).slice(0, this.per * 2 - 1);
+      var kinds = shuffle(Array.from({ length: DOG_SHAPES.length * DOG_COLS.length }, function (_, i) { return i; }).filter(function (k) { return DOG_LOOKALIKE.indexOf(k) < 0; })).slice(0, this.per * 2 - 1);
+      // たまに（1割）両方にいる子がシャルかチャチャ。見つけるとボーナス。ハズレの子には2ひきは出さない
+      if (Math.random() < C.dogStar.chance) kinds[0] = Math.random() < 0.5 ? 'shar' : 'chacha';
       var common = kinds[0], csz = 0.82 + Math.random() * 0.3, n = this.per;
       function side(list) {
         var slots = shuffle(Array.from({ length: n }, function (_, i) { return i; })), rot = Math.random() * PI * 2;
@@ -1322,7 +1331,7 @@
         s[pr[0]].forEach(function (d) { var p = self.pos(pr[1], g.rad, d), dd = Math.hypot(px - p.x, py - p.y); if (dd < base * d.sz * 0.62 && dd < bd) { bd = dd; best = d; } });
       });
       if (!best) return;
-      if (best.kind === s.common) api.finish(T, 'great', 'みつけた！');
+      if (best.kind === s.common) { if (typeof s.common === 'string') { T.plus = { v: C.dogStar.bonus, label: (s.common === 'shar' ? 'シャル' : 'チャチャ') + 'みつけたボーナス' }; api.sfx('bonus'); } api.finish(T, 'great', typeof s.common === 'string' ? (s.common === 'shar' ? 'シャルみーつけた！' : 'チャチャみーつけた！') : 'みつけた！'); }
       else api.finish(T, 'fail', 'ちがうワンちゃん…');
     },
     up: function () {}
@@ -1339,7 +1348,7 @@
         s[pr[0]].forEach(function (d) { var p = self.pos(pr[1], g.rad, d), dd = Math.hypot(px - p.x, py - p.y); if (dd < base * d.sz * 0.62 && dd < bd) { bd = dd; best = d; } });
       });
       if (!best) return;
-      if (best.kind === s.common) api.finish(T, 'great', '妨害クリア！');
+      if (best.kind === s.common) { if (typeof s.common === 'string') { T.jamScore = C.score.jam.great + C.dogStar.bonus; api.sfx('bonus'); } api.finish(T, 'great', typeof s.common === 'string' ? (s.common === 'shar' ? 'シャルみーつけた！妨害クリア' : 'チャチャみーつけた！妨害クリア') : '妨害クリア！'); }
       else { api.sfx('fail'); api.hint('ちがう子！配りなおし'); this.init(T); }
     }
   });
