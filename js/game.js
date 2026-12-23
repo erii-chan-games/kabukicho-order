@@ -224,7 +224,7 @@
     st.tasks.push(T);
     A.sfx('tap', 0);
     if (def.jam) T.jam = true;
-    addPop(W / 2, CARD_Y + 24, menu === 'dish' ? 'お皿がたまってきた！' : (def.jam ? 'ライバル店から妨害が来た！' : ''), def.jam ? '#ff8aa8' : '#9ae8ff', 12);
+    addPop(W / 2, CARD_Y + 24, menu === 'dish' ? 'お皿がたまってきた！' : (def.jam ? (st.rv && st.rv.remote ? '相手' : 'ライバル店') + 'から妨害が来た！' : ''), def.jam ? '#ff8aa8' : '#9ae8ff', 12);
   }
   // 割りこみの注文（皿洗い・ショット）：カードに空きができたらすぐ入れる
   function processQueue() {
