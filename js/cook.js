@@ -1379,7 +1379,7 @@
     },
     draw: function (x, T, B) {
       var g = this.geo(B), s = T.s;
-      s.hand.forEach(function (t, i) { mjTile(x, g.x0 + i * g.step, g.cy, g.w, g.h, t, s.last === i && s.lastT < 0.25); });
+      s.hand.forEach(function (t, i) { mjTile(x, g.x0 + i * g.step, g.cy, g.w, g.h, t, s.last === i && s.lastT < 0.15); });
       text(x, 'のこりの山 ' + s.pool.length + 'まい（捨てた牌も山にもどる）', g.a.cx, g.cy + 50, 10, '#d8c8e8', 'center', 'middle');
       text(x, 'ツモ ' + s.moves + '回', g.a.cx, g.a.btn.y + 18, 13, '#ffc2d6', 'center', 'middle');
     },
@@ -1388,7 +1388,7 @@
       if (s.won) return;
       for (var i = 0; i < 6; i++) {
         var cx = g.x0 + i * g.step;
-        if (Math.abs(px - cx) <= g.w / 2 + 1 && Math.abs(py - g.cy) <= g.h / 2 + 6) {
+        if (Math.abs(px - cx) <= g.step / 2 && Math.abs(py - g.cy) <= g.h / 2 + 30) {   // 牌のたての列ならどこでも反応（テキパキ捨てられるように）
           var out = s.hand.splice(i, 1)[0];
           s.pool.push(out);
           var k = Math.floor(Math.random() * s.pool.length), inn = s.pool.splice(k, 1)[0];
