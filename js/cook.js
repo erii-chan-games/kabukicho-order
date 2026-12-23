@@ -1160,19 +1160,19 @@
   D.dish = {
     name: '皿洗い', icon: 'dish', staff: true, scoreKey: 'dish',
     how: ['画面をなでてお皿をごしごし（ひとなでで1まい）', '10まい洗ったら完了！（パソコンはクリックでもOK）'],
-    init: function (T) { T.s = { washed: 0, prog: 0, last: null, sp: null, bubbles: [], done: [] }; },
+    init: function (T) { T.s = { n: this.plates || C.dish.plates, washed: 0, prog: 0, last: null, sp: null, bubbles: [], done: [] }; },
     update: function (T, dt, api) {
       var s = T.s;
       s.bubbles = s.bubbles.filter(function (b) { b.t += dt; return b.t < 0.8; });
       s.done = s.done.filter(function (d) { d.t += dt; return d.t < 0.6; });
-      if (s.washed >= C.dish.plates && !s.fin) { s.fin = true; api.finish(T, 'great', 'お皿、きれいになった！'); }
+      if (s.washed >= s.n && !s.fin) { s.fin = true; api.finish(T, 'great', T.def.jam ? '妨害クリア！' : 'お皿、きれいになった！'); }
     },
     geo: function (B) {
       var a = areas(B), M = a.M;
       return { a: a, sink: { x: M.x + 14, y: M.y + 30, w: M.w - 92, h: M.h - 40 }, rack: { x: M.x + M.w - 66, y: M.y + 30, w: 58, h: M.h - 40 } };
     },
     draw: function (x, T, B, t) {
-      var g = this.geo(B), s = T.s, k = g.sink, n = C.dish.plates;
+      var g = this.geo(B), s = T.s, k = g.sink, n = s.n;
       // シンク
       rr(x, k.x - 6, k.y - 6, k.w + 12, k.h + 12, 10, '#b8c0cc', INK, 2.5);
       rr(x, k.x, k.y, k.w, k.h, 6, '#6a8aa8', INK, 1.5);
@@ -1193,7 +1193,8 @@
       s.bubbles.forEach(function (b) { var p = b.t / 0.8; x.globalAlpha = 1 - p; ellp(x, b.x, b.y - p * 14, b.r * (1 + p * 0.5), b.r * (1 + p * 0.5), 'rgba(255,255,255,0.85)', '#c8dcf0', 0.8); x.globalAlpha = 1; });
       // 水切りかご（洗ったお皿）
       var r = g.rack;
-      for (var j = 0; j < s.washed; j++) ellp(x, r.x + 8 + j * 4.6, r.y + r.h - 42, 3, 24, '#ffffff', '#8a9aaa', 1.2);
+      var rs = Math.min(4.6, (r.w - 16) / n);
+      for (var j = 0; j < s.washed; j++) ellp(x, r.x + 8 + j * rs, r.y + r.h - 42, 3, 24, '#ffffff', '#8a9aaa', 1.2);
       rr(x, r.x, r.y + r.h - 30, r.w, 30, 4, 'rgba(216,220,228,0.9)', INK, 2);
       for (var rl = 1; rl < 4; rl++) { x.strokeStyle = '#9aa2ae'; x.lineWidth = 1; x.beginPath(); x.moveTo(r.x + rl * r.w / 4, r.y + r.h - 28); x.lineTo(r.x + rl * r.w / 4, r.y + r.h - 2); x.stroke(); }
       s.done.forEach(function (d) { var p = d.t / 0.6; x.globalAlpha = 1 - p; text(x, 'キュッ', r.x + r.w / 2, r.y + r.h - 78 - p * 12, 11, '#9ae8ff', 'center', 'middle'); x.globalAlpha = 1; });
@@ -1207,12 +1208,13 @@
       // メーター
       var by = g.a.btn.y + 8;
       text(x, '洗ったお皿', B.x + 8, by + 10, 11, '#ffc2d6');
-      for (var q = 0; q < n; q++) ellp(x, B.x + 80 + q * 13, by + 6, 5, 3, q < s.washed ? '#ffffff' : '#4a3a5a', '#8a7a9a', 1);
+      var qs = Math.min(13, (B.w - 92) / n);
+      for (var q = 0; q < n; q++) ellp(x, B.x + 80 + q * qs, by + 6, Math.min(5, qs * 0.42), 3, q < s.washed ? '#ffffff' : '#4a3a5a', '#8a7a9a', 1);
     },
     rub: function (T, px, py, api, B, click) {
       var g = this.geo(B), s = T.s, k = g.sink;
       s.sp = { x: px, y: py };
-      if (s.washed >= C.dish.plates) return;
+      if (s.washed >= s.n) return;
       // 調理画面のどこをなでてもOK。片道ひとなで（stroke ドットくらい）で1まい。逆向きに少しもどったら次のお皿
       var d = 0;
       if (click) s.prog += C.dish.click;
@@ -1234,13 +1236,18 @@
         }
       }
       if ((click || d > 3) && Math.random() < (click ? 1 : d / 30)) s.bubbles.push({ x: px + (Math.random() - 0.5) * 20, y: py, r: 2 + Math.random() * 3, t: 0 });
-      if (s.prog >= 1 && s.washed < C.dish.plates) { s.prog = 0; s.washed++; s.done.push({ t: 0 }); api.sfx('clink'); }
+      if (s.prog >= 1 && s.washed < s.n) { s.prog = 0; s.washed++; s.done.push({ t: 0 }); api.sfx('clink'); }
       s.last = { x: px, y: py };
     },
     down: function (T, px, py, api, B) { T.s.last = null; T.s.dv = null; this.rub(T, px, py, api, B, true); },
     move: function (T, px, py, api, B) { this.rub(T, px, py, api, B, false); },
     up: function (T) { T.s.last = null; T.s.dv = null; }
-  };
+  };  // 妨害：皿洗い20まい（ショットで相手に届く妨害の2割はこれ）
+  D.jamdish = Object.assign(Object.create(D.dish), {
+    name: '妨害：皿洗い', icon: 'dish', jam: true, staff: true, scoreKey: 'jam', plates: 20,
+    how: ['妨害！お皿が20まいもたまった', '画面をなでて1まいずつ。クリアするまで消えないよ']
+  });
+
 
   // ---------------- ボードゲーム：犬さがし ----------------
   // 左と右に7ひきずつ。1しゅるいだけ左右おなじワンちゃんがいる（同じ絵）。どちらかをタップで大成功
