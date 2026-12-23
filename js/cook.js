@@ -1385,6 +1385,7 @@
     ['タン', 'メン'], ['タン', 'タン', 'メン'], ['チャー', 'ハン'], ['エビ', 'チャー', 'ハン'],
     ['テン', 'シン', 'ハン'], ['シュー', 'マイ'], ['エビ', 'シュー', 'マイ'], ['サン', 'ラー', 'タン']
   ];
+  var CK_FAKE = ['ハン|チャー|ハン', 'シン|ラー|メン', 'エビ|ラー|メン'];   // ありそうだけどウチのメニューにないもの
   function ckName(m) { return m.join(''); }
   function ckFind(sel) { var k = sel.join('|'); for (var i = 0; i < CK_MENUS.length; i++) if (CK_MENUS[i].join('|') === k) return CK_MENUS[i]; return null; }
   function ckCount(list) { var c = {}; list.forEach(function (t) { c[t] = (c[t] || 0) + 1; }); return c; }
@@ -1454,7 +1455,7 @@
       // できたメニュー
       var by = g.rects[7].y + g.rects[7].h + 16;
       text(x, 'できた：' + (s.made.length ? s.made.map(function (m) { return ckName(m) + '（' + (m.length === 2 ? 20 : 50) + '）'; }).join('・') : 'まだなし'), g.a.cx, by, 11, '#ffe07a', 'center', 'middle');
-      if (s.bad > 0) text(x, 'そんなメニューはないよ！', g.a.cx, by + 16, 12, '#ff8aa8', 'center', 'middle');
+      if (s.bad > 0) text(x, s.fake ? 'ありそうだけどウチのメニューにないよ！' : 'そんなメニューはないよ！', g.a.cx, by + 16, 12, '#ff8aa8', 'center', 'middle');
       if (s.pop) { var al = 1 - Math.max(0, s.pop.t - 0.8) / 0.4; x.globalAlpha = al; text(x, s.pop.s + '！', g.a.cx, g.M.y + g.M.h / 2 + 6, 22, '#ffe07a', 'center', 'middle', '#3a0a2a'); x.globalAlpha = 1; }
     },
     down: function (T, px, py, api, B) {
@@ -1474,7 +1475,7 @@
             s.sel.forEach(function (j) { s.cards[j].gone = true; });   // 1つ目のメニューの札は場から消す（詰まない配り方なので、のこりで必ず2つ目が作れる）
           }
           s.sel = [];
-        } else if (picked.length >= 3) { s.sel = []; s.bad = 0.7; api.sfx('fail'); }
+        } else if (picked.length >= 3) { s.fake = CK_FAKE.indexOf(picked.join('|')) >= 0; s.sel = []; s.bad = s.fake ? 1.1 : 0.7; api.sfx('fail'); }
         return;
       }
     },
