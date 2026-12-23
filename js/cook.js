@@ -1293,7 +1293,7 @@
       [['L', g.L], ['R', g.R]].forEach(function (pr) {
         var c = pr[1];
         ellp(x, c.cx, c.cy + 3, g.rad, g.rad, 'rgba(0,0,0,0.3)');
-        ellp(x, c.cx, c.cy, g.rad, g.rad, '#fff6fa', '#ff86b4', 3);
+        ellp(x, c.cx, c.cy, g.rad, g.rad, T.def.jam ? '#efe6f4' : '#fff6fa', T.def.jam ? '#6ac02a' : '#ff86b4', 3);
         s[pr[0]].forEach(function (d) { var p = self.pos(c, g.rad, d); drawDog(x, p.x, p.y, base * d.sz, d.kind); });
       });
       text(x, 'おなじ子はどれ？', g.a.cx, g.a.btn.y + 18, 13, '#ffc2d6', 'center', 'middle');

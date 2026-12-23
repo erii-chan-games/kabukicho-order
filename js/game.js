@@ -69,7 +69,7 @@
   var SOURS = { lemon: 1, midori: 1, oolong: 1 };
   var STREAK_GROUP = { oolongtea: 'oolong', greentea: 'midori' };
   var CAT = { cardgame: 'game', hilo: 'game', dogfind: 'game', dish: 'work', shot: 'bonus', jamdog: 'jam', mahjong: 'jam' };
-  var CARD_COL = { normal: ['#fff6fa', '#8a6a9a'], rare: ['#fff0b8', '#c8902a'], game: ['#f0f6ff', '#6a8ac8'], work: ['#eff9f0', '#5a9a6a'], bonus: ['#fff3ea', '#e8803a'], jam: ['#f3ecf0', '#8a2a4a'] };
+  var CARD_COL = { normal: ['#fff6fa', '#8a6a9a'], rare: ['#fff0b8', '#c8902a'], game: ['#f0f6ff', '#6a8ac8'], work: ['#eff9f0', '#5a9a6a'], bonus: ['#fff3ea', '#e8803a'], jam: ['#d9c2ea', '#5aa82a'] };   // 妨害は毒っぽい紫と緑
 
   // ================= 画面 =================
   var W = 270, H = 520;
@@ -862,7 +862,12 @@
       K.sprite(ctx, S.icon[T.def.icon], r.x + r.w / 2 - 15, r.y + 2 + lift, 2);
       text(ctx, SHORT[T.menu], r.x + r.w / 2, r.y + 38 + lift, SHORT[T.menu].length >= 5 ? (SHORT[T.menu].length >= 6 ? 7.5 : 8.5) : 9, '#2a1418', 'center');
       if (T.def.rare) text(ctx, '★', r.x + 7, r.y + 10 + lift, 10, '#c8902a', 'center');
-      if (cat === 'jam') { rr(ctx, r.x + 1, r.y + 1 + lift, 13, 11, 3, '#8a2a4a'); text(ctx, '妨', r.x + 7.5, r.y + 10 + lift, 8, '#ffffff', 'center'); }
+      if (cat === 'jam') {
+        // 毒のしずくがたれる枠
+        ctx.fillStyle = '#5aa82a';
+        [[10, 4], [22, 6], [33, 3], [41, 5]].forEach(function (d, k) { var dl = d[1] + Math.sin(st.t * 3 + k) * 1.5; ctx.fillRect(r.x + d[0], r.y + lift, 2.5, dl); ctx.beginPath(); ctx.arc(r.x + d[0] + 1.25, r.y + lift + dl, 2, 0, Math.PI * 2); ctx.fill(); });
+        rr(ctx, r.x + 1, r.y + 1 + lift, 13, 11, 3, '#6a2a8a'); text(ctx, '妨', r.x + 7.5, r.y + 10 + lift, 8, '#b8f070', 'center');
+      }
       if (cat === 'bonus') { rr(ctx, r.x + 1, r.y + 1 + lift, 13, 11, 3, '#e8642a'); text(ctx, '＋', r.x + 7.5, r.y + 10 + lift, 9, '#ffffff', 'center'); }
       if (T.kosa) { rr(ctx, r.x + r.w - 22, r.y + 1 + lift, 22, 11, 3, '#e0242c'); text(ctx, '濃いめ', r.x + r.w - 11, r.y + 10 + lift, 7, '#ffffff', 'center'); }
       var p = Math.max(0, T.life / T.max);
@@ -910,13 +915,37 @@
     x.beginPath(); x.moveTo(w / 2, top - 8); x.lineTo(w / 2 + 5, top - 2); x.lineTo(w / 2, top + 4); x.lineTo(w / 2 - 5, top - 2); x.closePath(); x.fill();
     return { c: c, w: B.w, h: B.h, k: k };
   }
+  // 妨害タスクの下画面：毒の沼みたいな紫と緑。あわがぷくぷく、上の枠から毒がたれる
+  function drawJamBg(B) {
+    rr(ctx, B.x, B.y, B.w, B.h, 8, '#1e0c26', null, 0);
+    ctx.save(); rr(ctx, B.x, B.y, B.w, B.h, 8, null, null, 0); ctx.clip();
+    var g = ctx.createLinearGradient(0, B.y, 0, B.y + B.h);
+    g.addColorStop(0, 'rgba(90,30,110,0.35)'); g.addColorStop(1, 'rgba(70,150,40,0.32)');
+    ctx.fillStyle = g; ctx.fillRect(B.x, B.y, B.w, B.h);
+    for (var i = 0; i < 14; i++) {
+      var bx = B.x + 10 + ((i * 53) % (B.w - 20)), per = 3 + (i % 5) * 0.6, p = ((st.t / per) + i * 0.37) % 1;
+      var by = B.y + B.h - 6 - p * (B.h - 20), r = 2 + (i % 3) * 1.5;
+      ctx.globalAlpha = 0.25 * (1 - p) + 0.1; ctx.strokeStyle = '#8ae04a'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(bx + Math.sin(st.t * 2 + i) * 3, by, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.18; for (var m = 0; m < 6; m++) text(ctx, '−', B.x + 20 + m * 45, B.y + B.h - 20 - (m % 2) * 30, 18, '#8ae04a', 'center', 'middle');
+    ctx.globalAlpha = 1;
+    // 上からたれる毒
+    ctx.fillStyle = '#5aa82a';
+    for (var d = 0; d < 9; d++) { var dx = B.x + 14 + d * 29, dl = 4 + ((d * 7) % 5) + Math.sin(st.t * 1.6 + d) * 1.5; ctx.fillRect(dx, B.y, 4, dl); ctx.beginPath(); ctx.arc(dx + 2, B.y + dl, 3.2, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+    ctx.setLineDash([7, 4]); rr(ctx, B.x, B.y, B.w, B.h, 8, null, '#7ad83a', 2.5); ctx.setLineDash([]);
+  }
   function drawCook() {
     var B = cookBox();
-    rr(ctx, B.x, B.y, B.w, B.h, 8, '#2e1c3a', null, 0);
-    if (!cookBg || cookBg.w !== B.w || cookBg.h !== B.h || cookBg.k !== R) { try { cookBg = makeCookBg(B); } catch (e) { cookBg = { c: null, w: B.w, h: B.h, k: R }; } }
-    if (cookBg.c) ctx.drawImage(cookBg.c, B.x, B.y, B.w, B.h);
-    rr(ctx, B.x, B.y, B.w, B.h, 8, null, '#ff86b4', 2);
-    var T = selTask();
+    var T = selTask(), jamOn = T && T.def.jam;
+    if (jamOn) drawJamBg(B);
+    else {
+      rr(ctx, B.x, B.y, B.w, B.h, 8, '#2e1c3a', null, 0);
+      if (!cookBg || cookBg.w !== B.w || cookBg.h !== B.h || cookBg.k !== R) { try { cookBg = makeCookBg(B); } catch (e) { cookBg = { c: null, w: B.w, h: B.h, k: R }; } }
+      if (cookBg.c) ctx.drawImage(cookBg.c, B.x, B.y, B.w, B.h);
+      rr(ctx, B.x, B.y, B.w, B.h, 8, null, '#ff86b4', 2);
+    }
     if (st.mode === 'title') {
       text(ctx, 'カードをえらんで、注文をつくろう', B.x + B.w / 2, B.y + B.h / 2, 13, '#d8c8e8', 'center', 'middle');
     } else if (!T) {
