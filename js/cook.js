@@ -1310,6 +1310,99 @@
     up: function () {}
   };
 
+  // ================= 対戦の妨害タスク（時間切れなし・こなすまで居座る） =================
+  // 妨害：6ぴき版の犬さがし。ちがう子をタップすると、配りなおし（失敗にはならない）
+  D.jamdog = Object.assign({}, D.dogfind, {
+    name: '妨害：犬さがし', icon: 'dogfind', jam: true, scoreKey: 'jam', per: 6,
+    how: ['妨害！左右どちらにもいる子をさがそう', 'ちがう子だと配りなおし。クリアするまで消えないよ'],
+    down: function (T, px, py, api, B) {
+      var g = this.geo(B), s = T.s, self = this, best = null, bd = 1e9, base = g.rad * 0.56;
+      [['L', g.L], ['R', g.R]].forEach(function (pr) {
+        s[pr[0]].forEach(function (d) { var p = self.pos(pr[1], g.rad, d), dd = Math.hypot(px - p.x, py - p.y); if (dd < base * d.sz * 0.62 && dd < bd) { bd = dd; best = d; } });
+      });
+      if (!best) return;
+      if (best.kind === s.common) api.finish(T, 'great', '妨害クリア！');
+      else { api.sfx('fail'); api.hint('ちがう子！配りなおし'); this.init(T); }
+    }
+  });
+
+  // 妨害：スピード1人麻雀。1〜3の萬子・索子・筒子だけ（9しゅるい×4まい）。6まいで刻子か順子を2組つくる
+  var MJ_SUITS = ['m', 's', 'p'];
+  function mjSort(h) { return h.sort(function (a, b) { return MJ_SUITS.indexOf(a[0]) - MJ_SUITS.indexOf(b[0]) || a[1] - b[1]; }); }
+  function mjWin(h) {
+    if (!h.length) return true;
+    var a = h[0], rest = h.slice(1);
+    // 刻子
+    var i1 = rest.findIndex(function (t) { return t === a; });
+    if (i1 >= 0) { var r1 = rest.slice(); r1.splice(i1, 1); var i2 = r1.findIndex(function (t) { return t === a; }); if (i2 >= 0) { var r2 = r1.slice(); r2.splice(i2, 1); if (mjWin(r2)) return true; } }
+    // 順子（1・2・3）
+    if (a[1] === '1') {
+      var b = a[0] + '2', c = a[0] + '3', j1 = rest.indexOf(b);
+      if (j1 >= 0) { var q1 = rest.slice(); q1.splice(j1, 1); var j2 = q1.indexOf(c); if (j2 >= 0) { var q2 = q1.slice(); q2.splice(j2, 1); if (mjWin(q2)) return true; } }
+    }
+    return false;
+  }
+  K.mjWin = mjWin;
+  function mjTile(x, cx, cy, w, h, t, lift) {
+    var y = cy - h / 2 - (lift ? 6 : 0);
+    rr(x, cx - w / 2 + 2, y + 3, w, h, 5, 'rgba(0,0,0,0.35)');
+    rr(x, cx - w / 2, y, w, h, 5, '#fffdf4', INK, 2);
+    rr(x, cx - w / 2, y + h - 7, w, 7, 4, '#3a9a6a');
+    var n = +t[1], sut = t[0], mx = cx, my = y + (h - 7) / 2;
+    if (sut === 'm') {
+      text(x, ['一', '二', '三'][n - 1], mx, my - 8, 15, INK, 'center', 'middle');
+      text(x, '萬', mx, my + 10, 14, '#c0202a', 'center', 'middle');
+    } else if (sut === 's') {
+      for (var i = 0; i < n; i++) { var sx = mx + (i - (n - 1) / 2) * 8; rr(x, sx - 2.5, my - 13, 5, 26, 2, '#2a9a4a', '#1a5a2a', 1); x.fillStyle = '#1a5a2a'; x.fillRect(sx - 2.5, my - 1, 5, 1.5); }
+    } else {
+      var pos = n === 1 ? [[0, 0]] : (n === 2 ? [[0, -8], [0, 8]] : [[-7, -10], [0, 0], [7, 10]]);
+      pos.forEach(function (p) { ellp(x, mx + p[0], my + p[1], 6.5, 6.5, '#2a6ad8', INK, 1); ellp(x, mx + p[0], my + p[1], 3, 3, '#e0242c'); });
+    }
+  }
+  D.mahjong = {
+    name: '妨害：スピード麻雀', icon: 'mahjong', jam: true, scoreKey: 'jam',
+    how: ['いらない牌をタップで捨てて、1まいひく', '同じ牌3まいか1・2・3の並びを2組そろえたらクリア'],
+    init: function (T) {
+      var pool = [];
+      MJ_SUITS.forEach(function (su) { for (var n = 1; n <= 3; n++) for (var k = 0; k < 4; k++) pool.push(su + n); });
+      var hand;
+      do {
+        for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), tt = pool[i]; pool[i] = pool[j]; pool[j] = tt; }
+        hand = mjSort(pool.slice(0, 6));
+      } while (mjWin(hand));   // 配った時点で上がっている手は配りなおす
+      T.s = { hand: hand, pool: pool.slice(6), last: -1, lastT: 0, won: false, moves: 0 };
+    },
+    update: function (T, dt) { T.s.lastT += dt; },
+    geo: function (B) {
+      var a = areas(B), M = a.M, w = 38, gap = 4, tot = 6 * w + 5 * gap;
+      return { a: a, w: w, h: 52, x0: a.cx - tot / 2 + w / 2, step: w + gap, cy: M.y + M.h / 2 };
+    },
+    draw: function (x, T, B) {
+      var g = this.geo(B), s = T.s;
+      s.hand.forEach(function (t, i) { mjTile(x, g.x0 + i * g.step, g.cy, g.w, g.h, t, s.last === i && s.lastT < 0.25); });
+      text(x, 'のこりの山 ' + s.pool.length + 'まい（捨てた牌も山にもどる）', g.a.cx, g.cy + 50, 10, '#d8c8e8', 'center', 'middle');
+      text(x, 'ツモ ' + s.moves + '回', g.a.cx, g.a.btn.y + 18, 13, '#ffc2d6', 'center', 'middle');
+    },
+    down: function (T, px, py, api, B) {
+      var g = this.geo(B), s = T.s;
+      if (s.won) return;
+      for (var i = 0; i < 6; i++) {
+        var cx = g.x0 + i * g.step;
+        if (Math.abs(px - cx) <= g.w / 2 + 1 && Math.abs(py - g.cy) <= g.h / 2 + 6) {
+          var out = s.hand.splice(i, 1)[0];
+          s.pool.push(out);
+          var k = Math.floor(Math.random() * s.pool.length), inn = s.pool.splice(k, 1)[0];
+          s.hand.push(inn); mjSort(s.hand);
+          s.last = s.hand.indexOf(inn); s.lastT = 0; s.moves++;
+          api.sfx('tap', 2);
+          if (mjWin(s.hand)) { s.won = true; api.finish(T, 'great', 'あがり！妨害クリア'); }
+          return;
+        }
+      }
+    },
+    up: function () {}
+  };
+
   // 撮ったチェキ（少しのあいだ調理画面の上に出す）
   K.drawPhoto = function (x, B, ph, age) {
     var p = Math.min(1, age / 0.25), fade = age > 1.3 ? 1 - (age - 1.3) / 0.3 : 1;

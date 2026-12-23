@@ -84,3 +84,5 @@ tr.em th, tr.em td { color: #ffe07a; font-size: 20px; }
 .reset-best[data-armed="1"] { color: #ff8a9a; border-color: #ff8a9a; }
 .party-ic { width: 18px; height: 18px; image-rendering: pixelated; vertical-align: middle; margin-left: 1px; }
 #r-party { text-align: right; max-width: 170px; line-height: 0; }
+.vs-title { margin: 8px 0 2px; font-size: 13px; color: #9ae8ff; }
+.diff.vs { background: #3a7ad8; box-shadow: 3px 3px 0 #1a3a7a; font-size: 16px; }
