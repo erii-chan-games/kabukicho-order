@@ -1385,7 +1385,7 @@
     ['タン', 'メン'], ['タン', 'タン', 'メン'], ['チャー', 'ハン'], ['エビ', 'チャー', 'ハン'],
     ['テン', 'シン', 'ハン'], ['シュー', 'マイ'], ['エビ', 'シュー', 'マイ'], ['サン', 'ラー', 'タン']
   ];
-  var CK_FAKE = ['ハン|チャー|ハン', 'シン|ラー|メン', 'エビ|ラー|メン'];   // ありそうだけどウチのメニューにないもの
+  var CK_FAKE = ['ハン|チャー|ハン', 'ハン|ラー|メン', 'シン|ラー|メン', 'エビ|ラー|メン'];   // ありそうだけどウチのメニューにないもの
   function ckName(m) { return m.join(''); }
   function ckFind(sel) { var k = sel.join('|'); for (var i = 0; i < CK_MENUS.length; i++) if (CK_MENUS[i].join('|') === k) return CK_MENUS[i]; return null; }
   function ckCount(list) { var c = {}; list.forEach(function (t) { c[t] = (c[t] || 0) + 1; }); return c; }
