@@ -1427,6 +1427,11 @@
       var s = T.s;
       if (s.pop) { s.pop.t += dt; if (s.pop.t > 1.2) s.pop = null; }
       if (s.bad > 0) s.bad = Math.max(0, s.bad - dt);
+      // 「チャー」「シュー」をえらんだまま止まっていたらツッコミ（えらんだまま、3まい目もえらべる）
+      s.idle = (s.idle || 0) + dt;
+      if (s.tsk > 0) s.tsk = Math.max(0, s.tsk - dt);
+      var cs = s.sel.map(function (i) { return s.cards[i].t; }).join('|');
+      if (cs === 'チャー|シュー' && s.idle >= C.chashuWait && !s.tskDone) { s.tskDone = true; s.tsk = 1.8; api.sfx('pun'); }
       if (s.made.length >= 2) { s.winT += dt; if (s.winT >= 0.9 && !s.fin) { s.fin = true; T.jamScore = s.pts; api.finish(T, 'great', 'メニュー2つ完成！妨害クリア'); } }
     },
     geo: function (B) {
@@ -1455,6 +1460,7 @@
       // できたメニュー
       var by = g.rects[7].y + g.rects[7].h + 16;
       text(x, 'できた：' + (s.made.length ? s.made.map(function (m) { return ckName(m) + '（' + (m.length === 2 ? 20 : 50) + '）'; }).join('・') : 'まだなし'), g.a.cx, by, 11, '#ffe07a', 'center', 'middle');
+      if (s.tsk > 0 && !s.bad) text(x, 'ウチはチャーシューだけでは出してないよ！', g.a.cx, by + 16, 12, '#ffb070', 'center', 'middle');
       if (s.bad > 0) text(x, s.fake ? 'ありそうだけどウチのメニューにないよ！' : 'そんなメニューはないよ！', g.a.cx, by + 16, 12, '#ff8aa8', 'center', 'middle');
       if (s.pop) { var al = 1 - Math.max(0, s.pop.t - 0.8) / 0.4; x.globalAlpha = al; text(x, s.pop.s + '！', g.a.cx, g.M.y + g.M.h / 2 + 6, 22, '#ffe07a', 'center', 'middle', '#3a0a2a'); x.globalAlpha = 1; }
     },
@@ -1465,8 +1471,8 @@
         var r = g.rects[i];
         if (s.cards[i].gone || !hit({ x: r.x - 2, y: r.y - 6, w: r.w + 4, h: r.h + 8 }, px, py)) continue;
         var k = s.sel.indexOf(i);
-        if (k >= 0) { if (k === s.sel.length - 1) { s.sel.pop(); api.sfx('tap', 0); } return; }   // さいごにえらんだ札をもう一度タップで取り消し
-        s.sel.push(i); api.sfx('tap', 2);
+        if (k >= 0) { if (k === s.sel.length - 1) { s.sel.pop(); api.sfx('tap', 0); s.idle = 0; s.tskDone = false; s.tsk = 0; } return; }   // さいごにえらんだ札をもう一度タップで取り消し
+        s.sel.push(i); api.sfx('tap', 2); s.idle = 0; s.tskDone = false; s.tsk = 0;
         var picked = s.sel.map(function (j) { return s.cards[j].t; }), m = ckFind(picked);
         // 2まいのメニューは2まい目で、それ以外は3まい目で判定
         if (m && (m.length === picked.length)) {
