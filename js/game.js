@@ -540,6 +540,8 @@
     var gate = partyGate(rv.partyN, st.partyN);
     var pOn = rv.orders.some(function (o) { return !o.jam && K.defs[o.menu].party; });
     if (rv.force) { rv.force = false; if (!pOn && gate !== 'block') return pickParty(); }
+    rv.picks = (rv.picks || 0) + 1;
+    if (rv.picks <= CFG.otoshiFirst) return 'otoshi';   // こちらと同じく、開店から最初の3人ぶんはお通し
     if (Math.random() < 0.22) return 'otoshi';   // お客さんの最初のお通しのぶん
     var on = rv.orders.filter(function (o) { return !o.jam && K.defs[o.menu].rare; }).map(function (o) { return o.menu; });
     if (gate === 'behind' && !pOn && on.length < CFG.maxRare && st.elapsed > CFG.rareFrom && Math.random() < CFG.vsParty.catchup) return pickParty();
