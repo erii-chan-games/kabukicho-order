@@ -260,8 +260,8 @@
       st.queue.splice(i, 1); i--;
     }
   }
-  // ショットの条件：華金は同じメニュー3れんぞくごと・3こ同時、平日（shotN）は2れんぞく目から毎回・2こ以上同時
-  function streakShot(n) { return st.M && st.M.shotN ? n >= st.M.shotN : n % CFG.shotEvery === 0; }
+  // ショットの条件：華金は同じメニュー3れんぞく目から毎回・3こ同時、平日（shotN）は2れんぞく目から毎回・2こ以上同時
+  function streakShot(n) { return n >= ((st.M && st.M.shotN) || CFG.shotEvery); }   // 華金も3れんぞく目から先は出すたびに毎回
   function batchShotN() { return (st.M && st.M.shotN) || CFG.shotEvery; }
   function queueShot(cands) {
     if (st.lastShotT === st.t) return;   // 同じしゅんかんに2つは積まない
