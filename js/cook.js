@@ -1436,6 +1436,19 @@
     var first = CK_MENUS.filter(function (m) { return ckCan(m, cards); });
     return first.length > 0 && first.every(function (m) { var r = ckRest(cards, m); return CK_MENUS.some(function (m2) { return ckCan(m2, r); }); });
   }
+  // 中華カードの札の文字：丸ゴシックの太字に、同じ色の太いふちを重ねて「ポップな極太」に（端末に太い書体がなくても太く見える）
+  var CK_FONT = '"Hiragino Maru Gothic ProN","Hiragino Sans","Arial Rounded MT Bold","Noto Sans JP","Yu Gothic","IPAGothic",sans-serif';
+  function ckLabel(x, s, cx, cy, size, maxW, ring) {
+    x.save();
+    x.font = 'bold ' + size + 'px ' + CK_FONT;
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    var w = x.measureText(s).width, k = w > maxW ? maxW / w : 1;   // 札からはみ出すときは横だけちぢめる
+    x.translate(cx, cy + 1); x.scale(k, 1);
+    x.lineWidth = size * 0.42; x.strokeStyle = '#ffffff'; x.strokeText(s, 0, 0);                 // いちばん外の白ふち
+    x.lineWidth = size * 0.2; x.strokeStyle = ring || '#7a0a12'; x.strokeText(s, 0, 0);          // こい色のふちで太く
+    x.fillStyle = '#e8283a'; x.fillText(s, 0, 0);
+    x.restore();
+  }
   D.chuka = {
     name: '妨害：中華カード', icon: 'chuka', jam: true, staff: true, scoreKey: 'jam',
     how: ['カードを順番にえらんでメニューを2つ作る', '2まいのメニューは20点、3まいは50点'],
@@ -1475,7 +1488,7 @@
         rr(x, r.x + 2, r.y + 3, r.w, r.h, 6, 'rgba(0,0,0,0.35)');
         rr(x, r.x + shake, r.y - (on ? 4 : 0), r.w, r.h, 6, on ? (round === 0 ? '#ffe0ee' : '#e0f0ff') : '#fff6e4', on ? selCol : '#b8302a', on ? 3 : 2);
         rr(x, r.x + 4 + shake, r.y + 4 - (on ? 4 : 0), r.w - 8, r.h - 8, 4, null, on ? selCol : '#e0a030', 1);   // 内がわの細い金のふち
-        text(x, c.t, r.x + r.w / 2 + shake, r.y + r.h / 2 - (on ? 4 : 0), c.t.length >= 3 ? 13 : 16, '#8a1a1a', 'center', 'middle');
+        ckLabel(x, c.t, r.x + r.w / 2 + shake, r.y + r.h / 2 - (on ? 4 : 0), c.t.length >= 3 ? 15 : 19, r.w - 10, on ? selCol : null);
         if (on) { ellp(x, r.x + r.w - 7 + shake, r.y + 3 - 4, 6, 6, selCol, '#ffffff', 1); text(x, String(k + 1), r.x + r.w - 7 + shake, r.y + 3 - 4, 9, '#ffffff', 'center', 'middle'); }
       });
       // できたメニュー
