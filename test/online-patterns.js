@@ -86,11 +86,13 @@ function alive() { return listeners.filter((L) => !L.dead && L.kind === 'child')
   await join(P, 'えりいちゃん'); await join(Q, 'えりいちゃん'); P.els['net-mj'].style.display !== 'none' && 0;
   await startMatch(P, [P, Q]);
   { const evN = () => Object.values((store.rooms[Object.keys(store.rooms).find((r) => store.rooms[r].players && store.rooms[r].players.auid)] || {}).events || {}).filter((e) => e.type === 'jam' && e.from === 'auid' && e.menu === 'mahjong').length;
+    const evAll = () => Object.values((store.rooms[Object.keys(store.rooms).find((r) => store.rooms[r].players && store.rooms[r].players.auid)] || {}).events || {}).filter((e) => e.type === 'jam' && e.from === 'auid').length; const a0 = evAll();
     const e0 = evN(), b0 = Q.st.queue.concat(Q.st.tasks).filter((t) => t.menu === 'mahjong').length;
     P.G.netJam('mahjong'); const real = P.M.random; let first = true; P.M.random = () => (first ? (first = false, 0) : real());
     for (let f = 0; f < 3; f++) P.G.step(1 / 60);   // 枠が空いていれば麻雀のカードになり、配った時点で天和
     P.M.random = real; await play([P, Q], 3); await wait(8);
     const mjT = P.st.tasks.find((t) => t.menu === 'mahjong'); 
+    ok('天和：Aから飛ぶ妨害は麻雀1つだけ（ショットの妨害なし）', evAll() - a0 === 1, 'all jams ' + (evAll() - a0));
     ok('天和の送り返し：Aの天和で麻雀の合図は1つ・Bに麻雀1つ', evN() - e0 === 1 && Q.st.queue.concat(Q.st.tasks).filter((t) => t.menu === 'mahjong').length - b0 === 1, 'events ' + (evN() - e0) + ' B got ' + (Q.st.queue.concat(Q.st.tasks).filter((t) => t.menu === 'mahjong').length - b0));
   }
   P.els['to-title'].fire('click'); Q.els['to-title'].fire('click'); await wait(6);

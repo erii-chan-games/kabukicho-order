@@ -444,7 +444,7 @@
     hint: function (s) { st.hint = { s: s, t: 0 }; A.sfx('tap', -12); },
     photo: function (ph) { st.photo = { ph: ph, t: 0 }; },
     shot: function (T) { queueShot([T.cust]); },
-    forceShot: function () { st.queue.push({ menu: 'shot', cands: [] }); sendJam(shotJam()); },
+    forceShot: function () { st.queue.push({ menu: 'shot', cands: [] }); },   // 天和のショット：点はふつうのショットと同じ。相手への妨害はなし（送るのは送り返しのスピード麻雀だけ）
     // 天和：スピード麻雀を相手に送り返す（CPU戦・あいことば対戦のときだけ。ひとり営業は送り先がない）
     tenhoReturn: function () { if (!st.rv || st.mode !== 'play') return false; sendJam('mahjong'); addPop(W / 2, SHOP_Y + 50, 'スピード麻雀を送り返した！', '#ffd040', 12); return true; },
     vs: function () { return !!st.rv; }   // 天和：上限や同じしゅんかんのしばりなしでショットを1つ追加（対戦中は相手に妨害も飛ぶ）   // ハイローのジョーカー：ふだんのショットと同じ（対戦中は相手に妨害も飛ぶ）
@@ -608,7 +608,7 @@
       if (o.menu === 'mahjong' && !rv.remote && Math.random() < CFG.tenho.chance) {
         gain = Math.round(gain * CFG.tenho.mult);
         rivalPop('ライバル店が天和！', '#ffd040');
-        rivalShot(rv); getJam('mahjong'); addPop(W / 2, SHOP_Y + 50, 'ライバル店の天和！麻雀が送り返された', '#ffd040', 12);
+        rivalAdd(rv, 'shot'); getJam('mahjong');   // ショットの妨害はなし。送ってくるのは麻雀1つだけ addPop(W / 2, SHOP_Y + 50, 'ライバル店の天和！麻雀が送り返された', '#ffd040', 12);
       }
       rv.score += gain; return;
     }
