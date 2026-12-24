@@ -102,3 +102,4 @@ tr.em th, tr.em td { color: #ffe07a; font-size: 20px; }
 .menu.jams { grid-template-columns: 1fr 1fr; margin-top: -4px; }
 .diff.wide.mj { font-size: 14px; padding: 6px; border-color: #7ac040; color: #b8f070; background: #1e2a1a; }
 .diff.wide.mj.sel { background: #3a6a1a; color: #ffffff; border-color: #d8ff9a; }
+.multi-badge { background: #ffe07a; color: #3a0a2a; font-weight: bold; font-size: 13px; border-radius: 6px; padding: 4px 8px; margin: 0 0 6px; text-align: center; box-shadow: 2px 2px 0 #a0105a; }

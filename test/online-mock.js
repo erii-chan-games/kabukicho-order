@@ -62,7 +62,7 @@ function makePage(name, seed) {
   const intervals = [];
   const mock = mkFb(name);
   const win = { innerWidth: 390, innerHeight: 844, devicePixelRatio: 1, localStorage: (() => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; }, _m: m }; })(), addEventListener: noop, requestAnimationFrame: noop, AudioContext: null, location: { search: process.env.SEARCH != null ? process.env.SEARCH : '' }, __NET_MOCK__: async () => { loads[name] = (loads[name] || 0) + 1; return mock.fb; } };
-  const doc = { getElementById: (id) => els[id], createElement: () => mkCanvas(), documentElement: { style: { setProperty: noop } }, addEventListener: noop, hidden: false };
+  const doc = { getElementById: (id) => els[id], querySelector: () => null, createElement: () => mkCanvas(), documentElement: { style: { setProperty: noop } }, addEventListener: noop, hidden: false };
   win.document = doc;
   let s0 = seed; const rand = () => (s0 = (s0 * 16807) % 2147483647) / 2147483647;
   const M = Object.create(Math); M.random = rand;

@@ -13,6 +13,11 @@ const firebaseConfig = {
   appId: '1:334651187004:web:448a414704235e84fc0839'
 };
 const SYNC_MS = 400;   // 自分のようすを書く間かく
+// 3〜4人まで遊べる試し版：アドレスに ?multi があるときだけ。部屋も2人版とは別（同じあいことばでも2人版の部屋とはまざらない）
+const MULTI = /(^|[?&])multi(=|&|$)/.test(location.search.slice(1));
+const MAX = MULTI ? 4 : 2;
+const LABELS = ['A', 'B', 'C'];
+let parts = null, gone = new Set(), freshJoin = false;   // parts：いまの試合に出ている人（自分もふくむ）、gone：試合のとちゅうで抜けた人
 let fb = null, me = null, room = null, offs = [], offset = 0;
 let joining = false, joinGen = 0;   // 「入る」の二度押しで監視が2つ付かないように
 const seenEv = new Set();   // 同じ合図を2回読まない
@@ -35,7 +40,7 @@ async function load() {
   return fb;
 }
 async function roomName(word) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lilly-roserium:' + word.trim()));
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode((MULTI ? 'lilly-roserium-4:' : 'lilly-roserium:') + word.trim()));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');   // 64けたの16進
 }
 const why = (e) => String((e && (e.code || e.message)) || e);
@@ -54,7 +59,44 @@ function startSync() {
   }, SYNC_MS);
 }
 function stopSync() { if (timer) { clearInterval(timer); timer = null; } }
+function refreshLobbyMulti() {
+  const ids = Object.keys(players);
+  const order = ids.slice().sort((a, b) => ((players[a].at || 0) - (players[b].at || 0)) || (a < b ? -1 : 1));
+  const others = order.filter((k) => k !== me);
+  host = order[0] === me;
+  if (!room) return;
+  // 入ったばかりのときだけ：満員か、試合中なら入れない
+  if (freshJoin && players[me]) {
+    freshJoin = false;
+    const busy = others.some((k) => players[k].st && (players[k].st.md === 'play' || players[k].st.md === 'count'));
+    if (order.indexOf(me) >= MAX || busy) {
+      const msg = busy ? 'いま試合中です。終わってから入ってください' : '満員です（4人まで）。別のあいことばで入ってください';
+      leave().then(() => { status(msg); }); return;
+    }
+  }
+  // 試合中：抜けた人を知らせる
+  if (parts && match) {
+    parts.filter((k) => k !== me && !players[k] && !gone.has(k)).forEach((k) => { gone.add(k); const g = G(); if (g && g.netLeftOne) g.netLeftOne(k); });
+    const map = {}; parts.forEach((k) => { if (k !== me && players[k] && players[k].m === match && players[k].st) map[k] = players[k].st; });
+    const g = G(); if (g && g.netPeers) g.netPeers(map);
+    if (parts.every((k) => k === me || gone.has(k)) && !inGame()) { match = null; parts = null; }
+  }
+  const room4 = order.slice(0, MAX), n = room4.length, enough = n >= 2;
+  if (others.length && !match) log('');
+  $('net-host').style.display = host && enough ? '' : 'none';
+  $('net-start').style.display = host ? '' : 'none';
+  $('net-start').disabled = !(host && enough);
+  if (!enough) { status('入りました。ほかの人を待っています…（2〜4人で遊べます）'); $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-mj').style.display = 'none'; return; }
+  status('つながった！');
+  $('net-peer').textContent = 'いま部屋に ' + n + '人（4人まで）';
+  $('net-mj').style.display = host ? '' : 'none';
+  $('net-mj').textContent = '麻雀大好きモード：' + (mjLove ? 'オン' : 'オフ');
+  $('net-mj').classList[mjLove ? 'add' : 'remove']('sel');
+  if (host) $('net-mode').textContent = n + '人・' + (mode === 'onEasy' ? '平日（2分半）' : '華金（3分）') + (mjLove ? '・麻雀大好きモード' : '') + 'で「はじめる」を押してください';
+  else $('net-mode').textContent = '部屋を作った人が「はじめる」を押すのを待っています' + (players[order[0]] && players[order[0]].mj ? '（麻雀大好きモード）' : '');
+}
 function refreshLobby() {
+  if (MULTI) return refreshLobbyMulti();
   const ids = Object.keys(players);
   const others = ids.filter((k) => k !== me);
   // ホスト＝いちばん先に入った人（同時なら番号の小さいほう）
@@ -93,6 +135,11 @@ function onEvent(snap) {
   if (!ev.at || ev.at < cutoff) return;   // 入る前の合図は読まない
   if (ev.type === 'start') {
     if (ev.mode !== 'onEasy' && ev.mode !== 'onBusy') return;
+    if (MULTI) {   // 試合に出る人の名簿に自分がいなければ見送る
+      if (!Array.isArray(ev.ps) || ev.ps.indexOf(me) < 0) return;
+      const ps = ev.ps.slice(0, MAX); parts = ps; gone = new Set();
+      const g0 = G(); if (g0) g0.netMulti = ps.filter((k) => k !== me).map((k, i) => ({ id: k, label: LABELS[i] }));
+    }
     match = ev.id; log('');
     $('net').style.display = 'none';
     const g = G(); if (!g) return;
@@ -103,7 +150,10 @@ function onEvent(snap) {
     return;
   }
   if (ev.from === me) return;
-  if (ev.type === 'jam' && ev.m === match) { const g = G(); if (g && g.netJam) g.netJam(ev.menu); return; }
+  if (ev.type === 'jam' && ev.m === match) {
+    if (MULTI && ev.to !== me) return;   // 3〜4人：あて先が自分のときだけ受けとる（ほかの人あての妨害は見送る）
+    const g = G(); if (g && g.netJam) g.netJam(ev.menu); return;
+  }
 }
 async function leave(inJoin) {
   joinGen++; if (!inJoin) joining = false;
@@ -111,7 +161,8 @@ async function leave(inJoin) {
   seenEv.clear();
   offs.forEach((f) => { try { f(); } catch (e) {} }); offs = [];
   if (fb && room && me) { try { await fb.D.remove(R(`players/${me}`)); } catch (e) {} }
-  room = null; match = null; peer = null; players = {}; host = false; peerSeen = false;
+  room = null; match = null; peer = null; players = {}; host = false; peerSeen = false; parts = null; gone = new Set(); freshJoin = false;
+  { const g = G(); if (g) g.netMulti = null; }
   mjLove = false; $('net-mj').style.display = 'none';
   $('net-start').disabled = true; $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-host').style.display = 'none';
 }
@@ -147,6 +198,7 @@ async function join() {
     const myRef = R(`players/${me}`);
     await D.onDisconnect(myRef).remove();
     if (gen !== joinGen) return;
+    freshJoin = MULTI;
     await D.set(myRef, { on: true, at: D.serverTimestamp() });
     if (gen !== joinGen) { D.remove(myRef).catch(() => {}); return; }   // 入ったとたんに「もどる」：すぐ抜ける
     status('入りました。相手を待っています…');
@@ -154,6 +206,13 @@ async function join() {
     offs.push(D.onChildAdded(R('events'), onEvent, (e) => log('合図を読めませんでした：' + why(e))));
   } catch (e) { if (gen === joinGen) status('つなげませんでした：' + why(e)); }
   finally { if (gen === joinGen) joining = false; }
+}
+// 試し版の目じるし：タイトルのいちばん上と入口のボタンに「4人まで」を出す
+if (MULTI) {
+  const box = document.querySelector('#title .box');
+  if (box) { const b = document.createElement('div'); b.className = 'multi-badge'; b.textContent = '4人対戦の試し版（あいことば対戦は2〜4人）'; box.insertBefore(b, box.firstChild); }
+  const bt = $('btn-net'); if (bt) bt.innerHTML = 'あいことば対戦（4人まで）<span class="sub2">2〜4人で同じあいことばを入れて対戦</span>';
+  const h = document.querySelector('#net .net-help'); if (h) h.textContent = '2〜4台で同じあいことばを入れると、同じ部屋で対戦できます。';
 }
 // game.js から呼ばれるところ
 function hook() {
@@ -182,6 +241,13 @@ $('net-word').addEventListener('keydown', (e) => {
 $('net-easy').addEventListener('click', () => setMode('onEasy'));
 $('net-busy').addEventListener('click', () => setMode('onBusy'));
 $('net-start').addEventListener('click', () => {
+  if (MULTI) {
+    if (!host) return;
+    const ids = Object.keys(players).sort((a, b) => ((players[a].at || 0) - (players[b].at || 0)) || (a < b ? -1 : 1)).slice(0, MAX);
+    if (ids.length < 2) return;
+    send({ type: 'start', mode: mode, mj: mjLove, id: Math.random().toString(36).slice(2, 10), ps: ids });
+    return;
+  }
   if (!host || !peer) return;
   send({ type: 'start', mode: mode, mj: mjLove, id: Math.random().toString(36).slice(2, 10) });
 });

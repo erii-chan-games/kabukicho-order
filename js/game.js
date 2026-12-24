@@ -175,8 +175,10 @@
   // 'block' = もう1本多いので出さない、'behind' = 少ないので少し来やすく、'' = ふつう
   function partyGate(mine, other) {
     if (!st.rv) return '';
+    // 3〜4人のあいことば対戦：いちばん少ない人より1本多ければ出さない、いちばん多い人より少なければ少し来やすく（全員の差が1本までにそろう）
+    var hi = st.multi && st.rv.partyMax != null ? st.rv.partyMax : other;
     if (mine >= other + CFG.vsParty.lead) return 'block';
-    return mine < other ? 'behind' : '';
+    return mine < hi ? 'behind' : '';
   }
   function pickParty() { return Math.random() < CFG.champRescue.brandy ? 'brandy' : 'champ'; }
   function pickMenu() {
@@ -550,8 +552,12 @@
   var RIVAL_ICON = { chacha: 'bulldog', shar: 'tosa' };
   function rivalInit() {
     var vs = st.M.vs;
+    st.multi = false; st.peers = null;
     if (st.M.online) {   // あいことば対戦：相手のようすはネットから届く（ここでは動かさない）
       st.rv = { remote: true, orders: [], work: null, score: 0, stats: { jam: 0 }, party: 0, partyN: 0, sent: { jamdog: 0, mahjong: 0 }, pops: [], streak: { menu: null, n: 0 } };
+      // 3〜4人まで遊べる版（?multi）：相手ごとのようす。st.rv は「いちばん強い相手」のまとめとして使う
+      st.multi = !!(G.netMulti && G.netMulti.length);
+      st.peers = st.multi ? G.netMulti.map(function (p) { return { id: p.id, label: p.label, sc: 0, pn: 0, pa: 0, jm: 0, left: false }; }) : null;
       return;
     }
     st.rv = vs ? { cfg: CFG.rival[vs], orders: [], work: null, arriveT: 1.5, score: 0, stats: { great: 0, good: 0, fail: 0, expire: 0, jam: 0 }, streak: { menu: null, n: 0 }, sent: { jamdog: 0, mahjong: 0 }, party: 0, partyN: 0, lastChampAt: -999, rescueIdx: 0, force: false, pops: [], uid: 1 } : null;
@@ -589,6 +595,13 @@
   function sendJam(menu) {
     var rv = st.rv; if (!rv || st.mode !== 'play') return;
     if (st.mjLove) menu = 'mahjong';
+    if (rv.remote && st.multi) {   // 3〜4人：自分以外のだれか1人（抜けた人はのぞく）に送る。あて先は送る側で決めて合図に入れる
+      var act = st.peers.filter(function (p) { return !p.left; });
+      if (!act.length) return;
+      var to = act[Math.floor(Math.random() * act.length)];
+      if (G.net && G.net.send) G.net.send({ type: 'jam', menu: menu, to: to.id });
+      rivalPop('ライバル店' + to.label + 'に妨害！', '#ffe07a'); return;
+    }
     if (rv.remote) { if (G.net && G.net.send) G.net.send({ type: 'jam', menu: menu }); rivalPop('妨害を送った！', '#ffe07a'); return; }
     rivalAdd(rv, menu, true);
     rivalPop('妨害を送った！', '#ffe07a');
@@ -718,6 +731,18 @@
     var y = SHOP_Y, h = 22;
     ctx.fillStyle = 'rgba(22,12,34,0.86)'; ctx.fillRect(0, y, W, h);
     ctx.fillStyle = '#5ab0e0'; ctx.fillRect(0, y + h - 1, W, 1);
+    if (st.multi) {   // 3〜4人：上の帯は相手のスコアだけ
+      var n = st.peers.length, cw = (W - 8) / Math.max(1, n);
+      st.peers.forEach(function (p, i) {
+        var x0 = 4 + i * cw;
+        if (i) { ctx.fillStyle = 'rgba(90,176,224,0.35)'; ctx.fillRect(x0 - 2, y + 3, 1, h - 6); }
+        text(ctx, 'ライバル店' + p.label + (p.left ? '（退出）' : ''), x0 + 2, y + 9, 8, p.left ? '#8a8098' : '#9ae8ff');
+        text(ctx, String(p.sc), x0 + 2, y + 19, 11, p.left ? '#8a8098' : '#ffffff');
+        if (p.pa) text(ctx, '×' + p.pa, x0 + cw - 6, y + 19, 8, '#ffe07a', 'right');   // シャンパン・ブランデーの本数
+      });
+      rv.pops.forEach(function (p) { ctx.globalAlpha = 1 - Math.max(0, p.t - 1.1) / 0.5; text(ctx, p.s, W - 4, y + h + 10, 9, p.col, 'right', 'alphabetic', '#1a0a20'); ctx.globalAlpha = 1; });   // 帯の下に出す
+      return;
+    }
     // ミニ店（青いひさしのお店）
     var sx = 5, sy = y + 3;
     ctx.fillStyle = '#e8dcc8'; ctx.fillRect(sx, sy + 5, 16, 11);
@@ -1181,6 +1206,18 @@
     }
     $('r-score').textContent = st.score;
     var big = !vs && st.score >= BIG_DAY;
+    if (st.M.online && st.multi) {   // 3〜4人：順位とスコア
+      var rows = [{ me: true, label: 'あなた', sc: st.score }].concat(st.peers.map(function (p) { return { label: 'ライバル店' + p.label + (p.left ? '（退出）' : ''), sc: p.sc, left: p.left }; }));
+      var ranked = rows.filter(function (r) { return !r.left; }).sort(function (a, b) { return b.sc - a.sc; });
+      var myRank = 1 + ranked.filter(function (r) { return r.sc > st.score; }).length;
+      var tie = ranked.filter(function (r) { return r.sc === st.score; }).length > 1;
+      if (st.oppLeft) { $('r-comment').textContent = 'みんな退出しました'; $('r-comment').className = 'comment'; }
+      else { $('r-comment').textContent = myRank + '位' + (tie ? '（同点）' : '') + (myRank === 1 ? '！' : ''); $('r-comment').className = myRank === 1 ? 'comment big' : 'comment'; }
+      $('r-best').textContent = rows.slice().sort(function (a, b) { return (a.left ? 1 : 0) - (b.left ? 1 : 0) || b.sc - a.sc; }).map(function (r) { return r.label + ' ' + r.sc + '点'; }).join('・');
+      if (myRank === 1 && !st.oppLeft) setTimeout(function () { A.sfx('applause', 2); }, 400);
+      hide('hud'); show('result');
+      return;
+    }
     if (st.M.online) {
       var os = st.rv ? st.rv.score : 0, od = st.score - os;
       if (st.oppLeft) { $('r-comment').textContent = '相手が退出しました'; $('r-comment').className = 'comment'; }
@@ -1255,6 +1292,23 @@
     var rv = st.rv; if (!rv || !rv.remote || !p) return;
     rv.score = +p.sc || 0; rv.partyN = +p.pn || 0; rv.party = +p.pa || 0; rv.stats.jam = +p.jm || 0;
     rv.orders = (p.od || []).filter(function (o) { return o && K.defs[o[0]]; }).map(function (o, i) { return { id: i, menu: o[0], jam: !!o[1], life: +o[2] || 0, max: 1 }; });
+  };
+  // 3〜4人：相手みんなのようすが届いた（id → 自分のようす）
+  G.netPeers = function (map) {
+    if (!st.multi || !st.rv) return;
+    st.peers.forEach(function (p) { var q = map[p.id]; if (q) { p.sc = +q.sc || 0; p.pn = +q.pn || 0; p.pa = +q.pa || 0; p.jm = +q.jm || 0; } });
+    var act = st.peers.filter(function (p) { return !p.left; }), all = act.length ? act : st.peers;
+    st.rv.score = Math.max.apply(null, all.map(function (p) { return p.sc; }));   // 負けているか＝いちばん点の高い相手より下か（運の補正に使う。画面には出さない）
+    st.rv.partyN = Math.min.apply(null, all.map(function (p) { return p.pn; }));
+    st.rv.partyMax = Math.max.apply(null, all.map(function (p) { return p.pn; }));
+    st.rv.stats.jam = 0;
+  };
+  // 3〜4人：だれか1人が抜けた。のこりが自分だけになったら終わり
+  G.netLeftOne = function (id) {
+    if (!st.multi) return;
+    var p = st.peers.filter(function (q) { return q.id === id; })[0]; if (!p || p.left) return;
+    p.left = true; rivalPop('ライバル店' + p.label + 'が退出', '#ff8aa8');
+    if (!st.peers.some(function (q) { return !q.left; }) && (st.mode === 'play' || st.mode === 'count')) { st.oppLeft = true; if (st.mode === 'count') st.mode = 'play'; endGame(); }
   };
   // 相手から妨害が届いた
   G.netJam = function (menu) { if (st.mode === 'play' && st.M.online && (menu === 'jamdog' || menu === 'jamdish' || menu === 'mahjong' || menu === 'chuka')) getJam(st.mjLove ? 'mahjong' : menu); };
