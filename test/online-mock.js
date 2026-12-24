@@ -22,6 +22,7 @@ function fire(L) {
 }
 let pushN = 0;
 const denied = [];
+const loads = {};   // にせ Firebase を読みこんだ回数（「入る」を押すまでは0のはず）
 function check(uid, p, v) {
   const m = /^rooms\/([^/]+)\/(players|events)\/([^/]+)/.exec(p);
   if (!m || !/^[a-f0-9]{16,64}$/.test(m[1])) return 'PERMISSION_DENIED (path)';
@@ -60,7 +61,7 @@ function makePage(name, seed) {
   html.replace(/<(\w+)[^>]*id="([^"]+)"[^>]*>/g, (m, tag, id) => { els[id] = mkEl(tag, id); const c = /class="([^"]+)"/.exec(m); if (c) c[1].split(' ').forEach((k) => els[id].classList.add(k)); const st = /style="display:none/.exec(m); if (st) els[id].style.display = 'none'; });
   const intervals = [];
   const mock = mkFb(name);
-  const win = { innerWidth: 390, innerHeight: 844, devicePixelRatio: 1, localStorage: (() => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; }, _m: m }; })(), addEventListener: noop, requestAnimationFrame: noop, AudioContext: null, location: { search: '?online' }, __NET_MOCK__: async () => mock.fb };
+  const win = { innerWidth: 390, innerHeight: 844, devicePixelRatio: 1, localStorage: (() => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; }, _m: m }; })(), addEventListener: noop, requestAnimationFrame: noop, AudioContext: null, location: { search: process.env.SEARCH != null ? process.env.SEARCH : '' }, __NET_MOCK__: async () => { loads[name] = (loads[name] || 0) + 1; return mock.fb; } };
   const doc = { getElementById: (id) => els[id], createElement: () => mkCanvas(), documentElement: { style: { setProperty: noop } }, addEventListener: noop, hidden: false };
   win.document = doc;
   let s0 = seed; const rand = () => (s0 = (s0 * 16807) % 2147483647) / 2147483647;
@@ -77,7 +78,9 @@ function makePage(name, seed) {
 const flush = () => new Promise((r) => setTimeout(r, 2));
 (async () => {
   const P = makePage('a', 11), Q = makePage('b', 23);
-  console.log('button shown with ?online', P.els['btn-net'].style.display === '');
+  console.log('button shown', P.els['btn-net'].style.display !== 'none');
+  P.G.start('easy'); for (let f = 0; f < 120; f++) P.G.step(1 / 60); P.els.quit.fire('click'); Q.G.start('vsHard'); for (let f = 0; f < 120; f++) Q.G.step(1 / 60); Q.els.quit.fire('click');
+  console.log('Firebase loaded before 入る (want 0):', (loads.a || 0) + (loads.b || 0));
   for (const X of [P, Q]) { X.els['btn-net'].fire('click'); X.els['net-word'].value = 'えりいちゃん'; }
   P.els['net-join'].fire('click'); for (let i = 0; i < 10; i++) await flush(); now += 500;
   Q.els['net-join'].fire('click'); Q.els['net-join'].fire('click');   // スマホで「入る」を2回押してしまった場合

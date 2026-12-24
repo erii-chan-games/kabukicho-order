@@ -68,7 +68,6 @@ function refreshLobby() {
   $('net-host').style.display = host && peer ? '' : 'none';
   $('net-start').style.display = host ? '' : 'none';
   $('net-start').disabled = !(host && peer);
-  $('net-jam').disabled = !peer;
   if (!room) return;
   if (!peer) { status('入りました。相手を待っています…'); $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-mj').style.display = 'none'; return; }
   status('つながった！');
@@ -105,7 +104,6 @@ function onEvent(snap) {
   }
   if (ev.from === me) return;
   if (ev.type === 'jam' && ev.m === match) { const g = G(); if (g && g.netJam) g.netJam(ev.menu); return; }
-  if (ev.type === 'jamtest') { log('相手から「妨害テスト」が届いた！'); try { window.TD.A.sfx('pun'); } catch (e) {} }
 }
 async function leave(inJoin) {
   joinGen++; if (!inJoin) joining = false;
@@ -115,15 +113,16 @@ async function leave(inJoin) {
   if (fb && room && me) { try { await fb.D.remove(R(`players/${me}`)); } catch (e) {} }
   room = null; match = null; peer = null; players = {}; host = false; peerSeen = false;
   mjLove = false; $('net-mj').style.display = 'none';
-  $('net-jam').disabled = true; $('net-start').disabled = true; $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-host').style.display = 'none';
+  $('net-start').disabled = true; $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-host').style.display = 'none';
 }
 // まっさらに戻す（トップに戻ったとき・部屋の画面の「もどる」）：部屋から抜けて、あいことばも表示も最初の状態に
 async function resetAll() {
-  await leave();
+  const p = leave();   // 表示はすぐまっさらにして、部屋から抜けるのはそのあと
   $('net-word').value = '';
   status('まだ入っていません'); log('');
   $('net-start').style.display = 'none';
   setMode('onBusy');
+  await p;
 }
 async function join() {
   const word = $('net-word').value;
@@ -168,8 +167,6 @@ function hook() {
   return true;
 }
 if (!hook()) window.addEventListener('load', hook);
-// アドレスの最後に ?online がついているときだけボタンを出す
-if ($('btn-net') && /(^|[?&])online(=|&|$)/.test(location.search.slice(1))) $('btn-net').style.display = '';
 $('btn-net') && $('btn-net').addEventListener('click', () => { if (!room && !joining) { $('net-word').value = ''; status('まだ入っていません'); log(''); } $('net').style.display = 'flex'; });
 $('net-back').addEventListener('click', async () => { $('net').style.display = 'none'; await resetAll(); });
 $('net-join').addEventListener('click', join);
@@ -194,5 +191,4 @@ $('net-mj').addEventListener('click', () => {
   if (fb && room) fb.D.update(R(`players/${me}`), { mj: mjLove }).catch(() => {});   // 相手の画面にも出す
   refreshLobby();
 });
-$('net-jam').addEventListener('click', () => { send({ type: 'jamtest' }).then(() => log('「妨害テスト」を送りました')); });
 setMode('onBusy');
