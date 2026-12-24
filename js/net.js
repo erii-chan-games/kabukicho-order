@@ -14,6 +14,8 @@ const firebaseConfig = {
 };
 const SYNC_MS = 400;   // 自分のようすを書く間かく
 let fb = null, me = null, room = null, offs = [], offset = 0;
+let joining = false, joinGen = 0;   // 「入る」の二度押しで監視が2つ付かないように
+const seenEv = new Set();   // 同じ合図を2回読まない
 let mjLove = false;   // 麻雀大好きモード（ホストが決める）
 let players = {}, host = false, peer = null, mode = 'onBusy', match = null, timer = null, peerSeen = false;
 const G = () => window.TD && window.TD.G;
@@ -85,6 +87,7 @@ function setMode(m) {
   refreshLobby();
 }
 function onEvent(snap) {
+  if (snap.key) { if (seenEv.has(snap.key)) return; seenEv.add(snap.key); }
   const ev = snap.val() || {};
   const myAt = players[me] && players[me].at, cutoff = myAt ? myAt - 1000 : nowS() - 15000;
   if (!ev.at || ev.at < cutoff) return;   // 入る前の合図は読まない
@@ -104,7 +107,9 @@ function onEvent(snap) {
   if (ev.type === 'jamtest') { log('相手から「妨害テスト」が届いた！'); try { window.TD.A.sfx('pun'); } catch (e) {} }
 }
 async function leave() {
+  joinGen++;
   stopSync();
+  seenEv.clear();
   offs.forEach((f) => { try { f(); } catch (e) {} }); offs = [];
   if (fb && room && me) { try { await fb.D.remove(R(`players/${me}`)); } catch (e) {} }
   room = null; match = null; peer = null; players = {}; host = false;
@@ -114,13 +119,18 @@ async function leave() {
 async function join() {
   const word = $('net-word').value;
   if (!word.trim()) { status('あいことばを入れてください'); return; }
+  if (joining) return;   // つないでいる途中にもう一度押されても無視
+  joining = true;
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}   // スマホのキーボードを閉じる
   await leave();
+  const gen = joinGen;
   status('つないでいます…');
   try {
     const { auth, A, db, D } = await load();
     if (!auth.currentUser) await A.signInAnonymously(auth);
     me = auth.currentUser.uid;
     room = await roomName(word);
+    if (gen !== joinGen) return;   // とちゅうで「もどる」などが押された
     offs.push(D.onValue(D.ref(db, '.info/serverTimeOffset'), (s) => { offset = +s.val() || 0; }));
     const myRef = R(`players/${me}`);
     await D.onDisconnect(myRef).remove();
@@ -129,6 +139,7 @@ async function join() {
     offs.push(D.onValue(R('players'), (snap) => { players = snap.val() || {}; refreshLobby(); }, (e) => status('読めませんでした：' + why(e))));
     offs.push(D.onChildAdded(R('events'), onEvent, (e) => log('合図を読めませんでした：' + why(e))));
   } catch (e) { status('つなげませんでした：' + why(e)); }
+  finally { joining = false; }
 }
 // game.js から呼ばれるところ
 function hook() {

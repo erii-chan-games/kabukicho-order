@@ -100,9 +100,10 @@
   function cookBox() { return { x: 4, y: COOK_Y, w: W - 8, h: H - COOK_Y - 6 }; }
   function slotRect(i) { return { x: 5 + i * 52, y: CARD_Y, w: 48, h: CARD_H }; }
 
-  var view = { x: 0, y: 0, s: 1 };
+  var view = { x: 0, y: 0, s: 1 }, lastIW = 0, lastIH = 0;
   function resize() {
     var iw = window.innerWidth || 390, ih = window.innerHeight || 844;
+    lastIW = window.innerWidth; lastIH = window.innerHeight;
     var nh = Math.round(W * ih / iw);
     H = Math.max(470, Math.min(540, nh));
     var scale = Math.min(iw / W, ih / H);
@@ -148,6 +149,7 @@
   }
 
   G.start = function (mode) {
+    resize();   // 始めるときにも画面の大きさを測りなおす
     reset(mode);
     st.mode = 'count'; st.cd = 3.0; st.lastCd = 4;
     hide('title'); hide('result'); show('hud');
@@ -1213,10 +1215,12 @@
   // ================= DOM =================
   function show(id) { $(id).classList.remove('hide'); }
   function hide(id) { $(id).classList.add('hide'); }
-  var last = 0;
+  var last = 0, sizeT = 0;
   function loop(ts) {
     var dt = last ? Math.min(0.05, (ts - last) / 1000) : 1 / 60;
     last = ts;
+    // 画面の大きさが変わっていたら合わせなおす（キーボードが閉じたのにresizeが来ないブラウザがあるので、0.5秒ごとに確かめる）
+    sizeT += dt; if (sizeT > 0.5) { sizeT = 0; if (window.innerWidth !== lastIW || window.innerHeight !== lastIH) resize(); }
     if (!st.paused) G.step(dt);
     G.render();
     window.requestAnimationFrame(loop);
@@ -1251,6 +1255,9 @@
     initCast();
     resize();
     window.addEventListener('resize', resize);
+    window.addEventListener('orientationchange', function () { setTimeout(resize, 300); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+    document.addEventListener('focusout', function () { setTimeout(resize, 350); });   // スマホのキーボードが閉じたあと
     bindInput();
     bindResetBest();
     $('btn-easy').addEventListener('click', function () { A.unlock(); G.start('easy'); });

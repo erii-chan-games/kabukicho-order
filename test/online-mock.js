@@ -12,13 +12,13 @@ const SV = { '.sv': 'timestamp' };
 function get(p) { return p.split('/').filter(Boolean).reduce((o, k) => (o == null ? undefined : o[k]), store); }
 function resolve(v) { if (v && typeof v === 'object') { if (v['.sv']) return now; const o = Array.isArray(v) ? [] : {}; for (const k in v) o[k] = resolve(v[k]); return o; } return v; }
 function put(p, v) { const ks = p.split('/').filter(Boolean); let o = store; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]] = o[ks[i]] || {}; if (v == null) delete o[ks[ks.length - 1]]; else o[ks[ks.length - 1]] = v; }
-const snap = (v) => ({ val: () => (v === undefined ? null : JSON.parse(JSON.stringify(v))) });
+const snap = (v, key) => ({ key: key || null, val: () => (v === undefined ? null : JSON.parse(JSON.stringify(v))) });
 function notify() { listeners.forEach(fire); }
 function fire(L) {
   if (L.dead) return;
   const v = get(L.path);
   if (L.kind === 'value') { const j = JSON.stringify(v); if (j !== L.last) { L.last = j; L.cb(snap(v)); } }
-  else { const o = v || {}; Object.keys(o).sort().forEach((k) => { if (!L.seen.has(k)) { L.seen.add(k); L.cb(snap(o[k])); } }); }
+  else { const o = v || {}; Object.keys(o).sort().forEach((k) => { if (!L.seen.has(k)) { L.seen.add(k); L.cb(snap(o[k], k)); } }); }
 }
 let pushN = 0;
 const denied = [];
@@ -80,12 +80,16 @@ const flush = () => new Promise((r) => setTimeout(r, 2));
   console.log('button shown with ?online', P.els['btn-net'].style.display === '');
   for (const X of [P, Q]) { X.els['btn-net'].fire('click'); X.els['net-word'].value = 'えりいちゃん'; }
   P.els['net-join'].fire('click'); for (let i = 0; i < 10; i++) await flush(); now += 500;
-  Q.els['net-join'].fire('click'); for (let i = 0; i < 10; i++) await flush();
+  Q.els['net-join'].fire('click'); Q.els['net-join'].fire('click');   // スマホで「入る」を2回押してしまった場合
+  for (let i = 0; i < 10; i++) await flush();
   console.log('A:', P.els['net-status'].textContent, '/', P.els['net-mode'].textContent, '| start enabled', !P.els['net-start'].disabled);
   console.log('B:', Q.els['net-status'].textContent, '/', Q.els['net-mode'].textContent, '| host btns shown', Q.els['net-host'].style.display !== 'none');
   P.els['net-easy'].fire('click'); P.els['net-busy'].fire('click');
   P.els['net-start'].fire('click'); for (let i = 0; i < 10; i++) await flush();
   console.log('both started', P.st.modeKey, Q.st.modeKey, P.st.mode, Q.st.mode, '| panel hidden', P.els.net.style.display, Q.els.net.style.display);
+  for (let f = 0; f < 60 * 4; f++) { now += 16; P.G.step(1 / 60); Q.G.step(1 / 60); }
+  console.log('event listeners alive (want 2: one per page)', listeners.filter((L) => !L.dead && L.kind === 'child').length);
+  { const before = Q.st.queue.filter((q) => q.menu === 'chuka').length; P.G.net.send({ type: 'jam', menu: 'chuka' }); for (let i = 0; i < 6; i++) await flush(); console.log('one chuka sent -> B got', Q.st.queue.filter((q) => q.menu === 'chuka').length - before); Q.st.queue = Q.st.queue.filter((q) => q.menu !== 'chuka'); }
   // ふたりとも bot で遊ぶ
   const bots = [P, Q].map((X) => ({ X, cur: null, busy: 0 }));
   let jamsSeen = { a: 0, b: 0 }, helpMax = 0;
@@ -121,6 +125,7 @@ const flush = () => new Promise((r) => setTimeout(r, 2));
   console.log('mj lobby A:', P.els['net-mode'].textContent, '| B:', Q.els['net-mode'].textContent);
   P.els['net-start'].fire('click'); for (let i = 0; i < 10; i++) await flush();
   for (let f = 0; f < 60 * 10; f++) { now += 16; P.G.step(1 / 60); Q.G.step(1 / 60); if (f % 24 === 0) { P.tick(); Q.tick(); await flush(); } }
+  console.log('event listeners alive after again (want 2)', listeners.filter((L) => !L.dead && L.kind === 'child').length);
   console.log('2nd match running', P.st.mode, Q.st.mode, '| mjLove', P.st.mjLove, Q.st.mjLove);
   const qj0 = Q.st.tasks.concat(Q.st.queue).filter((t) => /jam|mahjong|chuka/.test(t.menu)).map((t) => t.menu).join(',');
   P.G.net.send({ type: 'jam', menu: 'jamdog' }); for (let i = 0; i < 6; i++) await flush(); for (let f = 0; f < 30; f++) Q.G.step(1 / 60);
