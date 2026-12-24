@@ -1642,39 +1642,85 @@
     update: function (T, dt, api) {
       var s = T.s;
       s.drawT += dt;
+      if (s.kanT != null) s.kanT += dt;
       if (T.tenho && !s.shotDone) { s.shotDone = true; if (TD.A && TD.A.tenhoJingle) TD.A.tenhoJingle(); api.forceShot(); }
-      if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow + (T.tenho ? 1.4 : 0) && !s.fin) { s.fin = true; api.finish(T, 'great', T.tenho ? '天和！点数' + C.tenho.mult + '倍＋ショット' : (T.chinitsu ? '清一色！点数2.5倍' : 'あがり！妨害クリア')); } }
+      if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow + (T.tenho ? 1.4 : 0) && !s.fin) { s.fin = true; api.finish(T, 'great', T.tenho ? '天和！点数' + C.tenho.mult + '倍＋ショット' : (T.kan ? (T.chinitsu ? 'カン清一色！点数' + (C.kanBonus * C.chinitsu) + '倍' : 'カンであがり！点数' + C.kanBonus + '倍') : (T.chinitsu ? '清一色！点数2.5倍' : 'あがり！妨害クリア'))); } }
     },
     geo: function (B) {
       var a = areas(B), M = a.M, w = 36, gap = 4, extra = 12, tot = 6 * w + 4 * gap + extra;
       var x0 = a.cx - tot / 2 + w / 2;
-      return { a: a, w: w, h: 50, xs: [0, 1, 2, 3, 4].map(function (i) { return x0 + i * (w + gap); }).concat([x0 + 4 * (w + gap) + w + extra]), cy: M.y + M.h / 2 };
+      var G = { a: a, w: w, h: 50, xs: [0, 1, 2, 3, 4].map(function (i) { return x0 + i * (w + gap); }).concat([x0 + 4 * (w + gap) + w + extra]), cy: M.y + M.h / 2 };
+      // カンしたあと：左にさらした4まい（小さめ）、右に手牌2まい＋すき間＋ツモ
+      var kw = 26, kt = 4 * kw + 3 * 2 + 14 + 2 * w + gap + extra + w, k0 = a.cx - kt / 2;
+      G.kx = [0, 1, 2, 3].map(function (i) { return k0 + kw / 2 + i * (kw + 2); }); G.kw = kw; G.kh = 36;
+      var h0 = k0 + 4 * kw + 3 * 2 + 14 + w / 2;
+      G.hx = [h0, h0 + w + gap, h0 + 2 * w + gap + extra];
+      G.kan = { x: a.cx - 46, y: G.cy - G.h / 2 - 44, w: 92, h: 26 };   // 「カン！」ボタン
+      return G;
+    },
+    kanTile: function (s) {   // 同じ牌が4まいそろっていればその牌（カンは1回だけ）
+      if (s.kan || s.won) return null;
+      var all = s.hand.concat([s.tsumo]), c = {};
+      for (var i = 0; i < all.length; i++) { c[all[i]] = (c[all[i]] || 0) + 1; if (c[all[i]] === 4) return all[i]; }
+      return null;
+    },
+    afterDraw: function (T, api) {   // ツモったあとのあがり判定（カンしていれば 槓子＋1組 の7まい）
+      var s = T.s;
+      if (mjWin(mjSort(s.hand.concat([s.tsumo])))) {
+        s.won = true; s.winT = 0; api.sfx('bonus');
+        var su = s.tsumo[0];
+        T.chinitsu = s.hand.every(function (h) { return h[0] === su; }) && (!s.kan || s.kan[0] === su);   // 清一色（1しゅるいだけ）なら点数2.5倍
+        T.kan = !!s.kan;   // カンであがると槓子ボーナス（清一色ともかさなる）
+      }
     },
     draw: function (x, T, B, t) {
-      var g = this.geo(B), s = T.s, tiles = s.hand.concat([s.tsumo]);
+      var g = this.geo(B), s = T.s, tiles = s.hand.concat([s.tsumo]), xs = s.kan ? g.hx : g.xs, last = tiles.length - 1;
       if (s.won) {
-        var gl = 0.5 + 0.5 * Math.sin(t * 10);
-        rr(x, g.xs[0] - g.w / 2 - 8, g.cy - g.h / 2 - 16, g.xs[5] - g.xs[0] + g.w + 16, g.h + 24, 10, 'rgba(255,224,122,' + (0.15 + 0.15 * gl) + ')', '#ffe07a', 2);
+        var gl = 0.5 + 0.5 * Math.sin(t * 10), lx = s.kan ? g.kx[0] - g.kw / 2 : g.xs[0] - g.w / 2;
+        rr(x, lx - 8, g.cy - g.h / 2 - 16, xs[last] + g.w / 2 - lx + 16, g.h + 24, 10, 'rgba(255,224,122,' + (0.15 + 0.15 * gl) + ')', '#ffe07a', 2);
       }
-      tiles.forEach(function (tl, i) { mjTile(x, g.xs[i], g.cy, g.w, g.h, tl, (i === 5 && s.drawT < 0.12) || s.won); });
+      if (s.kan) {   // さらしたカンの4まい
+        for (var ki = 0; ki < 4; ki++) mjTile(x, g.kx[ki], g.cy + (g.h - g.kh) / 2, g.kw, g.kh, s.kan, false);
+        text(x, 'カン', (g.kx[0] + g.kx[3]) / 2, g.cy - g.h / 2 - 2, 11, '#ffe07a', 'center', 'middle', '#3a0a2a');
+      }
+      tiles.forEach(function (tl, i) { mjTile(x, xs[i], g.cy, g.w, g.h, tl, (i === last && s.drawT < 0.12) || s.won); });
+      var kt = this.kanTile(s);
+      if (kt) {
+        var kb = g.kan, pl = 0.5 + 0.5 * Math.sin(t * 8);
+        rr(x, kb.x, kb.y, kb.w, kb.h, 8, 'rgb(' + Math.round(200 + 40 * pl) + ',40,60)', '#ffe07a', 2);
+        text(x, 'カン！', kb.x + kb.w / 2, kb.y + kb.h / 2 + 1, 15, '#ffffff', 'center', 'middle', '#3a0a2a');
+      }
+      if (s.kanT != null && s.kanT < 0.7 && !s.won) text(x, 'カン！', g.a.cx, g.cy - g.h / 2 - 30, 26 + (0.7 - s.kanT) * 10, '#ffe07a', 'center', 'middle', '#a0105a');
       if (s.won && T.tenho) { x.fillStyle = 'rgba(10,0,8,0.55)'; x.fillRect(g.a.M.x, g.a.M.y, g.a.M.w, g.a.M.h); drawTenhoFx(x, g.a.cx, g.cy - 16, Math.min(118, g.a.M.w * 0.44), s.winT, Math.max(g.a.M.w, g.a.M.h)); }
-      else if (s.won) text(x, T.chinitsu ? '清一色！' : 'あがり！', g.a.cx, g.cy - g.h / 2 - 30, 24, T.chinitsu ? '#ff9ad8' : '#ffe07a', 'center', 'middle', '#3a0a2a');
+      else if (s.won) text(x, T.kan ? (T.chinitsu ? 'カン清一色！' : 'カンであがり！') : (T.chinitsu ? '清一色！' : 'あがり！'), g.a.cx, g.cy - g.h / 2 - 30, 24, T.chinitsu ? '#ff9ad8' : '#ffe07a', 'center', 'middle', '#3a0a2a');
       if (s.won && T.tenho) text(x, '配ったときからあがり！ショットも追加', g.a.cx, g.cy + g.h / 2 + 22, 12, '#ffe07a', 'center', 'middle', '#3a0a2a');
-      else text(x, 'ツモ', g.xs[5], g.cy - g.h / 2 - 12, 10, '#b8f070', 'center', 'middle');
+      else if (!s.won) text(x, 'ツモ', xs[last], g.cy - g.h / 2 - 12, 10, '#b8f070', 'center', 'middle');
       if (!(s.won && T.tenho)) text(x, 'のこりの山 ' + s.pool.length + 'まい（捨てた牌も山にもどる）', g.a.cx, g.cy + 50, 10, '#d8c8e8', 'center', 'middle');
       text(x, 'ツモ ' + s.moves + '回', g.a.cx, g.a.btn.y + 18, 13, '#ffc2d6', 'center', 'middle');
     },
     down: function (T, px, py, api, B) {
       var g = this.geo(B), s = T.s;
       if (s.won) return;
-      for (var i = 0; i < 6; i++) {
-        if (Math.abs(px - g.xs[i]) <= g.w / 2 + 2 && Math.abs(py - g.cy) <= g.h / 2 + 30) {   // 牌のたての列ならどこでも反応
-          if (i === 5) s.pool.push(s.tsumo);                                  // ツモ切り：左の5まいはそのまま
+      // カン：同じ牌4まいをさらして、捨てずにもう1まいひく（1回だけ）
+      var kt = this.kanTile(s);
+      if (kt && px >= g.kan.x - 4 && px <= g.kan.x + g.kan.w + 4 && py >= g.kan.y - 6 && py <= g.kan.y + g.kan.h + 6) {
+        var rest = s.hand.concat([s.tsumo]).filter(function (h) { return h !== kt; });
+        s.kan = kt; s.hand = mjSort(rest); s.kanT = 0;
+        s.tsumo = s.pool.splice(Math.floor(Math.random() * s.pool.length), 1)[0];
+        s.drawT = 0; s.moves++;
+        api.sfx('pop');
+        this.afterDraw(T, api);
+        return;
+      }
+      var xs = s.kan ? g.hx : g.xs, last = s.hand.length;
+      for (var i = 0; i <= last; i++) {
+        if (Math.abs(px - xs[i]) <= g.w / 2 + 2 && Math.abs(py - g.cy) <= g.h / 2 + 30) {   // 牌のたての列ならどこでも反応
+          if (i === last) s.pool.push(s.tsumo);                                  // ツモ切り：左の手牌はそのまま
           else { s.pool.push(s.hand.splice(i, 1)[0]); s.hand.push(s.tsumo); mjSort(s.hand); }   // 左から捨てたら、ツモ牌をまぜて理牌
           s.tsumo = s.pool.splice(Math.floor(Math.random() * s.pool.length), 1)[0];
           s.drawT = 0; s.moves++;
           api.sfx('tap', 2);
-          if (mjWin(mjSort(s.hand.concat([s.tsumo])))) { s.won = true; s.winT = 0; api.sfx('bonus'); var su = s.tsumo[0]; T.chinitsu = s.hand.every(function (h) { return h[0] === su; }); }   // 清一色（1しゅるいだけ）なら点数2.5倍   // あがった手を少し見せてから完了
+          this.afterDraw(T, api);   // あがった手を少し見せてから完了
           return;
         }
       }

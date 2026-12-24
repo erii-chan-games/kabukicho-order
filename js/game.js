@@ -27,6 +27,7 @@
     dogStar: { chance: 0.1, bonus: 60 },   // 犬さがし：両方にいる子がシャルかチャチャになる割合と、そのときのボーナス点
     chashuWait: 2.5,   // 中華料理カード：「チャー」「シュー」をえらんだまま何秒止まったらツッコミを出すか
     chinitsu: 2.5,
+    kanBonus: 1.5,   // スピード麻雀をカンしてあがったときの槓子ボーナス（ルールブックのカン3点÷ポン2点）。清一色ともかさなる
     tenho: { chance: 1 / 30, mult: 5 },   // スピード麻雀の天和（配った時点であがり）：出る割合・点数の倍率。ショットも1つ必ず追加
    // スピード麻雀を清一色であがったときの点数の倍率
     partyJamChuka: 0.5,   // シャンパン・ブランデーで相手に送る妨害のうち、中華料理カードになる割合（のこりはスピード麻雀）
@@ -449,7 +450,7 @@
     var base = CFG.score[T.def.scoreKey || kind][grade], bonus = 0, teki = 0, kb = 0, pb = 0;
     if (T.jamScore != null && grade !== 'fail') base = T.jamScore;   // 中華料理カード：作ったメニューの点数
     if (T.tenho && grade !== 'fail') base = Math.round(base * CFG.tenho.mult);   // スピード麻雀の天和
-    else if (T.chinitsu && grade !== 'fail') base = Math.round(base * CFG.chinitsu);   // スピード麻雀の清一色
+    else if (grade !== 'fail' && (T.kan || T.chinitsu)) base = Math.round(base * (T.kan ? CFG.kanBonus : 1) * (T.chinitsu ? CFG.chinitsu : 1));   // 槓子ボーナスと清一色（かさなる）   // スピード麻雀の清一色
     if (grade === 'miss' || T.def.jam) { /* はずれてもマイナスなし、てきぱきもそのまま（妨害タスクもてきぱきに関係しない） */ }
     else if (grade !== 'fail') {
       if (T.kosa) kb = CFG.kosaBonus;
@@ -474,7 +475,7 @@
     if (teki) setTimeout(function () { A.sfx('bonus'); }, 180);
     var lines = [];
     if (T.tenho && grade !== 'fail') lines.push('天和 ×' + CFG.tenho.mult + '　ショット追加！');
-    else if (T.chinitsu && grade !== 'fail') lines.push('清一色 ×' + CFG.chinitsu);
+    else if (grade !== 'fail') { if (T.kan) lines.push('槓子ボーナス ×' + CFG.kanBonus); if (T.chinitsu) lines.push('清一色 ×' + CFG.chinitsu); }
     if (kb) lines.push('濃いめボーナス +' + kb);
     if (pb) lines.push(T.plus.label + ' +' + pb);
     if (teki) lines.push('てきぱき×' + st.streak.n + ' +' + teki);
