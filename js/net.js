@@ -127,10 +127,11 @@ async function resetAll() {
 }
 async function join() {
   const word = $('net-word').value;
+  if (word !== word.trim()) $('net-word').value = word.trim();   // 入力欄の表示を、実際に入る部屋のあいことばとそろえる
   if (!word.trim()) { status('あいことばを入れてください'); return; }
   if (joining) return;   // つないでいる途中にもう一度押されても無視
   joining = true;
-  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}   // スマホのキーボードを閉じる
+  try { if (!composing && document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}   // スマホのキーボードを閉じる（変換中は閉じない）
   const gen = joinGen + 1;   // 下の leave でこの番号になる。とちゅうで「もどる」が押されると番号がずれる
   await leave(true);
   if (gen !== joinGen) return;
@@ -172,7 +173,15 @@ if ($('btn-net') && /(^|[?&])online(=|&|$)/.test(location.search.slice(1))) $('b
 $('btn-net') && $('btn-net').addEventListener('click', () => { if (!room && !joining) { $('net-word').value = ''; status('まだ入っていません'); log(''); } $('net').style.display = 'flex'; });
 $('net-back').addEventListener('click', async () => { $('net').style.display = 'none'; await resetAll(); });
 $('net-join').addEventListener('click', join);
-$('net-word').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); join(); } });
+// 日本語入力の変換を確定するEnterでは入らない（そこで入る・キーボードを閉じると、変換中の文字が二重に確定してしまう）
+let composing = false, composedAt = -1e9;
+$('net-word').addEventListener('compositionstart', () => { composing = true; });
+$('net-word').addEventListener('compositionend', () => { composing = false; composedAt = Date.now(); });
+$('net-word').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  if (composing || e.isComposing || e.keyCode === 229 || Date.now() - composedAt < 80) return;   // 変換の確定は入力にまかせる
+  e.preventDefault(); join();
+});
 $('net-easy').addEventListener('click', () => setMode('onEasy'));
 $('net-busy').addEventListener('click', () => setMode('onBusy'));
 $('net-start').addEventListener('click', () => {

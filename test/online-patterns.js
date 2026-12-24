@@ -82,5 +82,16 @@ function alive() { return listeners.filter((L) => !L.dead && L.kind === 'child')
   await startMatch(P, [P, Q]); { const b = Q.st.queue.concat(Q.st.tasks).filter((t) => t.menu === 'mahjong').length; P.G.net.send({ type: 'jam', menu: 'jamdog' }); await wait(6); ok('6戦目（麻雀大好き）：犬さがし→麻雀1つ', Q.st.queue.concat(Q.st.tasks).filter((t) => t.menu === 'mahjong').length - b === 1); }
   await finish([P, Q]); P.els['to-title'].fire('click'); Q.els['to-title'].fire('click'); await wait(6);
   await open(P); ok('麻雀大好きモードもトップで戻る', fresh(P) && P.els['net-mj'].textContent.indexOf('オフ') >= 0 || fresh(P));
+  // 11) 日本語入力：変換を確定するEnterでは入らない。確定したあとのEnterで入る。表示と部屋のあいことばがそろう
+  P.els['to-title'].fire('click'); Q.els['to-title'].fire('click'); await wait(6); await open(P);
+  const w = P.els['net-word'], kd = (o) => w.fire('keydown', Object.assign({ key: 'Enter', keyCode: 13, isComposing: false, preventDefault: () => {} }, o));
+  w.fire('compositionstart'); w.value = 'ぱぴ'; kd({ isComposing: true, keyCode: 229 }); await wait(6);
+  ok('変換中のEnter：入らない', ui(P).status === 'まだ入っていません' && w.value === 'ぱぴ', ui(P).status);
+  w.fire('compositionend'); kd({ keyCode: 229 }); await wait(6);
+  ok('確定直後のEnter（Safariの229）：入らない', ui(P).status === 'まだ入っていません', ui(P).status);
+  now += 1000; await new Promise((r) => setTimeout(r, 120)); kd({}); await wait(10);
+  const roomP = Object.keys(store.rooms || {}).find((r) => store.rooms[r].players && store.rooms[r].players.auid);
+  const want = require('crypto').createHash('sha256').update('lilly-roserium:ぱぴ').digest('hex');
+  ok('確定後のEnter：入る・表示は「ぱぴ」のまま・部屋も「ぱぴ」', ui(P).status.indexOf('入りました') >= 0 && w.value === 'ぱぴ' && roomP === want, w.value + ' ' + (roomP === want));
   console.log(bad ? 'NG ' + bad : 'all OK', '| denied writes', denied.length ? denied.slice(0, 3) : 'none');
 })().catch((e) => { console.error(e); process.exit(1); });
