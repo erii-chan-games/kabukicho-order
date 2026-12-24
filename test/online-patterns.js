@@ -82,6 +82,18 @@ function alive() { return listeners.filter((L) => !L.dead && L.kind === 'child')
   await startMatch(P, [P, Q]); { const b = Q.st.queue.concat(Q.st.tasks).filter((t) => t.menu === 'mahjong').length; P.G.net.send({ type: 'jam', menu: 'jamdog' }); await wait(6); ok('6戦目（麻雀大好き）：犬さがし→麻雀1つ', Q.st.queue.concat(Q.st.tasks).filter((t) => t.menu === 'mahjong').length - b === 1); }
   await finish([P, Q]); P.els['to-title'].fire('click'); Q.els['to-title'].fire('click'); await wait(6);
   await open(P); ok('麻雀大好きモードもトップで戻る', fresh(P) && P.els['net-mj'].textContent.indexOf('オフ') >= 0 || fresh(P));
+  // 天和の送り返し：Aの麻雀が天和 → Bに麻雀が1つだけ届く
+  await join(P, 'えりいちゃん'); await join(Q, 'えりいちゃん'); P.els['net-mj'].style.display !== 'none' && 0;
+  await startMatch(P, [P, Q]);
+  { const evN = () => Object.values((store.rooms[Object.keys(store.rooms).find((r) => store.rooms[r].players && store.rooms[r].players.auid)] || {}).events || {}).filter((e) => e.type === 'jam' && e.from === 'auid' && e.menu === 'mahjong').length;
+    const e0 = evN(), b0 = Q.st.queue.concat(Q.st.tasks).filter((t) => t.menu === 'mahjong').length;
+    P.G.netJam('mahjong'); const real = P.M.random; let first = true; P.M.random = () => (first ? (first = false, 0) : real());
+    for (let f = 0; f < 3; f++) P.G.step(1 / 60);   // 枠が空いていれば麻雀のカードになり、配った時点で天和
+    P.M.random = real; await play([P, Q], 3); await wait(8);
+    const mjT = P.st.tasks.find((t) => t.menu === 'mahjong'); 
+    ok('天和の送り返し：Aの天和で麻雀の合図は1つ・Bに麻雀1つ', evN() - e0 === 1 && Q.st.queue.concat(Q.st.tasks).filter((t) => t.menu === 'mahjong').length - b0 === 1, 'events ' + (evN() - e0) + ' B got ' + (Q.st.queue.concat(Q.st.tasks).filter((t) => t.menu === 'mahjong').length - b0));
+  }
+  P.els['to-title'].fire('click'); Q.els['to-title'].fire('click'); await wait(6);
   // 11) 日本語入力：変換を確定するEnterでは入らない。確定したあとのEnterで入る。表示と部屋のあいことばがそろう
   P.els['to-title'].fire('click'); Q.els['to-title'].fire('click'); await wait(6); await open(P);
   const w = P.els['net-word'], kd = (o) => w.fire('keydown', Object.assign({ key: 'Enter', keyCode: 13, isComposing: false, preventDefault: () => {} }, o));

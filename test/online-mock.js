@@ -73,7 +73,7 @@ function makePage(name, seed) {
   vm.runInContext(/<script>\s*([\s\S]*?)<\/script>/.exec(html)[1], ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/net.js'), 'utf8'), ctx, { filename: 'net.js' });
   const G = win.TD.G;
-  return { name, els, G, win, st: G.state(), tick: () => intervals.forEach((f) => f && f()), mock, rand };
+  return { name, els, G, win, st: G.state(), tick: () => intervals.forEach((f) => f && f()), mock, rand, M };
 }
 const flush = () => new Promise((r) => setTimeout(r, 2));
 (async () => {
