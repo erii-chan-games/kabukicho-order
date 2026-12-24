@@ -138,6 +138,7 @@
     st.modeKey = mode; st.M = CFG.modes[mode];
     st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [];
     st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0; st.partyN = 0; st.help = 0; st.oppLeft = false; st.custN = 0;
+    st.mjLove = !!(st.M.online && G.mjLove);   // あいことば対戦の「麻雀大好きモード」：送りあう妨害がぜんぶスピード麻雀
     st.score = 0; st.left = st.M.time || CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
     st.stats = { great: 0, good: 0, fail: 0, expire: 0, served: 0 };
@@ -578,6 +579,7 @@
   function shotJam() { return Math.random() < CFG.shotJamDish ? 'jamdish' : 'jamdog'; }
   function sendJam(menu) {
     var rv = st.rv; if (!rv || st.mode !== 'play') return;
+    if (st.mjLove) menu = 'mahjong';
     if (rv.remote) { if (G.net && G.net.send) G.net.send({ type: 'jam', menu: menu }); rivalPop('妨害を送った！', '#ffe07a'); return; }
     rivalAdd(rv, menu, true);
     rivalPop('妨害を送った！', '#ffe07a');
@@ -1116,6 +1118,7 @@
       ctx.fillStyle = 'rgba(20,10,30,0.45)'; ctx.fillRect(0, SHOP_Y, W, H - SHOP_Y);
       text(ctx, String(n), W / 2, H / 2 - 20, 56, '#ffe07a', 'center', 'middle', '#a0105a');
       text(ctx, st.M.name, W / 2, H / 2 + 26, 14, '#ffffff', 'center', 'middle', '#3a0a2a');
+      if (st.mjLove) text(ctx, '麻雀大好きモード（妨害はぜんぶスピード麻雀）', W / 2, H / 2 + 48, 11, '#b8f070', 'center', 'middle', '#3a0a2a');
     } else if (st.mode === 'play' && st.goT < 1) {
       ctx.globalAlpha = 1 - st.goT;
       text(ctx, 'いらっしゃいませ！', W / 2, SHOP_Y + 70, 22, '#ffe07a', 'center', 'middle', '#a0105a');
@@ -1234,7 +1237,7 @@
     rv.orders = (p.od || []).filter(function (o) { return o && K.defs[o[0]]; }).map(function (o, i) { return { id: i, menu: o[0], jam: !!o[1], life: +o[2] || 0, max: 1 }; });
   };
   // 相手から妨害が届いた
-  G.netJam = function (menu) { if (st.mode === 'play' && st.M.online && (menu === 'jamdog' || menu === 'jamdish' || menu === 'mahjong' || menu === 'chuka')) getJam(menu); };
+  G.netJam = function (menu) { if (st.mode === 'play' && st.M.online && (menu === 'jamdog' || menu === 'jamdish' || menu === 'mahjong' || menu === 'chuka')) getJam(st.mjLove ? 'mahjong' : menu); };
   // 相手がいなくなった
   G.netLeft = function () {
     if (!st.M || !st.M.online) return;

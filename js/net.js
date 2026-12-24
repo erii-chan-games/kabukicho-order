@@ -14,6 +14,7 @@ const firebaseConfig = {
 };
 const SYNC_MS = 400;   // 自分のようすを書く間かく
 let fb = null, me = null, room = null, offs = [], offset = 0;
+let mjLove = false;   // 麻雀大好きモード（ホストが決める）
 let players = {}, host = false, peer = null, mode = 'onBusy', match = null, timer = null, peerSeen = false;
 const G = () => window.TD && window.TD.G;
 const status = (s) => { $('net-status').textContent = s; };
@@ -69,8 +70,11 @@ function refreshLobby() {
   if (!peer) { status('入りました。相手を待っています…'); $('net-peer').textContent = ''; $('net-mode').textContent = ''; return; }
   status('つながった！');
   $('net-peer').textContent = ids.length > 2 ? '部屋に ' + ids.length + '人います（2人で遊んでください）' : '相手：いる';
-  if (host) $('net-mode').textContent = (mode === 'onEasy' ? '平日（2分半）' : '華金（3分）') + 'で「はじめる」を押してください';
-  else $('net-mode').textContent = '相手が「はじめる」を押すのを待っています';
+  $('net-mj').style.display = host ? '' : 'none';
+  $('net-mj').textContent = '麻雀大好きモード：' + (mjLove ? 'オン' : 'オフ');
+  $('net-mj').classList[mjLove ? 'add' : 'remove']('sel');
+  if (host) $('net-mode').textContent = (mode === 'onEasy' ? '平日（2分半）' : '華金（3分）') + (mjLove ? '・麻雀大好きモード' : '') + 'で「はじめる」を押してください';
+  else $('net-mode').textContent = '相手が「はじめる」を押すのを待っています' + (players[pid] && players[pid].mj ? '（麻雀大好きモード）' : '');
   // 試合中なら相手のようすを帯に出す
   if (peer && match && players[peer] && players[peer].m === match && players[peer].st) { const g = G(); if (g && g.netPeer) g.netPeer(players[peer].st); }
 }
@@ -90,6 +94,7 @@ function onEvent(snap) {
     $('net').style.display = 'none';
     const g = G(); if (!g) return;
     try { window.TD.A.unlock(); } catch (e) {}
+    g.mjLove = !!ev.mj;
     g.start(ev.mode);
     startSync();
     return;
@@ -103,6 +108,7 @@ async function leave() {
   offs.forEach((f) => { try { f(); } catch (e) {} }); offs = [];
   if (fb && room && me) { try { await fb.D.remove(R(`players/${me}`)); } catch (e) {} }
   room = null; match = null; peer = null; players = {}; host = false;
+  mjLove = false; $('net-mj').style.display = 'none';
   $('net-jam').disabled = true; $('net-start').disabled = true; $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-host').style.display = 'none';
 }
 async function join() {
@@ -146,7 +152,13 @@ $('net-easy').addEventListener('click', () => setMode('onEasy'));
 $('net-busy').addEventListener('click', () => setMode('onBusy'));
 $('net-start').addEventListener('click', () => {
   if (!host || !peer) return;
-  send({ type: 'start', mode: mode, id: Math.random().toString(36).slice(2, 10) });
+  send({ type: 'start', mode: mode, mj: mjLove, id: Math.random().toString(36).slice(2, 10) });
+});
+$('net-mj').addEventListener('click', () => {
+  if (!host) return;
+  mjLove = !mjLove;
+  if (fb && room) fb.D.update(R(`players/${me}`), { mj: mjLove }).catch(() => {});   // 相手の画面にも出す
+  refreshLobby();
 });
 $('net-jam').addEventListener('click', () => { send({ type: 'jamtest' }).then(() => log('「妨害テスト」を送りました')); });
 setMode('onBusy');

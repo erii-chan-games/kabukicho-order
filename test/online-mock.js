@@ -115,9 +115,16 @@ const flush = () => new Promise((r) => setTimeout(r, 2));
   // もういちど → 部屋の画面にもどる → もう1戦の途中で B が切断
   P.els.again.fire('click'); Q.els.again.fire('click');
   console.log('again -> panel', P.els.net.style.display, Q.els.net.style.display, '| A start enabled', !P.els['net-start'].disabled);
+  // 2戦目は麻雀大好きモード（ホストの A だけがボタンを押せる）
+  console.log('mj button: A', P.els['net-mj'].style.display !== 'none', 'B', Q.els['net-mj'].style.display !== 'none');
+  P.els['net-mj'].fire('click'); for (let i = 0; i < 6; i++) await flush();
+  console.log('mj lobby A:', P.els['net-mode'].textContent, '| B:', Q.els['net-mode'].textContent);
   P.els['net-start'].fire('click'); for (let i = 0; i < 10; i++) await flush();
   for (let f = 0; f < 60 * 10; f++) { now += 16; P.G.step(1 / 60); Q.G.step(1 / 60); if (f % 24 === 0) { P.tick(); Q.tick(); await flush(); } }
-  console.log('2nd match running', P.st.mode, Q.st.mode);
+  console.log('2nd match running', P.st.mode, Q.st.mode, '| mjLove', P.st.mjLove, Q.st.mjLove);
+  const qj0 = Q.st.tasks.concat(Q.st.queue).filter((t) => /jam|mahjong|chuka/.test(t.menu)).map((t) => t.menu).join(',');
+  P.G.net.send({ type: 'jam', menu: 'jamdog' }); for (let i = 0; i < 6; i++) await flush(); for (let f = 0; f < 30; f++) Q.G.step(1 / 60);
+  console.log('jamdog sent in mj mode -> B jams before', qj0 || 'none', 'after', Q.st.tasks.concat(Q.st.queue).filter((t) => /jam|mahjong|chuka/.test(t.menu)).map((t) => t.menu).join(','));
   Q.mock.disconnect(); for (let i = 0; i < 5; i++) await flush();
   for (let f = 0; f < 60 * 3; f++) P.G.step(1 / 60);
   console.log('after B disconnect A mode', P.st.mode, '| result', P.els['r-comment'].textContent);

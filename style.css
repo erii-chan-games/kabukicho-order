@@ -100,3 +100,5 @@ tr.em th, tr.em td { color: #ffe07a; font-size: 20px; }
 .sound-list button .bpm { float: right; font-size: 12px; color: #ffe07a; }
 .sound-list button.on { outline: 3px solid #ffe07a; }
 .menu.jams { grid-template-columns: 1fr 1fr; margin-top: -4px; }
+.diff.wide.mj { font-size: 14px; padding: 6px; border-color: #7ac040; color: #b8f070; background: #1e2a1a; }
+.diff.wide.mj.sel { background: #3a6a1a; color: #ffffff; border-color: #d8ff9a; }
