@@ -1510,6 +1510,120 @@
   };
   K.chuka = { menus: CK_MENUS, deal: ckDeal, find: ckFind, can: ckCan, max: CK_MAX, safe: ckSafe };
 
+
+  // ================= 天和の筆文字（フォントを使わず、筆の線を点でかさねて描く） =================
+  // 1画ずつ [点の列（0〜100の箱の中）, 太さの最大, 終わり方]。'harai'は細くはらう、'tome'はとめ、'nobi'はだんだん太く
+  var TENHO_STROKES = [
+    // 天
+    [[[22, 27], [50, 25], [77, 23]], 8, 'tome'],
+    [[[8, 52], [50, 49], [92, 46]], 10, 'tome'],
+    [[[50, 24], [50, 38], [45, 60], [29, 82], [10, 95]], 11, 'harai'],
+    [[[53, 54], [66, 70], [80, 84], [95, 93]], 14, 'nobi'],
+    // 和（のぎへん＋口）
+    [[[140, 9], [126, 17], [110, 23]], 7, 'harai'],
+    [[[104, 40], [124, 38], [145, 35]], 8, 'tome'],
+    [[[124, 16], [125, 55], [124, 96]], 9, 'tome'],
+    [[[123, 45], [114, 62], [103, 78]], 8, 'harai'],
+    [[[128, 50], [136, 57], [143, 66]], 8, 'nobi'],
+    [[[156, 40], [157, 62], [158, 86]], 9, 'tome'],
+    [[[157, 40], [176, 38], [194, 36], [191, 60], [189, 86]], 9, 'tome'],
+    [[[160, 83], [175, 82], [188, 81]], 8, 'tome']
+  ];
+  function tenhoPts(st) {   // 画をこまかい点にする（なめらかにつなぐ）
+    if (st.pts) return st.pts;
+    var P = st[0], out = [];
+    for (var i = 0; i < P.length - 1; i++) {
+      var p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+      for (var k = 0; k < 12; k++) {
+        var t = k / 12, t2 = t * t, t3 = t2 * t;
+        out.push([0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+                  0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)]);
+      }
+    }
+    out.push(P[P.length - 1]);
+    st.pts = out;
+    return out;
+  }
+  function tenhoW(kind, u, wmax) {   // 筆の太さ：入りでぐっと押して、終わり方で変える
+    var w = u < 0.12 ? 0.75 + 0.25 * Math.sin(u / 0.12 * PI / 2) + 0.15 * Math.sin(u / 0.12 * PI) : 1;
+    if (kind === 'harai') w *= u > 0.45 ? Math.max(0.08, 1 - (u - 0.45) / 0.55 * 0.92) : 1;
+    else if (kind === 'nobi') w *= 0.55 + 0.75 * Math.min(1, u / 0.85) - (u > 0.9 ? (u - 0.9) * 6 : 0);
+    else w *= u > 0.88 ? 1.12 : 1;
+    return wmax * w;
+  }
+  // prog: 0〜1（書きすすみ）。pass ごとに太らせて、外がわから縁どり→墨の順でかさねる
+  function drawTenhoArt(x, cx, cy, size, prog) {
+    var k = size / 100, n = TENHO_STROKES.length, done = prog * n;
+    var passes = [[7, '#2a0610'], [4.5, '#ffd040'], [2, '#fff4c0'], [0, '#14080c']];
+    x.save(); x.translate(cx - 100 * k, cy - 50 * k);
+    passes.forEach(function (ps) {
+      x.fillStyle = ps[1];
+      for (var si = 0; si < n && si < done; si++) {
+        var st = TENHO_STROKES[si], pts = tenhoPts(st), lim = Math.min(1, done - si), m = Math.max(1, Math.floor((pts.length - 1) * lim));
+        for (var i = 0; i <= m; i++) {
+          var u = i / (pts.length - 1), r = tenhoW(st[2], u, st[1]) * (1 + 0.08 * Math.sin(i * 2.7 + si)) / 2;
+          x.beginPath(); x.arc(pts[i][0] * k, pts[i][1] * k, Math.max(0.6, r * k + ps[0]), 0, PI * 2); x.fill();
+        }
+      }
+    });
+    // かすれ（飛白）：墨の上に細い明るいすじを少し
+    if (prog >= 1) {
+      x.strokeStyle = 'rgba(255,240,220,0.22)'; x.lineWidth = 0.9;
+      [2, 3, 6, 7].forEach(function (si) {
+        var pts = tenhoPts(TENHO_STROKES[si]), a = Math.floor(pts.length * 0.55);
+        x.beginPath();
+        for (var i = a; i < pts.length; i++) { var o = (i - a) * 0.15; if (i === a) x.moveTo(pts[i][0] * k + o, pts[i][1] * k - o); else x.lineTo(pts[i][0] * k + o, pts[i][1] * k - o); }
+        x.stroke();
+      });
+    }
+    x.restore();
+  }
+  // 天和の演出：筆でさっと書く → ドン！と光って揺れる → 後ろで光の線がまわる
+  function drawTenhoFx(x, cx, cy, size, t, W) {
+    var write = 0.45, after = t - write;
+    if (after > 0) {
+      x.save(); x.translate(cx, cy); x.rotate(after * 0.6);
+      for (var i = 0; i < 12; i++) {
+        x.rotate(PI / 6);
+        x.fillStyle = 'rgba(255,208,64,' + (0.18 + 0.08 * Math.sin(after * 6 + i)) + ')';
+        x.beginPath(); x.moveTo(0, 0); x.lineTo(W, -W * 0.13); x.lineTo(W, W * 0.13); x.closePath(); x.fill();
+      }
+      x.restore();
+    }
+    var sc = after > 0 ? 1 + 0.35 * Math.max(0, 1 - after / 0.18) : 1.08;
+    var sh = after > 0 && after < 0.35 ? (1 - after / 0.35) * 5 : 0;
+    x.save();
+    x.translate(cx + (sh ? Math.sin(t * 90) * sh : 0), cy + (sh ? Math.cos(t * 73) * sh : 0));
+    x.scale(sc, sc);
+    if (after > 0) {   // 書きおわったら絵にしておいて、光らせるのは1回の描画だけ（重くならないように）
+      var c = tenhoCache(size);
+      x.shadowColor = '#ffd040'; x.shadowBlur = 12 + 6 * Math.sin(after * 8);
+      x.drawImage(c, -c.width / 2 / 2, -c.height / 2 / 2, c.width / 2, c.height / 2);
+      x.shadowBlur = 0;
+    } else drawTenhoArt(x, 0, 0, size, Math.min(1, t / write));
+    x.restore();
+    if (after > 0 && after < 0.22) { x.fillStyle = 'rgba(255,255,240,' + (0.7 * (1 - after / 0.22)) + ')'; x.fillRect(cx - W, cy - W, W * 2, W * 2); }
+    if (after > 0) {
+      for (var j = 0; j < 10; j++) {   // きらきら
+        var an = j * 2.4 + after * 1.5, rr2 = size * (0.7 + 0.35 * Math.sin(after * 3 + j)), tw = 0.5 + 0.5 * Math.sin(after * 9 + j * 1.7);
+        var sx = cx + Math.cos(an) * rr2 * 1.25, sy = cy + Math.sin(an) * rr2 * 0.6, sz = 2 + 3 * tw;
+        x.fillStyle = 'rgba(255,248,200,' + tw + ')';
+        x.beginPath(); x.moveTo(sx, sy - sz); x.lineTo(sx + sz * 0.3, sy); x.lineTo(sx, sy + sz); x.lineTo(sx - sz * 0.3, sy); x.closePath(); x.fill();
+        x.beginPath(); x.moveTo(sx - sz, sy); x.lineTo(sx, sy + sz * 0.3); x.lineTo(sx + sz, sy); x.lineTo(sx, sy - sz * 0.3); x.closePath(); x.fill();
+      }
+    }
+  }
+  var tenhoC = null;
+  function tenhoCache(size) {   // 2倍の大きさで1回だけ描いておく
+    if (tenhoC && tenhoC.sz === size) return tenhoC;
+    var c = document.createElement('canvas'), k = size / 100;
+    c.width = Math.ceil((200 * k + 24) * 2); c.height = Math.ceil((100 * k + 24) * 2);
+    var x = c.getContext('2d'); x.scale(2, 2);
+    drawTenhoArt(x, c.width / 4, c.height / 4, size, 1);
+    c.sz = size; tenhoC = c;
+    return c;
+  }
+  K.drawTenhoFx = drawTenhoFx;
   D.mahjong = {
     name: '妨害：スピード麻雀', icon: 'mahjong', jam: true, scoreKey: 'jam',
     how: ['いらない牌をタップで捨てて、1まいひく', '同じ牌3まいか1・2・3の並びを2組そろえたらクリア'],
@@ -1529,7 +1643,7 @@
       var s = T.s;
       s.drawT += dt;
       if (T.tenho && !s.shotDone) { s.shotDone = true; api.sfx('bonus'); api.forceShot(); }
-      if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow + (T.tenho ? 0.7 : 0) && !s.fin) { s.fin = true; api.finish(T, 'great', T.tenho ? '天和！点数' + C.tenho.mult + '倍＋ショット' : (T.chinitsu ? '清一色！点数2.5倍' : 'あがり！妨害クリア')); } }
+      if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow + (T.tenho ? 1.4 : 0) && !s.fin) { s.fin = true; api.finish(T, 'great', T.tenho ? '天和！点数' + C.tenho.mult + '倍＋ショット' : (T.chinitsu ? '清一色！点数2.5倍' : 'あがり！妨害クリア')); } }
     },
     geo: function (B) {
       var a = areas(B), M = a.M, w = 36, gap = 4, extra = 12, tot = 6 * w + 4 * gap + extra;
@@ -1543,7 +1657,8 @@
         rr(x, g.xs[0] - g.w / 2 - 8, g.cy - g.h / 2 - 16, g.xs[5] - g.xs[0] + g.w + 16, g.h + 24, 10, 'rgba(255,224,122,' + (0.15 + 0.15 * gl) + ')', '#ffe07a', 2);
       }
       tiles.forEach(function (tl, i) { mjTile(x, g.xs[i], g.cy, g.w, g.h, tl, (i === 5 && s.drawT < 0.12) || s.won); });
-      if (s.won) text(x, T.tenho ? '天和！' : (T.chinitsu ? '清一色！' : 'あがり！'), g.a.cx, g.cy - g.h / 2 - 30, T.tenho ? 30 : 24, T.tenho ? '#ffd040' : (T.chinitsu ? '#ff9ad8' : '#ffe07a'), 'center', 'middle', '#3a0a2a');
+      if (s.won && T.tenho) { x.fillStyle = 'rgba(10,0,8,0.55)'; x.fillRect(g.a.M.x, g.a.M.y, g.a.M.w, g.a.M.h); drawTenhoFx(x, g.a.cx, g.cy - 16, Math.min(118, g.a.M.w * 0.44), s.winT, Math.max(g.a.M.w, g.a.M.h)); }
+      else if (s.won) text(x, T.chinitsu ? '清一色！' : 'あがり！', g.a.cx, g.cy - g.h / 2 - 30, 24, T.chinitsu ? '#ff9ad8' : '#ffe07a', 'center', 'middle', '#3a0a2a');
       if (s.won && T.tenho) text(x, '配ったときからあがり！ショットも追加', g.a.cx, g.cy + g.h / 2 + 22, 12, '#ffe07a', 'center', 'middle', '#3a0a2a');
       else text(x, 'ツモ', g.xs[5], g.cy - g.h / 2 - 12, 10, '#b8f070', 'center', 'middle');
       if (!(s.won && T.tenho)) text(x, 'のこりの山 ' + s.pool.length + 'まい（捨てた牌も山にもどる）', g.a.cx, g.cy + 50, 10, '#d8c8e8', 'center', 'middle');
