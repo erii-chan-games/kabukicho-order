@@ -592,13 +592,21 @@
   // こちらからライバル店へ妨害を送る
   function partyJam() { return Math.random() < CFG.partyJamChuka ? 'chuka' : 'mahjong'; }
   function shotJam() { return Math.random() < CFG.shotJamDish ? 'jamdish' : 'jamdog'; }
+  // 3〜6人：妨害のあて先は、スコアが上の人ほど狙われやすい。残っている全員（自分もふくむ）の順位で、1つ上がるごとに重み2倍（6人なら32:16:8:4:2:1）。同点は同じ重み
+  function pickTarget(act) {
+    var all = act.map(function (p) { return p.sc; }).concat([st.score]), n = all.length;
+    var w = act.map(function (p) { var rank = 1 + all.filter(function (v) { return v > p.sc; }).length; return Math.pow(2, n - rank); });
+    var tot = w.reduce(function (a, b) { return a + b; }, 0), r = Math.random() * tot;
+    for (var i = 0; i < act.length; i++) { r -= w[i]; if (r < 0) return act[i]; }
+    return act[act.length - 1];
+  }
   function sendJam(menu) {
     var rv = st.rv; if (!rv || st.mode !== 'play') return;
     if (st.mjLove) menu = 'mahjong';
     if (rv.remote && st.multi) {   // 3〜6人：自分以外のだれか1人（抜けた人はのぞく）に送る。あて先は送る側で決めて合図に入れる
       var act = st.peers.filter(function (p) { return !p.left; });
       if (!act.length) return;
-      var to = act[Math.floor(Math.random() * act.length)];
+      var to = pickTarget(act);
       if (G.net && G.net.send) G.net.send({ type: 'jam', menu: menu, to: to.id });
       rivalPop('ライバル店' + to.label + 'に妨害！', '#ffe07a'); return;
     }
