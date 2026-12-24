@@ -1517,17 +1517,19 @@
     init: function (T) {
       var pool = [];
       MJ_SUITS.forEach(function (su) { for (var n = 1; n <= 3; n++) for (var k = 0; k < 4; k++) pool.push(su + n); });
-      var six;
+      var six, tenho = Math.random() < C.tenho.chance;   // 天和：配った時点であがっている手（このときだけ配りなおさない）
       do {
         for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), tt = pool[i]; pool[i] = pool[j]; pool[j] = tt; }
         six = pool.slice(0, 6);
-      } while (mjWin(mjSort(six.slice())));   // 配った時点で上がっている手は配りなおす
-      T.s = { hand: mjSort(six.slice(0, 5)), tsumo: six[5], pool: pool.slice(6), drawT: 9, won: false, winT: 0, moves: 0 };
+      } while (mjWin(mjSort(six.slice())) !== tenho);   // ふだんは配った時点で上がっている手は配りなおす
+      T.s = { hand: mjSort(six.slice(0, 5)), tsumo: six[5], pool: pool.slice(6), drawT: 9, won: tenho, winT: 0, moves: 0 };
+      T.tenho = tenho;
     },
     update: function (T, dt, api) {
       var s = T.s;
       s.drawT += dt;
-      if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow && !s.fin) { s.fin = true; api.finish(T, 'great', T.chinitsu ? '清一色！点数2.5倍' : 'あがり！妨害クリア'); } }
+      if (T.tenho && !s.shotDone) { s.shotDone = true; api.sfx('bonus'); api.forceShot(); }
+      if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow + (T.tenho ? 0.7 : 0) && !s.fin) { s.fin = true; api.finish(T, 'great', T.tenho ? '天和！点数' + C.tenho.mult + '倍＋ショット' : (T.chinitsu ? '清一色！点数2.5倍' : 'あがり！妨害クリア')); } }
     },
     geo: function (B) {
       var a = areas(B), M = a.M, w = 36, gap = 4, extra = 12, tot = 6 * w + 4 * gap + extra;
@@ -1541,9 +1543,10 @@
         rr(x, g.xs[0] - g.w / 2 - 8, g.cy - g.h / 2 - 16, g.xs[5] - g.xs[0] + g.w + 16, g.h + 24, 10, 'rgba(255,224,122,' + (0.15 + 0.15 * gl) + ')', '#ffe07a', 2);
       }
       tiles.forEach(function (tl, i) { mjTile(x, g.xs[i], g.cy, g.w, g.h, tl, (i === 5 && s.drawT < 0.12) || s.won); });
-      if (s.won) text(x, T.chinitsu ? '清一色！' : 'あがり！', g.a.cx, g.cy - g.h / 2 - 30, 24, T.chinitsu ? '#ff9ad8' : '#ffe07a', 'center', 'middle', '#3a0a2a');
+      if (s.won) text(x, T.tenho ? '天和！' : (T.chinitsu ? '清一色！' : 'あがり！'), g.a.cx, g.cy - g.h / 2 - 30, T.tenho ? 30 : 24, T.tenho ? '#ffd040' : (T.chinitsu ? '#ff9ad8' : '#ffe07a'), 'center', 'middle', '#3a0a2a');
+      if (s.won && T.tenho) text(x, '配ったときからあがり！ショットも追加', g.a.cx, g.cy + g.h / 2 + 22, 12, '#ffe07a', 'center', 'middle', '#3a0a2a');
       else text(x, 'ツモ', g.xs[5], g.cy - g.h / 2 - 12, 10, '#b8f070', 'center', 'middle');
-      text(x, 'のこりの山 ' + s.pool.length + 'まい（捨てた牌も山にもどる）', g.a.cx, g.cy + 50, 10, '#d8c8e8', 'center', 'middle');
+      if (!(s.won && T.tenho)) text(x, 'のこりの山 ' + s.pool.length + 'まい（捨てた牌も山にもどる）', g.a.cx, g.cy + 50, 10, '#d8c8e8', 'center', 'middle');
       text(x, 'ツモ ' + s.moves + '回', g.a.cx, g.a.btn.y + 18, 13, '#ffc2d6', 'center', 'middle');
     },
     down: function (T, px, py, api, B) {

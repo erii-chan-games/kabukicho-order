@@ -26,7 +26,9 @@
     hiloJoker: 1 / 27,   // ハイロー：ふせたカードがジョーカーになる割合（54まいに2まい）
     dogStar: { chance: 0.1, bonus: 60 },   // 犬さがし：両方にいる子がシャルかチャチャになる割合と、そのときのボーナス点
     chashuWait: 2.5,   // 中華料理カード：「チャー」「シュー」をえらんだまま何秒止まったらツッコミを出すか
-    chinitsu: 2.5,   // スピード麻雀を清一色であがったときの点数の倍率
+    chinitsu: 2.5,
+    tenho: { chance: 1 / 30, mult: 5 },   // スピード麻雀の天和（配った時点であがり）：出る割合・点数の倍率。ショットも1つ必ず追加
+   // スピード麻雀を清一色であがったときの点数の倍率
     partyJamChuka: 0.5,   // シャンパン・ブランデーで相手に送る妨害のうち、中華料理カードになる割合（のこりはスピード麻雀）
     shotJamDish: 0.2,   // ショットで相手に送る妨害のうち、皿洗い20まいになる割合（のこりは6ぴき犬さがし）
     jamDrain: 0.15,   // 対戦：居座っている妨害タスク1つにつき、ほかの注文の待ち時間がこれだけ速く減る（0.15 = 15%）
@@ -434,7 +436,8 @@
     sfx: function (n, a) { A.sfx(n, a); },
     hint: function (s) { st.hint = { s: s, t: 0 }; A.sfx('tap', -12); },
     photo: function (ph) { st.photo = { ph: ph, t: 0 }; },
-    shot: function (T) { queueShot([T.cust]); }   // ハイローのジョーカー：ふだんのショットと同じ（対戦中は相手に妨害も飛ぶ）
+    shot: function (T) { queueShot([T.cust]); },
+    forceShot: function () { st.queue.push({ menu: 'shot', cands: [] }); sendJam(shotJam()); }   // 天和：上限や同じしゅんかんのしばりなしでショットを1つ追加（対戦中は相手に妨害も飛ぶ）   // ハイローのジョーカー：ふだんのショットと同じ（対戦中は相手に妨害も飛ぶ）
   };
 
   function finish(T, grade, note) {
@@ -444,7 +447,8 @@
     var kind = T.def.rare ? 'rare' : 'normal';
     var base = CFG.score[T.def.scoreKey || kind][grade], bonus = 0, teki = 0, kb = 0, pb = 0;
     if (T.jamScore != null && grade !== 'fail') base = T.jamScore;   // 中華料理カード：作ったメニューの点数
-    if (T.chinitsu && grade !== 'fail') base = Math.round(base * CFG.chinitsu);   // スピード麻雀の清一色
+    if (T.tenho && grade !== 'fail') base = Math.round(base * CFG.tenho.mult);   // スピード麻雀の天和
+    else if (T.chinitsu && grade !== 'fail') base = Math.round(base * CFG.chinitsu);   // スピード麻雀の清一色
     if (grade === 'miss' || T.def.jam) { /* はずれてもマイナスなし、てきぱきもそのまま（妨害タスクもてきぱきに関係しない） */ }
     else if (grade !== 'fail') {
       if (T.kosa) kb = CFG.kosaBonus;
@@ -468,7 +472,8 @@
     A.sfx(grade === 'great' ? 'great' : (grade === 'good' ? 'good' : (grade === 'miss' ? 'tap' : 'fail')));
     if (teki) setTimeout(function () { A.sfx('bonus'); }, 180);
     var lines = [];
-    if (T.chinitsu && grade !== 'fail') lines.push('清一色 ×' + CFG.chinitsu);
+    if (T.tenho && grade !== 'fail') lines.push('天和 ×' + CFG.tenho.mult + '　ショット追加！');
+    else if (T.chinitsu && grade !== 'fail') lines.push('清一色 ×' + CFG.chinitsu);
     if (kb) lines.push('濃いめボーナス +' + kb);
     if (pb) lines.push(T.plus.label + ' +' + pb);
     if (teki) lines.push('てきぱき×' + st.streak.n + ' +' + teki);
@@ -749,7 +754,7 @@
       } else if (y >= COOK_Y) {
         var T2 = selTask();
         if (!T2) return;
-        if (T2.def.jam && K.hit(skipRect(cookBox()), x, y)) { ptr.target = null; skipJam(T2); return; }
+        if (T2.def.jam && !(T2.s && T2.s.won) && K.hit(skipRect(cookBox()), x, y)) { ptr.target = null; skipJam(T2); return; }
         ptr.target = 'cook';
         T2.btnDown = K.hit(K.areas(cookBox()).btn, x, y);
         T2.def.down(T2, x, y, api, cookBox(), group(T2));
@@ -1063,7 +1068,7 @@
       ctx.save(); ctx.beginPath(); ctx.rect(B.x + 2, B.y + 2, B.w - 4, B.h - 4); ctx.clip();
       T.def.draw(ctx, T, B, st.t, grp);
       ctx.restore();
-      if (T.def.jam) {   // 右上の「即座に終わらせる」ボタン（ベルを持っていれば点数のかわりにベルのマーク）
+      if (T.def.jam && !(T.s && T.s.won)) {   // 右上の「即座に終わらせる」ボタン（ベルを持っていれば点数のかわりにベルのマーク）
         var sr = skipRect(B), bellOn = st.help > 0;
         rr(ctx, sr.x, sr.y, sr.w, sr.h, 6, bellOn ? '#2a4a6a' : '#5a1a3a', bellOn ? '#9ae8ff' : '#ff8aa8', 1.5);
         text(ctx, '即座に終わらせる', sr.x + 6, sr.y + sr.h / 2 + 0.5, 9, '#ffffff', 'left', 'middle');
