@@ -9,13 +9,13 @@
     time: 120,                 // 制限時間（秒）。モードに time があればそちらを使う
     // gap=来店の間かく、next=出してから次の注文まで、want=ひとりが頼む数（秒・品）
     modes: {
-      easy: { name: 'ゆったり平日のリリロゼ', short: 'ゆったり平日', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128 },
+      easy: { name: 'ゆったり平日のリリロゼ', short: 'ゆったり平日', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, shotN: 2 },   // 平日はショットがゆるい：2れんぞく目から毎回・ビール2杯からショット
       busy: { name: 'いそがし華金休日のリリロゼ', short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9 , music: [1, 2, 3]},
       // ライバル店との対決（ひとり営業の記録とは別。ベストスコアは保存しない）
-      vsEasy: { name: 'ライバル店と対決（やさしめ）', short: '対決やさしめ', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, time: 150, vs: 'easy' },
+      vsEasy: { name: 'ライバル店と対決（やさしめ）', short: '対決やさしめ', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, time: 150, vs: 'easy', shotN: 2 },
       vsHard: { name: 'ライバル店と対決（むずかしめ）', short: '対決むずかしめ', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'hard' , music: [1, 2, 3]},
       // あいことば対戦（相手はもう1台の人。?online のときだけ入口が出る。ベストスコアは保存しない）
-      onEasy: { name: 'あいことば対戦（平日）', short: '対戦平日', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, time: 150, online: true },
+      onEasy: { name: 'あいことば対戦（平日）', short: '対戦平日', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, time: 150, online: true, shotN: 2 },
       onBusy: { name: 'あいことば対戦（華金）', short: '対戦華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, online: true , music: [1, 2, 3]}
     },
     // ライバル店（CPU）：arrive=注文が来る間かく、work=1品にかかる秒数、odds=[大成功, 成功]の確率（のこりは失敗）
@@ -157,7 +157,7 @@
     if (!A.muted()) A.bgmStart(true, st.M.music);
   };
   G.toTitle = function () {
-    if (st.M && st.M.online && G.net && G.net.leave) G.net.leave();   // あいことば対戦の部屋から出る
+    if (G.net && G.net.leave) G.net.leave();   // あいことば対戦の部屋から出て、あいことばも表示もまっさらに（どのモードから戻っても）
     endHold();
     st.mode = 'title'; st.cust = []; st.tasks = []; st.sel = null; st.seats = []; st.flash = null; st.photo = null;
     hide('result'); hide('hud'); show('title');
@@ -260,6 +260,9 @@
       st.queue.splice(i, 1); i--;
     }
   }
+  // ショットの条件：華金は同じメニュー3れんぞくごと・3こ同時、平日（shotN）は2れんぞく目から毎回・2こ以上同時
+  function streakShot(n) { return st.M && st.M.shotN ? n >= st.M.shotN : n % CFG.shotEvery === 0; }
+  function batchShotN() { return (st.M && st.M.shotN) || CFG.shotEvery; }
   function queueShot(cands) {
     if (st.lastShotT === st.t) return;   // 同じしゅんかんに2つは積まない
     st.lastShotT = st.t;
@@ -462,7 +465,7 @@
       if (st.streak.menu === sk) { st.streak.n++; st.streakCust.push(T.cust); } else { st.streak = { menu: sk, n: 1 }; st.streakCust = [T.cust]; }
       // 同じメニュー3れんぞく（てきぱき2回）でショット
       // お通しはショットの条件にしない（3つたまるのを待つ作戦になってしまうので）
-      if (T.menu !== 'shot' && T.menu !== 'otoshi' && st.streak.n % CFG.shotEvery === 0) queueShot(st.streakCust.slice(-CFG.shotEvery));
+      if (T.menu !== 'shot' && T.menu !== 'otoshi' && streakShot(st.streak.n)) queueShot(st.streakCust.slice(-batchShotN()));
       // お通し10回ごとに皿洗い
       if (T.menu === 'otoshi') { st.otoshiN++; if (st.otoshiN % CFG.dish.every === 0) st.queue.push({ menu: 'dish' }); }
       if (st.streak.n >= 2) teki = Math.min(CFG.streak.max, CFG.streak.per * (st.streak.n - 1));
@@ -485,7 +488,7 @@
     if (st.flash && st.flash.t === 0 && st.flash.batch === st.t) {
       var F = st.flash; F.grades.push(grade); F.gain += gain; F.lines = F.lines.concat(lines); F.custs.push(T.cust);
       // 3こ同時に出せたらショット
-      if (T.menu !== 'otoshi' && F.grades.length === CFG.shotEvery && F.grades.every(function (g) { return g === 'great' || g === 'good'; })) queueShot(F.custs);
+      if (T.menu !== 'otoshi' && F.grades.length === batchShotN() && F.grades.every(function (g) { return g === 'great' || g === 'good'; })) queueShot(F.custs);
       if (grade === 'fail' || F.grade === 'fail') F.note = 'うまくいかないのもあった…';
       else F.note = 'まとめて提供！';
       var order = { great: 3, good: 2, miss: 1.5, fail: 1 };
@@ -602,7 +605,7 @@
       var sk = STREAK_GROUP[o.menu] || o.menu;
       if (rv.streak.menu === sk) rv.streak.n++; else rv.streak = { menu: sk, n: 1 };
       if (rv.streak.n >= 2) gain += Math.min(CFG.streak.max, CFG.streak.per * (rv.streak.n - 1));
-      if (o.menu !== 'shot' && o.menu !== 'otoshi' && rv.streak.n % CFG.shotEvery === 0) rivalShot(rv);
+      if (o.menu !== 'shot' && o.menu !== 'otoshi' && streakShot(rv.streak.n)) rivalShot(rv);
       if (def.party) { rv.party++; rv.sent.mahjong++; getJam(partyJam()); rivalPop((o.menu === 'brandy' ? 'ブランデー' : 'シャンパン') + '成功', '#ffe07a'); }
     } else rv.streak = { menu: null, n: 0 };
     rv.score = Math.max(0, rv.score + gain);
@@ -693,7 +696,7 @@
           grades.push(g);
           rivalScore(rv, o, g);
         });
-        if (w.list.length === CFG.shotEvery && w.list[0].menu === 'beer' && grades.every(function (g) { return g !== 'fail'; })) rivalShot(rv);
+        if (w.list.length >= batchShotN() && w.list[0].menu === 'beer' && grades.every(function (g) { return g !== 'fail'; })) rivalShot(rv);
       }
     }
   }

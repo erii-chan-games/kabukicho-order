@@ -62,6 +62,7 @@ function refreshLobby() {
   host = order[0] === me;
   const pid = others.length ? others.sort((a, b) => ((players[a].at || 0) - (players[b].at || 0)))[0] : null;
   if (peer && !pid && (match || inGame())) { const g = G(); if (g && g.netLeft) g.netLeft(); log('相手が退出しました'); match = null; }
+  if (pid && pid !== peer && !match) log('');   // 新しい相手が来たら、前の「相手が退出しました」は消す
   peer = pid;
   if (pid) peerSeen = true;
   $('net-host').style.display = host && peer ? '' : 'none';
@@ -69,7 +70,7 @@ function refreshLobby() {
   $('net-start').disabled = !(host && peer);
   $('net-jam').disabled = !peer;
   if (!room) return;
-  if (!peer) { status('入りました。相手を待っています…'); $('net-peer').textContent = ''; $('net-mode').textContent = ''; return; }
+  if (!peer) { status('入りました。相手を待っています…'); $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-mj').style.display = 'none'; return; }
   status('つながった！');
   $('net-peer').textContent = ids.length > 2 ? '部屋に ' + ids.length + '人います（2人で遊んでください）' : '相手：いる';
   $('net-mj').style.display = host ? '' : 'none';
@@ -106,15 +107,23 @@ function onEvent(snap) {
   if (ev.type === 'jam' && ev.m === match) { const g = G(); if (g && g.netJam) g.netJam(ev.menu); return; }
   if (ev.type === 'jamtest') { log('相手から「妨害テスト」が届いた！'); try { window.TD.A.sfx('pun'); } catch (e) {} }
 }
-async function leave() {
-  joinGen++;
+async function leave(inJoin) {
+  joinGen++; if (!inJoin) joining = false;
   stopSync();
   seenEv.clear();
   offs.forEach((f) => { try { f(); } catch (e) {} }); offs = [];
   if (fb && room && me) { try { await fb.D.remove(R(`players/${me}`)); } catch (e) {} }
-  room = null; match = null; peer = null; players = {}; host = false;
+  room = null; match = null; peer = null; players = {}; host = false; peerSeen = false;
   mjLove = false; $('net-mj').style.display = 'none';
   $('net-jam').disabled = true; $('net-start').disabled = true; $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-host').style.display = 'none';
+}
+// まっさらに戻す（トップに戻ったとき・部屋の画面の「もどる」）：部屋から抜けて、あいことばも表示も最初の状態に
+async function resetAll() {
+  await leave();
+  $('net-word').value = '';
+  status('まだ入っていません'); log('');
+  $('net-start').style.display = 'none';
+  setMode('onBusy');
 }
 async function join() {
   const word = $('net-word').value;
@@ -122,24 +131,29 @@ async function join() {
   if (joining) return;   // つないでいる途中にもう一度押されても無視
   joining = true;
   try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}   // スマホのキーボードを閉じる
-  await leave();
-  const gen = joinGen;
+  const gen = joinGen + 1;   // 下の leave でこの番号になる。とちゅうで「もどる」が押されると番号がずれる
+  await leave(true);
+  if (gen !== joinGen) return;
   status('つないでいます…');
   try {
     const { auth, A, db, D } = await load();
     if (!auth.currentUser) await A.signInAnonymously(auth);
-    me = auth.currentUser.uid;
-    room = await roomName(word);
     if (gen !== joinGen) return;   // とちゅうで「もどる」などが押された
+    me = auth.currentUser.uid;
+    const r = await roomName(word);
+    if (gen !== joinGen) return;
+    room = r;
     offs.push(D.onValue(D.ref(db, '.info/serverTimeOffset'), (s) => { offset = +s.val() || 0; }));
     const myRef = R(`players/${me}`);
     await D.onDisconnect(myRef).remove();
+    if (gen !== joinGen) return;
     await D.set(myRef, { on: true, at: D.serverTimestamp() });
+    if (gen !== joinGen) { D.remove(myRef).catch(() => {}); return; }   // 入ったとたんに「もどる」：すぐ抜ける
     status('入りました。相手を待っています…');
     offs.push(D.onValue(R('players'), (snap) => { players = snap.val() || {}; refreshLobby(); }, (e) => status('読めませんでした：' + why(e))));
     offs.push(D.onChildAdded(R('events'), onEvent, (e) => log('合図を読めませんでした：' + why(e))));
-  } catch (e) { status('つなげませんでした：' + why(e)); }
-  finally { joining = false; }
+  } catch (e) { if (gen === joinGen) status('つなげませんでした：' + why(e)); }
+  finally { if (gen === joinGen) joining = false; }
 }
 // game.js から呼ばれるところ
 function hook() {
@@ -148,15 +162,15 @@ function hook() {
     send: (ev) => send(Object.assign({ m: match }, ev)),
     ended: () => {},   // 終わったあとも点数は書きつづける（相手の結果画面のため）
     again: () => { $('net').style.display = 'flex'; refreshLobby(); },   // 結果画面の「もういちど」：部屋の画面へ
-    leave: () => { leave(); }
+    leave: () => { resetAll(); }
   };
   return true;
 }
 if (!hook()) window.addEventListener('load', hook);
 // アドレスの最後に ?online がついているときだけボタンを出す
 if ($('btn-net') && /(^|[?&])online(=|&|$)/.test(location.search.slice(1))) $('btn-net').style.display = '';
-$('btn-net') && $('btn-net').addEventListener('click', () => { $('net').style.display = 'flex'; });
-$('net-back').addEventListener('click', async () => { await leave(); $('net').style.display = 'none'; status('まだ入っていません'); log(''); });
+$('btn-net') && $('btn-net').addEventListener('click', () => { if (!room && !joining) { $('net-word').value = ''; status('まだ入っていません'); log(''); } $('net').style.display = 'flex'; });
+$('net-back').addEventListener('click', async () => { $('net').style.display = 'none'; await resetAll(); });
 $('net-join').addEventListener('click', join);
 $('net-word').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); join(); } });
 $('net-easy').addEventListener('click', () => setMode('onEasy'));

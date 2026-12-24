@@ -1498,9 +1498,7 @@
         // 2まいのメニューは2まい目で、それ以外は3まい目で判定
         if (m && (m.length === picked.length)) {
           s.made.push(m); s.pts += m.length === 2 ? 20 : 50; s.pop = { s: ckName(m), t: 0 }; api.sfx('bonus');
-          if (s.made.length === 1) {
-            s.sel.forEach(function (j) { s.cards[j].gone = true; });   // 1つ目のメニューの札は場から消す（詰まない配り方なので、のこりで必ず2つ目が作れる）
-          }
+          s.sel.forEach(function (j) { s.cards[j].gone = true; });   // 作ったメニューの札はすぐ場から消す（1つ目のあとも、のこりで必ず2つ目が作れる配り方。2つ目のあとは余りの札だけ残る）
           s.sel = [];
         } else if (picked.length >= 3) { s.fake = CK_FAKE.indexOf(picked.join('|')) >= 0; s.sel = []; s.bad = s.fake ? 1.1 : 0.7; api.sfx('fail'); }
         return;
