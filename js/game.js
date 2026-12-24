@@ -26,6 +26,7 @@
     hiloJoker: 1 / 27,   // ハイロー：ふせたカードがジョーカーになる割合（54まいに2まい）
     dogStar: { chance: 0.1, bonus: 60 },   // 犬さがし：両方にいる子がシャルかチャチャになる割合と、そのときのボーナス点
     chashuWait: 2.5,   // 中華料理カード：「チャー」「シュー」をえらんだまま何秒止まったらツッコミを出すか
+    jamRankBase: 1.5,   // 3〜6人のあいことば対戦：妨害のあて先の重み。順位が1つ上がるごとにこの倍率
     chinitsu: 2.5,
     kanBonus: 1.5,   // スピード麻雀をカンしてあがったときの槓子ボーナス（ルールブックのカン3点÷ポン2点）。清一色ともかさなる
     tenho: { chance: 1 / 30, mult: 5 },   // スピード麻雀の天和（配った時点であがり）：出る割合・点数の倍率。ショットも1つ必ず追加
@@ -592,10 +593,10 @@
   // こちらからライバル店へ妨害を送る
   function partyJam() { return Math.random() < CFG.partyJamChuka ? 'chuka' : 'mahjong'; }
   function shotJam() { return Math.random() < CFG.shotJamDish ? 'jamdish' : 'jamdog'; }
-  // 3〜6人：妨害のあて先は、スコアが上の人ほど狙われやすい。残っている全員（自分もふくむ）の順位で、1つ上がるごとに重み2倍（6人なら32:16:8:4:2:1）。同点は同じ重み
+  // 3〜6人：妨害のあて先は、スコアが上の人ほど狙われやすい。残っている全員（自分もふくむ）の順位で、1つ上がるごとに重み1.5倍（6人なら約7.6:5.1:3.4:2.3:1.5:1）。同点は同じ重み
   function pickTarget(act) {
     var all = act.map(function (p) { return p.sc; }).concat([st.score]), n = all.length;
-    var w = act.map(function (p) { var rank = 1 + all.filter(function (v) { return v > p.sc; }).length; return Math.pow(2, n - rank); });
+    var w = act.map(function (p) { var rank = 1 + all.filter(function (v) { return v > p.sc; }).length; return Math.pow(CFG.jamRankBase, n - rank); });
     var tot = w.reduce(function (a, b) { return a + b; }, 0), r = Math.random() * tot;
     for (var i = 0; i < act.length; i++) { r -= w[i]; if (r < 0) return act[i]; }
     return act[act.length - 1];
