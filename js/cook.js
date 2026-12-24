@@ -1642,7 +1642,7 @@
     update: function (T, dt, api) {
       var s = T.s;
       s.drawT += dt;
-      if (T.tenho && !s.shotDone) { s.shotDone = true; api.sfx('bonus'); api.forceShot(); }
+      if (T.tenho && !s.shotDone) { s.shotDone = true; if (TD.A && TD.A.tenhoJingle) TD.A.tenhoJingle(); api.forceShot(); }
       if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow + (T.tenho ? 1.4 : 0) && !s.fin) { s.fin = true; api.finish(T, 'great', T.tenho ? '天和！点数' + C.tenho.mult + '倍＋ショット' : (T.chinitsu ? '清一色！点数2.5倍' : 'あがり！妨害クリア')); } }
     },
     geo: function (B) {

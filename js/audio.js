@@ -1,4 +1,4 @@
-// audio.js : 効果音と、BGM4曲（どれもこのゲームのためのオリジナル曲・WebAudioでその場で鳴らす。平日は1〜3曲目、華金は2〜4曲目から毎回ランダム）
+// audio.js : 効果音と、BGM4曲と天和のジングル（どれもこのゲームのためのオリジナル曲・WebAudioでその場で鳴らす。平日は1〜3曲目、華金は2〜4曲目から毎回ランダム）
 (function () {
   'use strict';
   var TD = window.TD;
@@ -354,6 +354,60 @@
   A.bgmTempo = function (bpm) { bgm.factor = bpm / BASE_BPM; setE8(); };
   A.bgmName = function () { return TRACKS[bgm.track].name; };
   A._tracks = TRACKS; A._bgm = bgm; // テスト用
+
+
+  // ---- 天和のジングル（いわゆる「オリエンタル・リフ」をメロディに。ニ調・BPM168・4小節。銅鑼・木魚・琴ふうの合いの手つき） ----
+  function gong(t, vol) {
+    [[38, 1], [38.6, 0.5], [45.3, 0.45], [50.9, 0.3], [57.2, 0.22], [61.7, 0.12]].forEach(function (p, i) {
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(freq(p[0]) * 1.02, t); o.frequency.exponentialRampToValueAtTime(freq(p[0]), t + 0.4);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * p[1], t + 0.02 + i * 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6 - i * 0.2);
+      o.connect(g); g.connect(jgGain); o.start(t); o.stop(t + 2.7);
+    });
+    nz(t, 0.9, vol * 0.35, 'bandpass', 900, jgGain);
+    nz(t, 0.06, vol * 0.5, 'lowpass', 400, jgGain);
+  }
+  function woodblock(t, hi) { var o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = hi ? 1250 : 880; g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07); o.connect(g); g.connect(jgGain); o.start(t); o.stop(t + 0.09); }
+  var jgGain = null;
+  A.tenhoJingle = function () {
+    if (!ac || muted) return 0;
+    if (!jgGain) { jgGain = ac.createGain(); jgGain.gain.value = 0.75; jgGain.connect(master); }
+    var e8 = 60 / 168 / 2, t0 = ac.currentTime + 0.05, bar = 8 * e8, D5 = 74, C5 = 72, A4 = 69, E5 = 76, G5 = 79, A5 = 81, C6 = 84, D6 = 86;
+    // メロディ（8分を1として長さ）
+    var mel = [
+      [D5, 1, D5, 1, D5, 1, D5, 1, C5, 2, C5, 2],
+      [A4, 2, A4, 2, C5, 4],
+      [A4, 0.5, C5, 0.5, D5, 0.5, E5, 0.5, G5, 0.5, A5, 0.5, C6, 0.5, D6, 0.5, C6, 1, A5, 1, G5, 2],
+      [D5, 1, D5, 1, D5, 1, D5, 1, A4, 1, C5, 1, D5, 2]
+    ];
+    mel.forEach(function (m, b) {
+      var tt = t0 + b * bar;
+      for (var i = 0; i < m.length; i += 2) {
+        var n = m[i], d = m[i + 1] * e8, run = b === 2 && m[i + 1] < 1;
+        if (run) pluck(tt, n, 0.09, jgGain);
+        else {
+          osc('square', tt, n, d * 0.88, 0.07, jgGain, { lp: 2400, rel: 0.05, vib: d >= 2 * e8 });
+          osc('sine', tt, n + 12, d * 0.6, 0.035, jgGain, { rel: 0.08 });
+          pluck(tt, n, 0.05, jgGain);
+        }
+        tt += d;
+      }
+      for (var q = 0; q < 4; q++) woodblock(t0 + b * bar + q * 2 * e8, q % 2);   // ポク・ポク
+      osc('triangle', t0 + b * bar, 50, bar * 0.95, 0.12, jgGain, { rel: 0.1 });   // ニ・イの低い持続音
+      osc('triangle', t0 + b * bar, 57, bar * 0.95, 0.07, jgGain, { rel: 0.1 });
+    });
+    gong(t0, 0.5);
+    var tEnd = t0 + 3 * bar + 6 * e8;
+    gong(tEnd, 0.45);
+    [62, 69, 74].forEach(function (n) { osc('triangle', tEnd, n, 1.4, 0.06, jgGain, { rel: 0.6 }); });
+    // 鳴っているあいだはBGMを小さく、終わったら戻す
+    bgmGain.gain.cancelScheduledValues(ac.currentTime);
+    bgmGain.gain.setTargetAtTime(0.06, ac.currentTime, 0.05);
+    var len = tEnd + 1.6 - ac.currentTime;
+    setTimeout(function () { if (bgm.on && ac) bgmGain.gain.setTargetAtTime(0.8, ac.currentTime, 0.3); }, len * 1000);
+    return len;
+  };
 
   // ---- 効果音 ----
   function sweep(type, f0, f1, t0, dur, vol) {
