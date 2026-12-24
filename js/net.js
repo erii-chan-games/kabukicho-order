@@ -13,11 +13,12 @@ const firebaseConfig = {
   appId: '1:334651187004:web:448a414704235e84fc0839'
 };
 const SYNC_MS = 400;   // 自分のようすを書く間かく
-// 3〜4人まで遊べる試し版：アドレスに ?multi があるときだけ。部屋も2人版とは別（同じあいことばでも2人版の部屋とはまざらない）
+// 3〜6人まで遊べる試し版：アドレスに ?multi があるときだけ。部屋も2人版とは別（同じあいことばでも2人版の部屋とはまざらない）
 const MULTI = /(^|[?&])multi(=|&|$)/.test(location.search.slice(1));
-const MAX = MULTI ? 4 : 2;
-const LABELS = ['A', 'B', 'C'];
-let parts = null, gone = new Set(), freshJoin = false;   // parts：いまの試合に出ている人（自分もふくむ）、gone：試合のとちゅうで抜けた人
+const MAX = MULTI ? 6 : 2;
+const LABELS = ['A', 'B', 'C', 'D', 'E'];
+const OLD4 = 'lilly-roserium-4:';   // 4人までだった前の試し版の部屋（まざらないように6人版は別の部屋）
+let parts = null, gone = new Set(), freshJoin = false, oldMsg = '';   // parts：いまの試合に出ている人（自分もふくむ）、gone：試合のとちゅうで抜けた人
 let fb = null, me = null, room = null, offs = [], offset = 0;
 let joining = false, joinGen = 0;   // 「入る」の二度押しで監視が2つ付かないように
 const seenEv = new Set();   // 同じ合図を2回読まない
@@ -39,8 +40,23 @@ async function load() {
   fb = { auth: auth.getAuth(a), A: auth, db: db.getDatabase(a), D: db };
   return fb;
 }
+async function roomHash(prefix, word) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(prefix + word.trim()));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+// 前の4人版のページを開いたままの人が、同じあいことばで待っていないか一度だけ見る（いれば「読み込み直してもらって」と出す）
+async function peekOld4(word, gen) {
+  try {
+    const h = await roomHash(OLD4, word); if (gen !== joinGen) return;
+    const off = fb.D.onValue(fb.D.ref(fb.db, `rooms/${h}/players`), (snap) => {
+      try { off(); } catch (e) {}
+      const n = Object.keys(snap.val() || {}).length;
+      if (n && gen === joinGen) { oldMsg = '前の版（4人まで）の画面のまま待っている人が' + n + '人います。その人にページを読み込み直してもらってください'; log(oldMsg); }
+    }, () => {});
+  } catch (e) {}
+}
 async function roomName(word) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode((MULTI ? 'lilly-roserium-4:' : 'lilly-roserium:') + word.trim()));
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode((MULTI ? 'lilly-roserium-6:' : 'lilly-roserium:') + word.trim()));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');   // 64けたの16進
 }
 const why = (e) => String((e && (e.code || e.message)) || e);
@@ -70,7 +86,7 @@ function refreshLobbyMulti() {
     freshJoin = false;
     const busy = others.some((k) => players[k].st && (players[k].st.md === 'play' || players[k].st.md === 'count'));
     if (order.indexOf(me) >= MAX || busy) {
-      const msg = busy ? 'いま試合中です。終わってから入ってください' : '満員です（4人まで）。別のあいことばで入ってください';
+      const msg = busy ? 'いま試合中です。終わってから入ってください' : '満員です（6人まで）。別のあいことばで入ってください';
       leave().then(() => { status(msg); }); return;
     }
   }
@@ -82,13 +98,13 @@ function refreshLobbyMulti() {
     if (parts.every((k) => k === me || gone.has(k)) && !inGame()) { match = null; parts = null; }
   }
   const room4 = order.slice(0, MAX), n = room4.length, enough = n >= 2;
-  if (others.length && !match) log('');
+  if (others.length && !match) log(oldMsg);   // 前の版で待っている人の知らせだけは残す
   $('net-host').style.display = host && enough ? '' : 'none';
   $('net-start').style.display = host ? '' : 'none';
   $('net-start').disabled = !(host && enough);
-  if (!enough) { status('入りました。ほかの人を待っています…（2〜4人で遊べます）'); $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-mj').style.display = 'none'; return; }
+  if (!enough) { status('入りました。ほかの人を待っています…（2〜6人で遊べます）'); $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-mj').style.display = 'none'; return; }
   status('つながった！');
-  $('net-peer').textContent = 'いま部屋に ' + n + '人（4人まで）';
+  $('net-peer').textContent = 'いま部屋に ' + n + '人（6人まで）';
   $('net-mj').style.display = host ? '' : 'none';
   $('net-mj').textContent = '麻雀大好きモード：' + (mjLove ? 'オン' : 'オフ');
   $('net-mj').classList[mjLove ? 'add' : 'remove']('sel');
@@ -151,7 +167,7 @@ function onEvent(snap) {
   }
   if (ev.from === me) return;
   if (ev.type === 'jam' && ev.m === match) {
-    if (MULTI && ev.to !== me) return;   // 3〜4人：あて先が自分のときだけ受けとる（ほかの人あての妨害は見送る）
+    if (MULTI && ev.to !== me) return;   // 3〜6人：あて先が自分のときだけ受けとる（ほかの人あての妨害は見送る）
     const g = G(); if (g && g.netJam) g.netJam(ev.menu); return;
   }
 }
@@ -161,7 +177,7 @@ async function leave(inJoin) {
   seenEv.clear();
   offs.forEach((f) => { try { f(); } catch (e) {} }); offs = [];
   if (fb && room && me) { try { await fb.D.remove(R(`players/${me}`)); } catch (e) {} }
-  room = null; match = null; peer = null; players = {}; host = false; peerSeen = false; parts = null; gone = new Set(); freshJoin = false;
+  room = null; match = null; peer = null; players = {}; host = false; peerSeen = false; parts = null; gone = new Set(); freshJoin = false; oldMsg = '';
   { const g = G(); if (g) g.netMulti = null; }
   mjLove = false; $('net-mj').style.display = 'none';
   $('net-start').disabled = true; $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-host').style.display = 'none';
@@ -202,17 +218,18 @@ async function join() {
     await D.set(myRef, { on: true, at: D.serverTimestamp() });
     if (gen !== joinGen) { D.remove(myRef).catch(() => {}); return; }   // 入ったとたんに「もどる」：すぐ抜ける
     status('入りました。相手を待っています…');
+    if (MULTI) peekOld4(word, gen);
     offs.push(D.onValue(R('players'), (snap) => { players = snap.val() || {}; refreshLobby(); }, (e) => status('読めませんでした：' + why(e))));
     offs.push(D.onChildAdded(R('events'), onEvent, (e) => log('合図を読めませんでした：' + why(e))));
   } catch (e) { if (gen === joinGen) status('つなげませんでした：' + why(e)); }
   finally { if (gen === joinGen) joining = false; }
 }
-// 試し版の目じるし：タイトルのいちばん上と入口のボタンに「4人まで」を出す
+// 試し版の目じるし：タイトルのいちばん上と入口のボタンに「6人まで」を出す
 if (MULTI) {
   const box = document.querySelector('#title .box');
-  if (box) { const b = document.createElement('div'); b.className = 'multi-badge'; b.textContent = '4人対戦の試し版（あいことば対戦は2〜4人）'; box.insertBefore(b, box.firstChild); }
-  const bt = $('btn-net'); if (bt) bt.innerHTML = 'あいことば対戦（4人まで）<span class="sub2">2〜4人で同じあいことばを入れて対戦</span>';
-  const h = document.querySelector('#net .net-help'); if (h) h.textContent = '2〜4台で同じあいことばを入れると、同じ部屋で対戦できます。';
+  if (box) { const b = document.createElement('div'); b.className = 'multi-badge'; b.textContent = '6人対戦の試し版（あいことば対戦は2〜6人）'; box.insertBefore(b, box.firstChild); }
+  const bt = $('btn-net'); if (bt) bt.innerHTML = 'あいことば対戦（6人まで）<span class="sub2">2〜6人で同じあいことばを入れて対戦</span>';
+  const h = document.querySelector('#net .net-help'); if (h) h.textContent = '2〜6台で同じあいことばを入れると、同じ部屋で対戦できます。';
 }
 // game.js から呼ばれるところ
 function hook() {

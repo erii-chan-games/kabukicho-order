@@ -175,7 +175,7 @@
   // 'block' = もう1本多いので出さない、'behind' = 少ないので少し来やすく、'' = ふつう
   function partyGate(mine, other) {
     if (!st.rv) return '';
-    // 3〜4人のあいことば対戦：いちばん少ない人より1本多ければ出さない、いちばん多い人より少なければ少し来やすく（全員の差が1本までにそろう）
+    // 3〜6人のあいことば対戦：いちばん少ない人より1本多ければ出さない、いちばん多い人より少なければ少し来やすく（全員の差が1本までにそろう）
     var hi = st.multi && st.rv.partyMax != null ? st.rv.partyMax : other;
     if (mine >= other + CFG.vsParty.lead) return 'block';
     return mine < hi ? 'behind' : '';
@@ -555,7 +555,7 @@
     st.multi = false; st.peers = null;
     if (st.M.online) {   // あいことば対戦：相手のようすはネットから届く（ここでは動かさない）
       st.rv = { remote: true, orders: [], work: null, score: 0, stats: { jam: 0 }, party: 0, partyN: 0, sent: { jamdog: 0, mahjong: 0 }, pops: [], streak: { menu: null, n: 0 } };
-      // 3〜4人まで遊べる版（?multi）：相手ごとのようす。st.rv は「いちばん強い相手」のまとめとして使う
+      // 3〜6人まで遊べる版（?multi）：相手ごとのようす。st.rv は「いちばん強い相手」のまとめとして使う
       st.multi = !!(G.netMulti && G.netMulti.length);
       st.peers = st.multi ? G.netMulti.map(function (p) { return { id: p.id, label: p.label, sc: 0, pn: 0, pa: 0, jm: 0, left: false }; }) : null;
       return;
@@ -595,7 +595,7 @@
   function sendJam(menu) {
     var rv = st.rv; if (!rv || st.mode !== 'play') return;
     if (st.mjLove) menu = 'mahjong';
-    if (rv.remote && st.multi) {   // 3〜4人：自分以外のだれか1人（抜けた人はのぞく）に送る。あて先は送る側で決めて合図に入れる
+    if (rv.remote && st.multi) {   // 3〜6人：自分以外のだれか1人（抜けた人はのぞく）に送る。あて先は送る側で決めて合図に入れる
       var act = st.peers.filter(function (p) { return !p.left; });
       if (!act.length) return;
       var to = act[Math.floor(Math.random() * act.length)];
@@ -731,14 +731,15 @@
     var y = SHOP_Y, h = 22;
     ctx.fillStyle = 'rgba(22,12,34,0.86)'; ctx.fillRect(0, y, W, h);
     ctx.fillStyle = '#5ab0e0'; ctx.fillRect(0, y + h - 1, W, 1);
-    if (st.multi) {   // 3〜4人：上の帯は相手のスコアだけ
+    if (st.multi) {   // 3〜6人：上の帯は相手のスコアだけ
       var n = st.peers.length, cw = (W - 8) / Math.max(1, n);
       st.peers.forEach(function (p, i) {
         var x0 = 4 + i * cw;
         if (i) { ctx.fillStyle = 'rgba(90,176,224,0.35)'; ctx.fillRect(x0 - 2, y + 3, 1, h - 6); }
-        text(ctx, 'ライバル店' + p.label + (p.left ? '（退出）' : ''), x0 + 2, y + 9, 8, p.left ? '#8a8098' : '#9ae8ff');
-        text(ctx, String(p.sc), x0 + 2, y + 19, 11, p.left ? '#8a8098' : '#ffffff');
-        if (p.pa) text(ctx, '×' + p.pa, x0 + cw - 6, y + 19, 8, '#ffe07a', 'right');   // シャンパン・ブランデーの本数
+        var wide = n <= 3;   // 4人以上の相手のときは短く「A店」
+        text(ctx, (wide ? 'ライバル店' + p.label : p.label + '店') + (p.left ? (wide ? '（退出）' : ' 退出') : ''), x0 + 2, y + 9, 8, p.left ? '#8a8098' : '#9ae8ff');
+        text(ctx, String(p.sc), x0 + 2, y + 19, wide ? 11 : 10, p.left ? '#8a8098' : '#ffffff');
+        if (p.pa) text(ctx, '×' + p.pa, x0 + cw - (wide ? 6 : 3), y + 9, 8, '#ffe07a', 'right');   // シャンパン・ブランデーの本数
       });
       rv.pops.forEach(function (p) { ctx.globalAlpha = 1 - Math.max(0, p.t - 1.1) / 0.5; text(ctx, p.s, W - 4, y + h + 10, 9, p.col, 'right', 'alphabetic', '#1a0a20'); ctx.globalAlpha = 1; });   // 帯の下に出す
       return;
@@ -1206,7 +1207,7 @@
     }
     $('r-score').textContent = st.score;
     var big = !vs && st.score >= BIG_DAY;
-    if (st.M.online && st.multi) {   // 3〜4人：順位とスコア
+    if (st.M.online && st.multi) {   // 3〜6人：順位とスコア
       var rows = [{ me: true, label: 'あなた', sc: st.score }].concat(st.peers.map(function (p) { return { label: 'ライバル店' + p.label + (p.left ? '（退出）' : ''), sc: p.sc, left: p.left }; }));
       var ranked = rows.filter(function (r) { return !r.left; }).sort(function (a, b) { return b.sc - a.sc; });
       var myRank = 1 + ranked.filter(function (r) { return r.sc > st.score; }).length;
@@ -1293,7 +1294,7 @@
     rv.score = +p.sc || 0; rv.partyN = +p.pn || 0; rv.party = +p.pa || 0; rv.stats.jam = +p.jm || 0;
     rv.orders = (p.od || []).filter(function (o) { return o && K.defs[o[0]]; }).map(function (o, i) { return { id: i, menu: o[0], jam: !!o[1], life: +o[2] || 0, max: 1 }; });
   };
-  // 3〜4人：相手みんなのようすが届いた（id → 自分のようす）
+  // 3〜6人：相手みんなのようすが届いた（id → 自分のようす）
   G.netPeers = function (map) {
     if (!st.multi || !st.rv) return;
     st.peers.forEach(function (p) { var q = map[p.id]; if (q) { p.sc = +q.sc || 0; p.pn = +q.pn || 0; p.pa = +q.pa || 0; p.jm = +q.jm || 0; } });
@@ -1303,7 +1304,8 @@
     st.rv.partyMax = Math.max.apply(null, all.map(function (p) { return p.pn; }));
     st.rv.stats.jam = 0;
   };
-  // 3〜4人：だれか1人が抜けた。のこりが自分だけになったら終わり
+  G.netTestSendJam = function (menu) { sendJam(menu); };   // テスト用
+  // 3〜6人：だれか1人が抜けた。のこりが自分だけになったら終わり
   G.netLeftOne = function (id) {
     if (!st.multi) return;
     var p = st.peers.filter(function (q) { return q.id === id; })[0]; if (!p || p.left) return;
