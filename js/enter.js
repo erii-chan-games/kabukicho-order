@@ -9,27 +9,36 @@
   var sq = (window.location && window.location.search) || '';
   var $ = function (id) { return document.getElementById(id); };
 
-  // ---- ゲーム本体の読みこみ（template の中の script を、書いてある順に1つずつ） ----
+  // ---- ゲーム本体の読みこみ ----
+  // template の中の script を読む。ふつうの script は一度に入れて（async=false なので、取りに行くのは同時、動くのは書いた順）、
+  // ぜんぶ動いたら、書いてあった初期化（インラインの script）を動かし、最後にモジュール（net.js・rank.js）
+  function list() { var tpl = $('game-scripts'); return tpl ? Array.prototype.slice.call((tpl.content || tpl).querySelectorAll('script')) : []; }
+  function preload() {   // 入口を見ているあいだに、ゲーム本体を先に取ってきておく（動かすのは扉をタップしてから）
+    list().forEach(function (src) {
+      var u = src.getAttribute('src'); if (!u) return;
+      var l = document.createElement('link'); l.rel = src.type === 'module' ? 'modulepreload' : 'preload'; l.as = 'script'; l.href = u;
+      if (document.head) document.head.appendChild(l);
+    });
+  }
   function boot(done) {
-    var tpl = $('game-scripts');
-    var list = tpl ? Array.prototype.slice.call((tpl.content || tpl).querySelectorAll('script')) : [];
-    var i = 0;
-    (function next() {
-      if (i >= list.length) { if (done) done(); return; }
-      var src = list[i++], s = document.createElement('script');
-      if (src.type) s.type = src.type;
-      if (src.getAttribute('src')) {
-        s.src = src.getAttribute('src');
-        if (s.type === 'module') { document.body.appendChild(s); next(); return; }   // モジュールは待たない（今までどおり）
-        s.async = false;
-        s.onload = next; s.onerror = next;
-        document.body.appendChild(s);
-      } else {
-        s.textContent = src.textContent;
-        document.body.appendChild(s);   // その場で動く
-        next();
-      }
-    })();
+    var all = list(), classic = [], inline = [], mods = [];
+    all.forEach(function (src) {
+      if (src.type === 'module') mods.push(src);
+      else if (src.getAttribute('src')) classic.push(src); else inline.push(src);
+    });
+    var left = classic.length;
+    function after() {
+      inline.forEach(function (src) { var s = document.createElement('script'); s.textContent = src.textContent; document.body.appendChild(s); });
+      mods.forEach(function (src) { var s = document.createElement('script'); s.type = 'module'; s.src = src.getAttribute('src'); document.body.appendChild(s); });
+      if (done) done();
+    }
+    if (!left) { after(); return; }
+    classic.forEach(function (src) {
+      var s = document.createElement('script');
+      s.src = src.getAttribute('src'); s.async = false;
+      s.onload = s.onerror = function () { if (--left === 0) after(); };
+      document.body.appendChild(s);
+    });
   }
 
   var flag = null;
@@ -47,7 +56,7 @@
     lilly: { door: [20, 118, 30, 68], col: '#a8202a', frame: '#e8b448', light: '#ffd890', btn: '#b8202a', btnEdge: '#f0c050', label: 'リリロゼに入る', sign: 'リリロゼ', signCol: '#f0c050' },
     haruna: { door: [85, 118, 30, 68], col: '#7cc4ea', frame: '#ffffff', light: '#fff0fa', btn: '#5aa8dc', btnEdge: '#ffffff', label: 'どりちゅみに入る', sign: 'どりちゅみ', signCol: '#ff6aa8' }
   };
-  var por = {}, open = null, picked = null, t0 = 0;
+  var por = {}, open = null, picked = null, t0 = 0, DOOR = 170, FADE = 70;   // 扉が開く秒数とフェード（タップからトップまで約0.25秒）
   var scene = document.createElement('canvas'); scene.width = SW; scene.height = SH;
 
   function rc(x, a, b, w, h, c) { x.fillStyle = c; x.fillRect(a, b, w, h); }
@@ -110,7 +119,7 @@
   }
   function rr(x, a, b, w, h, r, f, s) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); x.fillStyle = f; x.fill(); if (s) { x.lineWidth = 2; x.strokeStyle = s; x.stroke(); } }
   function draw() {
-    var x = cv.getContext('2d'), p = open ? Math.min(1, (performance.now() - t0) / 700) : 0;
+    var x = cv.getContext('2d'), p = open ? Math.min(1, (performance.now() - t0) / DOOR) : 0;
     drawScene();
     var sx = scene.getContext('2d');
     drawDoor(sx, 'lilly', picked === 'lilly' ? p : 0); drawDoor(sx, 'haruna', picked === 'haruna' ? p : 0);
@@ -160,6 +169,7 @@
   }
   draw();
   portraits();
+  preload();
 
   cv.addEventListener('click', function (e) {
     if (picked) return;
@@ -178,9 +188,9 @@
     window.TD_ENTER = picked; TD.__entered = true;
     open = true; t0 = performance.now(); draw();
     var booted = false, animDone = false;
-    function finish() { if (!booted || !animDone) return; box.style.opacity = '0'; setTimeout(function () { box.style.display = 'none'; }, 260); }
-    setTimeout(function () { animDone = true; finish(); }, 750);
+    function finish() { if (!booted || !animDone) return; box.style.opacity = '0'; setTimeout(function () { box.style.display = 'none'; }, FADE); }
+    setTimeout(function () { animDone = true; finish(); }, DOOR + 10);
     boot(function () { booted = true; finish(); });
   });
-  TD._enter = { draw: draw, layout: function () { return L; }, shop: SHOP, por: por, open: function (k, p) { picked = k; open = true; t0 = performance.now() - p * 700; draw(); } };   // テスト用
+  TD._enter = { draw: draw, layout: function () { return L; }, shop: SHOP, por: por, open: function (k, p) { picked = k; open = true; t0 = performance.now() - p * DOOR; draw(); } };   // テスト用
 })();

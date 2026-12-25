@@ -23,13 +23,14 @@ function run(search, opts) {
   const win = { location: { search, href: 'https://x/' + search, pathname: '/' }, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2, TD: undefined,
     sessionStorage: { getItem: (k) => (k in ss ? ss[k] : null), setItem: (k, v) => { ss[k] = v; }, removeItem: (k) => { delete ss[k]; } },
     addEventListener() {}, requestAnimationFrame() {}, AudioContext: function () { const a = { createBuffer: () => ({}), createBufferSource: () => ({ connect() {}, start() {} }), destination: {}, resume() {} }; acs.push(a); return a; } };
-  const doc = { baseURI: 'https://x/', getElementById: (id) => els[id] || null,
+  const preloaded = [];
+  const doc = { baseURI: 'https://x/', getElementById: (id) => els[id] || null, head: { appendChild: (e) => preloaded.push(e.href) },
     createElement: (t) => { const e = mk(t); return e; },
     body: { appendChild: (e) => { if (e.tag === 'script') { loaded.push(e.src || (e.type === 'module' ? 'module?' : 'inline')); if (e.onload) e.onload(); } if (e.tag === 'iframe') loaded.push('iframe'); }, removeChild() {} } };
   const g = { window: win, document: doc, performance: { now: () => 0 }, setTimeout: (f) => f(), Math, console };
   vm.createContext(g);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/enter.js'), 'utf8'), g);
-  return { win, els, loaded, ss, acs, tap: (lx) => { const L = win.TD._enter.layout(); els['enter-cv'].fire('click', { clientX: L.ox + lx * L.k, clientY: L.oy + 300 * L.k }); } };
+  return { win, els, loaded, ss, acs, preloaded, tap: (lx) => { const L = win.TD._enter.layout(); els['enter-cv'].fire('click', { clientX: L.ox + lx * L.k, clientY: L.oy + 300 * L.k }); } };
 }
 const scriptsOnly = (l) => l.filter((s) => s !== 'iframe');
 // 1) パラメータなし：入口だけ、音なし、本体はまだ読まない
@@ -43,7 +44,8 @@ r.tap(200);
 ok(r.win.TD_ENTER === 'haruna' && r.win.TD.__entered === true, 'tap right door -> どりちゅみ: ' + r.win.TD_ENTER);
 ok(r.acs.length === 1 && r.win.TD.__ac === r.acs[0], 'audio context made inside the tap');
 const order = scriptsOnly(r.loaded);
-ok(order[0] === 'js/pix.js' && order.indexOf('js/theme.js') === 1 && order.indexOf('inline') === order.indexOf('js/rankview.js') + 1 && order.indexOf('js/sound.js') > order.indexOf('inline'), 'scripts in the same order as before: ' + order.join(' '));
+ok(order[0] === 'js/pix.js' && order.indexOf('js/theme.js') === 1 && order.indexOf('js/game.js') < order.indexOf('js/rankview.js') && order.indexOf('inline') > order.indexOf('js/sound.js') && order.indexOf('js/net.js') > order.indexOf('inline'), 'classic scripts in order (fetched together), then init, then modules: ' + order.join(' '));
+ok(r.preloaded.length >= 15, 'game scripts preloaded while the entrance is shown: ' + r.preloaded.length);
 ok(order.filter((s) => s === 'module?').length === 0 && order.indexOf('js/net.js') >= 0 && order.indexOf('js/rank.js') >= 0, 'modules net.js and rank.js loaded');
 ok(r.els.enter.style.display === 'none', 'entrance hidden after the door opens');
 const inline = tplScripts.find((s) => !s.src).text;
