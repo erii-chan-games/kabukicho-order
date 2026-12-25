@@ -616,7 +616,11 @@
     rivalPop('妨害を送った！', '#ffe07a');
   }
   // ライバル店からこちらへ妨害が来る
+  // 「麻雀なし」：この端末に届く妨害のスピード麻雀は、ぜんぶ中華カードにする（どのモードでも・麻雀大好きモードや天和の送り返しでも）
+  var NOMJ_KEY = 'eto_nomahjong';
+  G.noMahjong = function () { return lsGet(NOMJ_KEY, '0') === '1'; };
   function getJam(menu) {
+    if (menu === 'mahjong' && G.noMahjong()) menu = 'chuka';
     st.queue.push({ menu: menu });
     addPop(W / 2, SHOP_Y + 34, 'ライバル店から妨害！', '#ff8aa8', 12);
     A.sfx('pun');
@@ -630,7 +634,7 @@
       if (o.menu === 'mahjong' && !rv.remote && Math.random() < CFG.tenho.chance) {
         gain = Math.round(gain * CFG.tenho.mult);
         rivalPop('ライバル店が天和！', '#ffd040');
-        rivalAdd(rv, 'shot'); getJam('mahjong');   // ショットの妨害はなし。送ってくるのは麻雀1つだけ addPop(W / 2, SHOP_Y + 50, 'ライバル店の天和！麻雀が送り返された', '#ffd040', 12);
+        rivalAdd(rv, 'shot'); getJam('mahjong'); addPop(W / 2, SHOP_Y + 50, 'ライバル店の天和！妨害が送り返された', '#ffd040', 12);   // ショットの妨害はなし。送ってくるのは麻雀1つだけ（麻雀なしなら中華カード）
       }
       rv.score += gain; return;
     }
@@ -1258,6 +1262,12 @@
     var rb = $('reset-best'); if (rb) { rb.style.display = any ? '' : 'none'; rb.textContent = 'ベストスコアを消す'; rb.dataset.armed = ''; }
   }
   // ベストスコアを消す：1回目のタップで確認、3秒以内にもう1回で消す
+  function bindNoMahjong() {
+    var b = $('btn-nomj'); if (!b) return;
+    function show() { var on = G.noMahjong(); b.textContent = '麻雀なし：' + (on ? 'オン（麻雀の妨害は中華カードに）' : 'オフ'); b.classList[on ? 'add' : 'remove']('sel'); }
+    b.addEventListener('click', function () { lsSet(NOMJ_KEY, G.noMahjong() ? '0' : '1'); show(); });
+    show();
+  }
   function bindResetBest() {
     var rb = $('reset-best'); if (!rb) return;
     var timer = null;
@@ -1318,6 +1328,7 @@
     st.rv.stats.jam = st.peers.length === 1 ? st.peers[0].jm : 0;
   };
   G.netTestSendJam = function (menu) { sendJam(menu); };   // テスト用
+  G.testGetJam = function (menu) { getJam(menu); };   // テスト用
   // 3〜6人：だれか1人が抜けた。のこりが自分だけになったら終わり
   G.netLeftOne = function (id) {
     if (!st.multi) return;
@@ -1344,6 +1355,7 @@
     document.addEventListener('focusout', function () { setTimeout(resize, 350); });   // スマホのキーボードが閉じたあと
     bindInput();
     bindResetBest();
+    bindNoMahjong();
     $('btn-easy').addEventListener('click', function () { A.unlock(); G.start('easy'); });
     $('btn-busy').addEventListener('click', function () { A.unlock(); G.start('busy'); });
     if ($('btn-vs-easy')) $('btn-vs-easy').addEventListener('click', function () { A.unlock(); G.start('vsEasy'); });

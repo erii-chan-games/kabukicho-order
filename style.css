@@ -102,3 +102,5 @@ tr.em th, tr.em td { color: #ffe07a; font-size: 20px; }
 .menu.jams { grid-template-columns: 1fr 1fr; margin-top: -4px; }
 .diff.wide.mj { font-size: 14px; padding: 6px; border-color: #7ac040; color: #b8f070; background: #1e2a1a; }
 .diff.wide.mj.sel { background: #3a6a1a; color: #ffffff; border-color: #d8ff9a; }
+.nomj { display: block; margin: 0 auto 8px; font-family: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; border: 2px solid #7ac040; background: #1e2a1a; color: #b8f070; cursor: pointer; }
+.nomj.sel { background: #3a6a1a; color: #ffffff; border-color: #d8ff9a; }
