@@ -231,3 +231,12 @@ G.toTitle(); const st2 = G.state(); st2.dogs = []; st2.dogT = 0; for (let i = 0;
   console.log('mahjong deals ok', bad === 0, 'win checks', K.mjWin(['m1','m1','m1','s1','s2','s3']), K.mjWin(['m1','m2','m3','p2','p2','p2']), !K.mjWin(['m1','m2','p3','p2','p2','s2']));
   let moves = []; for (let i = 0; i < 0; i++) { const T = { def: K.defs.mahjong }; K.defs.mahjong.init(T); let n = 0; while (!K.mjWin(T.s.hand) && n < 200) { const h = T.s.hand; let di = Math.floor(Math.random() * 6); const cnt = {}; h.forEach(t => cnt[t] = (cnt[t] || 0) + 1); let best = -1, bs = 99; h.forEach((t, j) => { const sc = cnt[t] + (t[1] === '2' ? 0.5 : 0); if (sc < bs) { bs = sc; best = j; } }); di = best; T.s.pool.push(h.splice(di, 1)[0]); h.push(T.s.pool.splice(Math.floor(Math.random() * T.s.pool.length), 1)[0]); n++; } moves.push(n); }
   moves.sort((a, b) => a - b); console.log('mahjong simple-strategy moves median', moves[150], 'p90', moves[270]); }
+// お絵描きオムライス（なぞった線の長さがたまったら成功）とお通し（フード）3人ぶん
+{ G.start('easy'); while (st.mode !== 'play') G.step(1 / 60); st.spawnT = 999; clear(); st.queue = []; const sc0 = st.score;
+  const T = force('omurice', 2); st.sel = T.id; run(0.1); const gg = K.defs.omurice.geo(box()), P = gg.plate;
+  G.input('down', P.cx - 60, P.cy - 20); for (let i = 0; i < 12; i++) { G.input('move', P.cx - 60 + i * 10, P.cy - 20 + (i % 2) * 25); G.step(1 / 60); }
+  G.input('up', 0, 0); run(0.05); shot('91_omurice_mid'); console.log('omurice len', Math.round(T.s.len), 'need', 560, 'done', !!T.done);
+  G.input('down', P.cx - 70, P.cy); for (let i = 0; i < 70; i++) { G.input('move', P.cx - 70 + (i % 14) * 10, P.cy - 30 + Math.floor(i / 14) * 12 + (i % 2) * 6); G.step(1 / 60); }
+  G.input('up', 0, 0); run(0.3); console.log('omurice result', st.flash && st.flash.grade, st.flash && st.flash.note, 'gain', st.score - sc0);
+  clear(); const o1 = force('otoshi', 0); st.sel = o1.id; run(0.1); { const go = K.defs.otoshi.geo(box(), 1); for (let i = 0; i < 2; i++) { G.input('down', go.jar.x + go.jar.w / 2, go.jar.y + go.jar.h - 30); G.input('up', 0, 0); run(0.4); } } shot('92_food1');
+  clear(); const f3 = [force('otoshi', 0), force('otoshi', 2), force('otoshi', 4)]; st.sel = f3[0].id; run(0.1); { const go = K.defs.otoshi.geo(box(), 3); for (let i = 0; i < 3; i++) { G.input('down', go.jar.x + go.jar.w / 2, go.jar.y + go.jar.h - 30); G.input('up', 0, 0); run(0.4); } } shot('93_food3'); console.log('food group n', f3.map(t => t.s.n).join(',')); }

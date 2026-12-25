@@ -48,7 +48,7 @@
     noSpawnLast: 6,                         // のこりこの秒数になったら新しいお客さんは来ない
     // 注文の出やすさ（通常）
     // ボードゲーム（カード・ハイロー・犬さがし）は合計12のまま。ソフトドリンクはお酒より少なめ
-    weights: { beer: 30, lemon: 16, midori: 10, oolong: 10, greentea: 5, cola: 5, oolongtea: 5, cheki: 7, cardgame: 4, hilo: 4, dogfind: 4 }, // お通しは、どのお客さんも最初に1回
+    weights: { beer: 30, lemon: 16, midori: 10, oolong: 10, greentea: 5, cola: 5, oolongtea: 5, cheki: 7, cardgame: 4, hilo: 4, dogfind: 4, omurice: 1.5 },   // お絵描きオムライスはまれ // お通しは、どのお客さんも最初に1回
     rare: ['chacha', 'shar', 'champ', 'brandy'],
     rareWeights: { chacha: 1, shar: 1, champ: 1, brandy: 0.3 },   // ブランデーは超レア
     rareChance: 0.16, rareFrom: 10, maxRare: 1,
@@ -59,6 +59,7 @@
       superRare: { great: 480, good: 290, fail: -100 },   // ブランデー
       shot: { great: 180, good: 110, fail: -50 },        // ボーナスのショット
       dish: { great: 180, good: 110, fail: -50 },
+      omurice: { great: 180, good: 180, fail: -50 },   // お絵描きオムライス：成功だけ（なぞる量がたまったら180点。時間は皿洗いくらい）
       jam: { great: 40, good: 40, fail: 0 },             // 妨害タスク（少しだけ点が入る）        // 皿洗い
       expire: { normal: -40, rare: -70, otoshi: -150 }   // お通しを落とすとお客さんがブチギレて帰る
     },
@@ -71,6 +72,7 @@
     beer: { rate: 0.42, great: [0.72, 0.80], good: [0.60, 0.72], minPour: 0.08, tilt: Math.PI / 4, upright: 0.8 }, // tilt=はじめのかたむき、upright=この量でまっすぐになる // 手をはなしたときの金色の量。0.80より上は泡があふれる
     sour: { rate: 0.34, tapMin: 0.02, great: 0.04, good: 0.09, serve: 0.90, full: 0.98 }, // serve以上ではなすと提供、full以上は「いれすぎ！」
     otoshi: { great: 5, good: [4, 6] },
+    omurice: { need: 560 },   // お絵描きオムライス：なぞった線の長さの合計（ドット）がこれだけたまったら成功
     chacha: { drag: 1 / 650, click: 0.08, angerDrag: 1 / 240, angerClick: 0.22, angerDecay: 0.12 },
     shar: { great: [1.6, 2.4], good: [1.2, 2.8] },     // おしている秒数
     champ: { corkHold: 0.8, glasses: [2, 4], rate: 0.55, great: [0.62, 0.92], good: [0.45, 0.98], ice2: 35 },   // ice2: 氷2このグラス1つごとの減点
@@ -83,7 +85,7 @@
   G.CFG = CFG;
   K.setConfig(CFG);
 
-  var SHORT = { chuka: '中華', jamdish: '皿洗い20', jamdog: '犬さがし', mahjong: '麻雀', greentea: '緑茶', cola: 'コーラ', oolongtea: 'ウーロン茶', shot: 'ショット', dish: '皿洗い', dogfind: '犬さがし', beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロンハイ', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
+  var SHORT = { omurice: 'オムライス', chuka: '中華', jamdish: '皿洗い20', jamdog: '犬さがし', mahjong: '麻雀', greentea: '緑茶', cola: 'コーラ', oolongtea: 'ウーロン茶', shot: 'ショット', dish: '皿洗い', dogfind: '犬さがし', beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロンハイ', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
   var SOURS = { lemon: 1, midori: 1, oolong: 1 };
   var STREAK_GROUP = { oolongtea: 'oolong', greentea: 'midori' };
   var CAT = { cardgame: 'game', hilo: 'game', dogfind: 'game', dish: 'work', shot: 'bonus', jamdog: 'jam', jamdish: 'jam', mahjong: 'jam', chuka: 'jam' };

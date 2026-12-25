@@ -383,6 +383,56 @@
     },
     up: function () {}
   };
+  // お絵描きオムライス（リリロゼ・どりちゅみの両方。出るのはまれ）：うすい下絵の上を指でなぞってケチャップで描く。線の長さの合計が決まった量になったら成功（形の正確さは見ない）
+  D.omurice = {
+    name: 'お絵描きオムライス', icon: 'omurice', scoreKey: 'omurice',
+    how: ['オムライスの上を指でなぞってケチャップでお絵描き', '下絵からはみ出してもOK。線がたまったら完成！'],
+    init: function (T) { T.s = { len: 0, lines: [], cur: null, pet: Math.random() < 0.5 ? 'shar' : 'chacha', fin: false }; },
+    update: function (T, dt, api) {
+      var s = T.s;
+      if (!s.fin && s.len >= C.omurice.need) { s.fin = true; api.finish(T, 'good', 'かわいく描けた！'); }
+    },
+    geo: function (B) {
+      var a = areas(B), M = a.M;
+      return { a: a, plate: { cx: a.cx, cy: M.y + M.h / 2 + 6, rx: Math.min(118, B.w / 2 - 14), ry: Math.min(88, M.h / 2 - 4) } };
+    },
+    draw: function (x, T, B, t) {
+      var g = this.geo(B), s = T.s, P = g.plate;
+      ellp(x, P.cx, P.cy + 6, P.rx + 4, P.ry * 0.9 + 4, 'rgba(0,0,0,0.2)');
+      ellp(x, P.cx, P.cy, P.rx, P.ry * 0.9, '#ffffff', INK, 2.5);
+      ellp(x, P.cx, P.cy, P.rx - 10, P.ry * 0.9 - 8, '#f4f8fc');
+      // オムライス
+      var ox = P.rx * 0.72, oy = P.ry * 0.62;
+      ellp(x, P.cx, P.cy + 4, ox, oy, '#f2c23a', INK, 2);
+      ellp(x, P.cx - ox * 0.25, P.cy - oy * 0.2, ox * 0.55, oy * 0.45, '#ffd860');
+      // うすい下絵（お店の2ひき）
+      var img = (s.pet === 'shar' ? S.sharFront : S.chaFront).sit[0], hh = oy * 1.5, ww = hh * img.width / img.height;
+      x.save(); x.globalAlpha = 0.28; x.imageSmoothingEnabled = false; x.drawImage(img, P.cx - ww / 2, P.cy + 4 - hh / 2, ww, hh); x.restore();
+      // ケチャップの線
+      x.save(); x.strokeStyle = '#d8202a'; x.lineWidth = 4; x.lineCap = 'round'; x.lineJoin = 'round';
+      s.lines.concat(s.cur ? [s.cur] : []).forEach(function (L) { if (L.length < 2) return; x.beginPath(); x.moveTo(L[0][0], L[0][1]); for (var i = 1; i < L.length; i++) x.lineTo(L[i][0], L[i][1]); x.stroke(); });
+      x.restore();
+      if (s.len === 0) text(x, 'なぞって描いてね', P.cx, P.cy + oy + 22, 12, '#ff4fa0', 'center', 'middle', '#ffffff');
+      // ケチャップの残り（線がたまるメーター）
+      var by = g.a.btn.y + 8, p = Math.min(1, s.len / C.omurice.need);
+      text(x, 'ケチャップ', B.x + 8, by + 12, 11, '#ffc2d6');
+      rr(x, B.x + 72, by + 4, B.w - 84, 12, 5, '#3a2a4a', '#ffffff', 1.2);
+      if (p > 0) rr(x, B.x + 72, by + 4, (B.w - 84) * p, 12, 5, '#e0303a');
+    },
+    add: function (T, px, py) {
+      var s = T.s; if (s.fin) return;
+      if (!s.cur) { s.cur = [[px, py]]; return; }
+      var L = s.cur, l = L[L.length - 1], d = Math.hypot(px - l[0], py - l[1]);
+      if (d < 1.5) return;
+      s.len += Math.min(d, 40);   // とびすぎた分は数えない
+      L.push([px, py]);
+      if (L.length > 60) { s.lines.push(L); s.cur = [[px, py]]; }
+    },
+    down: function (T, px, py, api, B) { var g = this.geo(B), P = g.plate; if (Math.abs(px - P.cx) > P.rx + 10 || Math.abs(py - P.cy) > P.ry + 10) return; T.s.cur = null; this.add(T, px, py); T.s.on = true; },
+    move: function (T, px, py, api, B) { if (T.s.on) this.add(T, px, py); },
+    up: function (T) { var s = T.s; s.on = false; if (s.cur && s.cur.length > 1) s.lines.push(s.cur); s.cur = null; if (s.lines.length > 40) s.lines.splice(0, s.lines.length - 40); }
+  };
+
   // パスタスナック（くるくるのフジッリ）
   var PASTA = ['#e8b860', '#dca44a', '#f0c878', '#d29a40'];
   function pasta(x, cx, cy, k, seed, sc) {
