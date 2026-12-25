@@ -132,7 +132,7 @@
   function lsDel(k) { try { window.localStorage.removeItem(k); } catch (e) {} }
   // ベストスコアの保存先。点数のつけかたを変えたら番号を上げて、前の記録は消す
   // 画面の下半分（調理画面・注文カード）の色。どりちゅみは紺と水色
-  var UI = TD.T.ui === 'dreamy' ? { light: true, bg: '#bfe2f6', hud: '#a6d8f0', line: '#ffffff', cards: '#d6eefb', slot: '#7ab4dc', cook: '#eef8fe', grid: 'rgba(90,160,210,0.12)', arch: 'rgba(90,160,210,0.32)', leaf: 'rgba(90,160,210,0.18)' }
+  var UI = TD.T.ui === 'dreamy' ? { light: true, bg: '#bfe2f6', hud: '#a6d8f0', line: '#ffffff', cards: '#d6eefb', slot: '#7ab4dc', cook: '#11204f', grid: 'rgba(166,216,240,0.05)', arch: 'rgba(166,216,240,0.16)', leaf: 'rgba(166,216,240,0.09)' }   // 調理画面はお店のじゅうたんの濃紺（明るさはリリロゼの調理画面と同じ。泡や炭酸が見やすいように）
     : { bg: '#1a1028', hud: '#1a0e1e', line: '#ff86b4', cards: '#24142e', slot: '#5a4a6a', cook: '#2e1c3a', grid: 'rgba(255,214,228,0.07)', arch: 'rgba(232,132,168,0.20)', leaf: 'rgba(232,132,168,0.14)' };
   var BEST_KEY = TD.T.keySuffix ? 'eto_dbest1_' : 'eto_best3_';   // どりちゅみは最高点を別に保存
   ['eto_best_', 'eto_best2_'].forEach(function (old) { lsDel(old + 'easy'); lsDel(old + 'busy'); });
@@ -1088,14 +1088,18 @@
     if (UI.light) dreamyCookDeco(x, w, h);
     return { c: c, w: B.w, h: B.h, k: k };
   }
-  // どりちゅみの調理画面の飾り：ぼかした水色の棚・下のリボンの線・左右のカーテン（操作や文字にかからない細さ）
+  // どりちゅみの調理画面の飾り：うっすら暗い棚のアーチと、小さくうすい星（星は上のふちと左右のはしだけ。泡や炭酸とまぎれないように）
   function dreamyCookDeco(x, w, h) {
     x.save();
-    x.globalAlpha = 0.16; x.fillStyle = '#8fc8ea';
+    x.globalAlpha = 0.35; x.fillStyle = '#0b1638';
     for (var a = 0; a < 4; a++) { var ax = 30 + a * (w - 60) / 3; x.beginPath(); x.moveTo(ax - 18, h - 30); x.lineTo(ax - 18, 70); x.ellipse(ax, 70, 18, 14, 0, Math.PI, 0); x.lineTo(ax + 18, h - 30); x.closePath(); x.fill(); }
-    x.globalAlpha = 0.22; x.fillStyle = '#ffffff';
-    for (var sy = 90; sy < h - 40; sy += 34) x.fillRect(12, sy, w - 24, 2);
-    x.globalAlpha = 0.5; x.strokeStyle = '#8fc8ea'; x.lineWidth = 1;
+    var sd = 11; function rn() { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }
+    x.fillStyle = '#c8dcff';
+    for (var k = 0; k < 40; k++) {
+      var side = k % 3, sx = side === 0 ? 4 + rn() * (w - 8) : (side === 1 ? 3 + rn() * 18 : w - 21 + rn() * 18), sy = side === 0 ? 3 + rn() * 10 : 12 + rn() * (h - 24);
+      x.globalAlpha = 0.18 + rn() * 0.2; x.fillRect(Math.round(sx), Math.round(sy), 1, 1);
+    }
+    x.globalAlpha = 0.35; x.strokeStyle = '#8fc8ea'; x.lineWidth = 1;
     x.beginPath(); x.moveTo(14, h - 14); x.lineTo(w / 2 - 10, h - 14); x.moveTo(w / 2 + 10, h - 14); x.lineTo(w - 14, h - 14); x.stroke();
     x.beginPath(); x.ellipse(w / 2 - 5, h - 15, 5, 3, -0.3, 0, Math.PI * 2); x.ellipse(w / 2 + 5, h - 15, 5, 3, 0.3, 0, Math.PI * 2); x.stroke();
     x.globalAlpha = 1;
@@ -1123,17 +1127,17 @@
     ctx.restore();
     ctx.setLineDash([7, 4]); rr(ctx, B.x, B.y, B.w, B.h, 8, null, '#7ad83a', 2.5); ctx.setLineDash([]);
   }
-  // どりちゅみの妨害：ピンクとレモン色のポップな背景（ひと目で妨害とわかるように、点線のふちとしましまはそのまま）
+  // どりちゅみの妨害：こいベリー色に、ピンクとレモン色のポップなしましまとハート・星（暗めの地で、麻雀牌やカードが見やすいように）
   function drawJamBgPop(B) {
-    rr(ctx, B.x, B.y, B.w, B.h, 8, '#fff6c8', null, 0);
+    rr(ctx, B.x, B.y, B.w, B.h, 8, '#1e0c2e', null, 0);
     ctx.save(); rr(ctx, B.x, B.y, B.w, B.h, 8, null, null, 0); ctx.clip();
-    ctx.globalAlpha = 0.35; ctx.fillStyle = '#ffc2dc';
+    ctx.globalAlpha = 0.1; ctx.fillStyle = '#ff7ab8';
     for (var sx = -B.h; sx < B.w; sx += 22) { ctx.beginPath(); ctx.moveTo(B.x + sx, B.y + B.h); ctx.lineTo(B.x + sx + 11, B.y + B.h); ctx.lineTo(B.x + sx + 11 + B.h, B.y); ctx.lineTo(B.x + sx + B.h, B.y); ctx.closePath(); ctx.fill(); }
     ctx.globalAlpha = 1;
     for (var i = 0; i < 12; i++) {
       var bx = B.x + 12 + ((i * 53) % (B.w - 24)), per = 3 + (i % 5) * 0.6, p = ((st.t / per) + i * 0.37) % 1;
       var by = B.y + B.h - 6 - p * (B.h - 20);
-      ctx.globalAlpha = 0.5 * (1 - p) + 0.15; text(ctx, i % 2 ? '♥' : '★', bx + Math.sin(st.t * 2 + i) * 3, by, 9 + (i % 3) * 3, i % 2 ? '#ff6aa8' : '#ffd21a', 'center', 'middle');
+      ctx.globalAlpha = 0.3 * (1 - p) + 0.08; text(ctx, i % 2 ? '♥' : '★', bx + Math.sin(st.t * 2 + i) * 3, by, 9 + (i % 3) * 3, i % 2 ? '#ff6aa8' : '#ffd21a', 'center', 'middle');
     }
     ctx.globalAlpha = 1; ctx.restore();
     ctx.setLineDash([7, 4]); rr(ctx, B.x, B.y, B.w, B.h, 8, null, '#ff4fa0', 2.5); ctx.setLineDash([]);
@@ -1141,22 +1145,22 @@
   // どりちゅみのカーテン：待っているあいだは広く開いて見せ、調理中は操作や文字にかからない細さにたたむ
   var curtainW = 40;
   function drawCurtains(B, wide) {
-    curtainW += ((wide ? 40 : 11) - curtainW) * 0.15;
-    var cw = curtainW, h = B.h;
+    curtainW += ((wide ? 40 : 5) - curtainW) * 0.15;   // 調理中は細くたたんで、白い文字にかからないように
+    var cw = curtainW, h = B.h, ext = 3 + (cw - 5) / 35 * 7;
     ctx.save(); rr(ctx, B.x, B.y, B.w, B.h, 8, null, null, 0); ctx.clip();
     [0, 1].forEach(function (side) {
       ctx.save(); ctx.translate(side ? B.x + B.w : B.x, B.y); if (side) ctx.scale(-1, 1);
       var ty = h * 0.45, tieW = Math.max(5, cw * 0.32);
       ctx.fillStyle = '#a6d8f0';
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(cw + 10, 0);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(cw + ext, 0);
       ctx.bezierCurveTo(cw + 2, ty * 0.5, tieW + 4, ty * 0.8, tieW, ty);
       ctx.bezierCurveTo(tieW + 4, ty + (h - ty) * 0.4, cw, h - 20, cw + 4, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = 'rgba(90,160,210,0.55)'; ctx.lineWidth = 1;   // ひだ
-      for (var f = 1; f <= 3; f++) { var k = f / 4; ctx.beginPath(); ctx.moveTo((cw + 10) * k, 2); ctx.quadraticCurveTo(tieW * k + 2, ty * 0.7, tieW * k, ty); ctx.quadraticCurveTo(tieW * k + 2, ty + 30, (cw + 4) * k, h - 2); ctx.stroke(); }
+      for (var f = 1; f <= 3; f++) { var k = f / 4; ctx.beginPath(); ctx.moveTo((cw + ext) * k, 2); ctx.quadraticCurveTo(tieW * k + 2, ty * 0.7, tieW * k, ty); ctx.quadraticCurveTo(tieW * k + 2, ty + 30, (cw + 4) * k, h - 2); ctx.stroke(); }
       ctx.fillStyle = 'rgba(255,255,255,0.9)';   // 白い水玉
       for (var d = 0; d < 16; d++) { var dy = 10 + d * (h - 20) / 16, lim = dy < ty ? tieW + (cw - tieW) * (1 - dy / ty) : tieW + (cw - tieW) * ((dy - ty) / (h - ty)); for (var dx = 3 + (d % 2) * 4; dx < lim - 2; dx += 8) { ctx.beginPath(); ctx.arc(dx, dy, 1.1, 0, Math.PI * 2); ctx.fill(); } }
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.setLineDash([2.5, 1.5]);   // 白いフリル
-      ctx.beginPath(); ctx.moveTo(cw + 10, 0); ctx.bezierCurveTo(cw + 2, ty * 0.5, tieW + 4, ty * 0.8, tieW, ty); ctx.bezierCurveTo(tieW + 4, ty + (h - ty) * 0.4, cw, h - 20, cw + 4, h); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(cw + ext, 0); ctx.bezierCurveTo(cw + 2, ty * 0.5, tieW + 4, ty * 0.8, tieW, ty); ctx.bezierCurveTo(tieW + 4, ty + (h - ty) * 0.4, cw, h - 20, cw + 4, h); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#5aa2d2';   // リボン
       ctx.beginPath(); ctx.ellipse(tieW + 2, ty - 1, 4, 2.6, -0.5, 0, Math.PI * 2); ctx.ellipse(tieW - 4, ty, 3.6, 2.4, 0.5, 0, Math.PI * 2); ctx.fill();
       ctx.fillRect(tieW - 1, ty, 1.6, 8); ctx.fillRect(tieW + 1, ty, 1.6, 6);
@@ -1234,7 +1238,7 @@
     if (nj) { rr(ctx, W - 132, SHOP_Y + 114, 128, 15, 5, 'rgba(60,10,30,0.88)', '#ff8aa8', 1.5); text(ctx, '妨害×' + nj + '：待ち時間が' + Math.round(jamDrainSum(st.tasks) * 100) + '%はやく減る', W - 68, SHOP_Y + 122, 8, '#ffc2d6', 'center', 'middle'); }
     if (st.help > 0 && st.mode === 'play') { rr(ctx, 104, SHOP_Y + 113, st.help > 1 ? 34 : 19, 17, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); ctx.drawImage(S.icon.bell, 106.5, SHOP_Y + 114.5, 14, 14); if (st.help > 1) text(ctx, '×' + st.help, 129, SHOP_Y + 122, 9, '#ffe07a', 'center', 'middle'); }   // 内勤さんのベル
     if (st.mode !== 'title' && st.streak && st.streak.n >= 2) { rr(ctx, 26, SHOP_Y + 114, 74, 15, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); text(ctx, 'てきぱき×' + st.streak.n, 63, SHOP_Y + 122, 10, '#ffe07a', 'center', 'middle'); }
-    K.uiLight = !!UI.light; drawCards(); drawCook(); K.uiLight = false;
+    K.uiLight = !!UI.light; drawCards(); K.uiLight = false; drawCook();   // 調理画面はどりちゅみも暗い背景なので、文字はリリロゼと同じ明るい色
     st.confetti.forEach(function (p) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.min(1, 2.2 - p.t); ctx.fillStyle = p.c; ctx.fillRect(-2.5, -1.2, 5, 2.4); ctx.restore(); });
     st.pops.forEach(function (p) { ctx.globalAlpha = 1 - Math.max(0, p.t - 0.7) / 0.4; text(ctx, p.s, p.x, p.y - p.t * 18, p.size, p.col, 'center', 'middle', '#2a0a1e'); ctx.globalAlpha = 1; });
     if (st.mode === 'count') {

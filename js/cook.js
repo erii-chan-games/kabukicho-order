@@ -117,7 +117,7 @@
     return (lo + hi) / 2;
   }
   var HB = !!(TD.T.drinks && TD.T.drinks.beer === 'ハイボール');   // どりちゅみ：ビールのかわりにハイボール（琥珀色・氷・炭酸。注ぎかたと判定はビールと同じ）
-  var BEER_COL = HB ? '#e2a242' : '#f4b632';
+  var BEER_COL = HB ? '#f4c058' : '#f4b632';   // ハイボールはビールより少し明るい琥珀色（暗い背景との差はビール以上）
   var TUMBLER = TD.T.ui === 'dreamy';   // どりちゅみ：ビール・割りもの・ソフトドリンクは取っ手のない背の高いタンブラー（注ぎかたと判定は同じ）
   function drawMug(x, mug, f, fo, ang, pouring, srv, t) {
     ang = -ang; // 左へかたむける（左下のかどが軸）
@@ -135,7 +135,8 @@
     if (HB) {
       // 氷（中身がたまると浮かぶ）と、炭酸のシュワシュワ
       if (f > 0.25) { var iy = Math.max(mug.y + 6, wy - 4), isz = Math.max(8, mug.w * 0.32); rr(x, cx0 - isz - 1, iy, isz, isz, 2, 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0.9)', 1); rr(x, cx0 + 2, iy + isz * 0.55, isz, isz, 2, 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0.9)', 1); }
-      if (fo > 0) { x.fillStyle = 'rgba(255,250,236,0.55)'; x.fillRect(ox - 120, fy, 260, wy - fy + 1.5); for (var q = 0; q < 10; q++) ellp(x, cx0 - mug.w / 2 + 4 + ((q * 7) % (mug.w - 6)), wy - 1 - ((q * 5 + t * 40) % Math.max(2, wy - fy + 2)), 1.3, 1.3, '#ffffff'); }
+      if (f > 0) { x.fillStyle = '#ffffff'; x.fillRect(ox - 120, wy - 1, 260, 1.5); }   // 水面の白い線
+      if (fo > 0) { x.fillStyle = '#fffaf0'; x.fillRect(ox - 120, fy, 260, wy - fy + 1.5); for (var q = 0; q < 10; q++) ellp(x, cx0 - mug.w / 2 + 4 + ((q * 7) % (mug.w - 6)), wy - 1 - ((q * 5 + t * 40) % Math.max(2, wy - fy + 2)), 1.3, 1.3, '#e8c878'); }
       if (f > 0.03) for (var k = 0; k < 9; k++) { var by = oy - ((t * 42 + k * 19) % Math.max(1, oy - wy)); ellp(x, cx0 - mug.w / 2 + 6 + ((k * 11) % Math.max(4, mug.w - 10)), by, 1.1, 1.1, 'rgba(255,255,255,0.85)'); }
     } else {
     if (fo > 0) { x.fillStyle = '#fffaf0'; x.fillRect(ox - 120, fy, 260, wy - fy + 1.5); for (var q = 0; q < 6; q++) ellp(x, ox - 30 + q * 20, wy + 1, 9, 2, '#f2e6c8'); }
@@ -302,6 +303,7 @@
         x.fillStyle = aCol; x.fillRect(G.cx - 50, ya, 100, G.bot - ya);
         x.fillStyle = bCol; x.fillRect(G.cx - 50, yb, 100, ya - yb);
         if (s.a > 0 && s.b > 0) { var gg = x.createLinearGradient(0, ya - 6, 0, ya + 6); gg.addColorStop(0, bCol); gg.addColorStop(1, aCol); x.fillStyle = gg; x.fillRect(G.cx - 50, ya - 6, 100, 12); }
+        if (TUMBLER && s.a + s.b > 0) { x.fillStyle = '#ffffff'; x.fillRect(G.cx - 50, yb - 0.5, 100, 1.5); if (s.a > 0 && s.b > 0) { x.globalAlpha = 0.6; x.fillRect(G.cx - 50, ya - 0.5, 100, 1); x.globalAlpha = 1; } }   // どりちゅみ：水面に白い線（色のこいお酒でも量が見えるように）
         // 泡と氷
         for (var k = 0; k < 7; k++) { var by = G.bot - 6 - ((t * 24 + k * 17) % Math.max(1, (s.a + s.b) * ih)); if (s.a + s.b > 0.05) ellp(x, G.cx - 24 + k * 8, by, 1.3, 1.3, 'rgba(255,255,255,0.8)'); }
         rr(x, G.cx - 16, G.top + 10, 14, 14, 3, 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0.8)', 1);
@@ -341,7 +343,7 @@
   var DRK = TD.T.drinks || {};
   // どりちゅみ：緑ハイ → ピーチ緑茶（ピーチのお酒と緑茶）、ウーロンハイ → カシスウーロン（カシスのお酒とウーロン茶）。わりあい・判定・点数は同じ
   D.midori = DRK.midori ? sour('midori', DRK.midori, 'midori', ['ピーチ'], ['緑茶'], '#f6b4c4', '#8cc04a') : sour('midori', '緑ハイ', 'midori', ['しょうちゅう'], ['緑茶'], '#f2eedc', '#8cc04a');
-  D.oolong = DRK.oolong ? sour('oolong', DRK.oolong, 'oolong', ['カシス'], ['ウーロン', '茶'], '#8a2450', '#b0602a') : sour('oolong', 'ウーロンハイ', 'oolong', ['しょうちゅう'], ['ウーロン', '茶'], '#f2eedc', '#b0602a');
+  D.oolong = DRK.oolong ? sour('oolong', DRK.oolong, 'oolong', ['カシス'], ['ウーロン', '茶'], '#c0407a', '#b0602a') : sour('oolong', 'ウーロンハイ', 'oolong', ['しょうちゅう'], ['ウーロン', '茶'], '#f2eedc', '#b0602a');
   D.lemon.how = function (T) { return ['素と炭酸水を ' + (T.kosa ? '1:2（濃いめ）' : '1:3') + ' で注ぐ', '9わり以上で手をはなすと提供。なみなみは入れすぎ']; };
 
   // ③ お通し（ならんでいるお通しはまとめて盛れる）
@@ -1470,23 +1472,23 @@
       var tw = 10 * sc, bw = 8 * sc, h = 30 * sc;
       x.save();
       x.beginPath(); x.moveTo(cx - tw, by - h); x.lineTo(cx + tw, by - h); x.lineTo(cx + bw, by); x.lineTo(cx - bw, by); x.closePath();
-      x.fillStyle = 'rgba(230,246,255,0.6)'; x.fill();
+      x.fillStyle = 'rgba(230,246,255,0.22)'; x.fill();
       x.save(); x.clip();
-      if (cloud > 0) { x.globalAlpha = cloud * 0.85; x.fillStyle = '#c4c8d2'; x.fillRect(cx - tw, by - h, tw * 2, h); x.fillStyle = '#e4e8ee'; x.fillRect(cx - tw * 0.6, by - h * 0.85, tw * 0.5, h * 0.3); }
+      if (cloud > 0) { x.globalAlpha = cloud * 0.9; x.fillStyle = '#dfe3ea'; x.fillRect(cx - tw, by - h, tw * 2, h); x.fillStyle = '#e4e8ee'; x.fillRect(cx - tw * 0.6, by - h * 0.85, tw * 0.5, h * 0.3); }
       else { x.fillStyle = 'rgba(255,255,255,0.95)'; x.fillRect(cx - tw * 0.65, by - h * 0.88, Math.max(1.2, tw * 0.18), h * 0.6); }
       x.restore();
       x.fillStyle = 'rgba(200,225,245,0.9)'; x.fillRect(cx - bw, by - 3 * sc, bw * 2, 3 * sc);   // あつい底
-      x.strokeStyle = INK; x.lineWidth = 1.3; x.stroke();
+      x.strokeStyle = '#dff1fb'; x.lineWidth = 1.3; x.stroke();   // 暗いトレイの上でも、ふちが見えるように
       x.restore();
     };
     var gsz = function (i) { return i % 3 === 2 ? 0.55 : 1; };   // 3こに1こはキャスト用の小さいグラス
     D.dish.draw = function (x, T, B, t) {
       var g = this.geo(B), s = T.s, k = g.sink, n = s.n, left = n - s.washed, cx = k.x + k.w / 2;
       // 水色のトレイ（くもったグラスがならぶ）
-      rr(x, k.x - 6, k.y - 6, k.w + 12, k.h + 12, 10, '#dff1fb', INK, 2.5);
-      rr(x, k.x, k.y + k.h - 18, k.w, 14, 5, '#a6d8f0', INK, 1.5);
+      rr(x, k.x - 6, k.y - 6, k.w + 12, k.h + 12, 10, '#2a3c78', '#a6d8f0', 2.5);   // 紺のトレイ（くもったグラスが白く見える）
+      rr(x, k.x, k.y + k.h - 18, k.w, 14, 5, '#5aa2d2', '#a6d8f0', 1.5);
       var cols = Math.min(5, left), back = Math.max(0, left - cols);
-      if (back > 0) text(x, 'うしろにも ' + back + ' こ', k.x + 10, k.y + 12, 10, '#5a7aa8', 'left', 'middle');
+      if (back > 0) text(x, 'うしろにも ' + back + ' こ', k.x + 10, k.y + 12, 10, '#bfe4f6', 'left', 'middle');
       for (var j = 0; j < cols; j++) {
         var gx = cols === 1 ? cx : k.x + 20 + j * ((k.w - 40) / Math.max(1, cols - 1)), cur = j === cols - 1;
         glass(x, gx, k.y + k.h - 12, 1.05 * gsz(left - cols + j), cur ? 1 - s.prog : 1);
@@ -1508,7 +1510,7 @@
       var by = g.a.btn.y + 8;
       text(x, 'みがいたグラス', B.x + 8, by + 10, 11, '#bfe4f6');
       var qs = Math.min(13, (B.w - 104) / n);
-      for (var q = 0; q < n; q++) ellp(x, B.x + 92 + q * qs, by + 6, Math.min(5, qs * 0.42), 3, q < s.washed ? '#ffffff' : '#2a3a6a', '#7aa0c8', 1);
+      for (var q = 0; q < n; q++) ellp(x, B.x + 92 + q * qs, by + 6, Math.min(5, qs * 0.42), 3, q < s.washed ? '#ffffff' : '#3a4a7a', '#7aa0c8', 1);
     };
   }
 
