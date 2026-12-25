@@ -384,6 +384,28 @@
     up: function () {}
   };
   // お絵描きオムライス（リリロゼ・どりちゅみの両方。出るのはまれ）：うすい下絵の上を指でなぞってケチャップで描く。線の長さの合計が決まった量になったら成功（形の正確さは見ない）
+  function omuSketch(x, cx, cy, r, kind) {
+    x.save(); x.strokeStyle = 'rgba(176,64,40,0.75)'; x.lineWidth = 2.2; x.setLineDash([5, 4]); x.lineCap = 'round';
+    function ln(f) { x.beginPath(); f(); x.stroke(); }
+    if (kind === 'usagi') {   // 長い耳
+      ln(function () { x.ellipse(cx - r * 0.42, cy - r * 1.45, r * 0.26, r * 0.62, -0.15, 0, PI * 2); });
+      ln(function () { x.ellipse(cx + r * 0.42, cy - r * 1.45, r * 0.26, r * 0.62, 0.15, 0, PI * 2); });
+    } else if (kind === 'shar') {   // たれた長い耳とリボン
+      ln(function () { x.ellipse(cx - r * 0.95, cy + r * 0.1, r * 0.3, r * 0.7, 0.15, 0, PI * 2); });
+      ln(function () { x.ellipse(cx + r * 0.95, cy + r * 0.1, r * 0.3, r * 0.7, -0.15, 0, PI * 2); });
+      ln(function () { x.moveTo(cx, cy - r * 0.95); x.lineTo(cx - r * 0.45, cy - r * 1.25); x.lineTo(cx - r * 0.45, cy - r * 0.7); x.closePath(); x.moveTo(cx, cy - r * 0.95); x.lineTo(cx + r * 0.45, cy - r * 1.25); x.lineTo(cx + r * 0.45, cy - r * 0.7); x.closePath(); });
+    } else {   // チャチャ：もこもこの耳と頭、首の蝶ネクタイ
+      [-1, 1].forEach(function (d) { ln(function () { x.arc(cx + d * r * 0.95, cy + r * 0.05, r * 0.32, 0, PI * 2); }); });
+      ln(function () { x.arc(cx, cy - r * 0.95, r * 0.36, PI, 0); });
+      ln(function () { x.moveTo(cx, cy + r * 1.05); x.lineTo(cx - r * 0.4, cy + r * 0.85); x.lineTo(cx - r * 0.4, cy + r * 1.25); x.closePath(); x.moveTo(cx, cy + r * 1.05); x.lineTo(cx + r * 0.4, cy + r * 0.85); x.lineTo(cx + r * 0.4, cy + r * 1.25); x.closePath(); });
+    }
+    ln(function () { x.ellipse(cx, cy, r, r * 0.88, 0, 0, PI * 2); });   // 顔
+    x.setLineDash([]); x.fillStyle = 'rgba(176,64,40,0.75)';
+    [-1, 1].forEach(function (d) { x.beginPath(); x.arc(cx + d * r * 0.36, cy - r * 0.08, r * 0.1, 0, PI * 2); x.fill(); });   // 目
+    x.beginPath(); x.ellipse(cx, cy + r * 0.2, r * 0.1, r * 0.07, 0, 0, PI * 2); x.fill();   // 鼻
+    x.setLineDash([4, 3]); ln(function () { x.arc(cx - r * 0.12, cy + r * 0.32, r * 0.12, 0, PI); x.moveTo(cx + r * 0.24, cy + r * 0.32); x.arc(cx + r * 0.12, cy + r * 0.32, r * 0.12, 0, PI); });   // ω の口
+    x.restore();
+  }
   D.omurice = {
     name: 'お絵描きオムライス', icon: 'omurice', scoreKey: 'omurice',
     how: ['オムライスの上を指でなぞってケチャップでお絵描き', '下絵からはみ出してもOK。線がたまったら完成！'],
@@ -405,9 +427,8 @@
       var ox = P.rx * 0.72, oy = P.ry * 0.62;
       ellp(x, P.cx, P.cy + 4, ox, oy, '#f2c23a', INK, 2);
       ellp(x, P.cx - ox * 0.25, P.cy - oy * 0.2, ox * 0.55, oy * 0.45, '#ffd860');
-      // うすい下絵（お店の2ひき）
-      var img = (s.pet === 'shar' ? S.sharFront : S.chaFront).sit[0], hh = oy * 1.5, ww = hh * img.width / img.height;
-      x.save(); x.globalAlpha = 0.28; x.imageSmoothingEnabled = false; x.drawImage(img, P.cx - ww / 2, P.cy + 4 - hh / 2, ww, hh); x.restore();
+      // 下絵：なぞりたくなる点線の顔（リリロゼはシャルかチャチャ、うさぎのお店はうさぎ）
+      omuSketch(x, P.cx, P.cy + 8, oy * 0.62, TD.T && TD.T.pets === 'usagi' ? 'usagi' : s.pet);
       // ケチャップの線
       x.save(); x.strokeStyle = '#d8202a'; x.lineWidth = 4; x.lineCap = 'round'; x.lineJoin = 'round';
       s.lines.concat(s.cur ? [s.cur] : []).forEach(function (L) { if (L.length < 2) return; x.beginPath(); x.moveTo(L[0][0], L[0][1]); for (var i = 1; i < L.length; i++) x.lineTo(L[i][0], L[i][1]); x.stroke(); });
