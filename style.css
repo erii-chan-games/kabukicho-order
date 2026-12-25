@@ -100,6 +100,8 @@ tr.em th, tr.em td { color: #ffe07a; font-size: 20px; }
 .sound-list button .bpm { float: right; font-size: 12px; color: #ffe07a; }
 .sound-list button.on { outline: 3px solid #ffe07a; }
 .menu.jams { grid-template-columns: 1fr 1fr; margin-top: -4px; }
+.diff.wide.sengoku { background: #5a1422; box-shadow: 3px 3px 0 #2a060e; border-color: #ffb04a; color: #ffe0a8; }
+.th-dreamy .diff.wide.sengoku { background: #3a2a7a; box-shadow: 3px 3px 0 #160e3a; border-color: #ffd0f0; color: #ffffff; }
 .diff.wide.mj { font-size: 14px; padding: 6px; border-color: #7ac040; color: #b8f070; background: #1e2a1a; }
 .diff.wide.mj.sel { background: #3a6a1a; color: #ffffff; border-color: #d8ff9a; }
 .nomj { display: block; margin: 0 auto 8px; font-family: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; border: 2px solid #7ac040; background: #1e2a1a; color: #b8f070; cursor: pointer; }

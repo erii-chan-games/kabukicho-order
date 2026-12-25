@@ -1,4 +1,4 @@
-// rank.js : みんなのスコアランキング（4モード × リリロゼ・どりちゅみ。Firebase の rank/ に保存）
+// rank.js : みんなのスコアランキング（5モード〔2026-12-26 戦国時代を追加〕 × リリロゼ・どりちゅみ。Firebase の rank/ に保存）
 // ・時刻は残さない：日付（日本時間）だけ。キーは乱数（push ID は時刻入りなので使わない）。サーバー時刻の欄もなし
 // ・人をたどれるものは書かない（uid も書かない。書くときに匿名ログインするだけ）
 // ・名前は canvas の文字として描く（HTML にしない）
@@ -39,7 +39,7 @@ async function load() {
 }
 const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 const boardPath = (season, shop, mode) => `rank/s${season}/${shop}_${mode}`;
-const NUM_KEYS = ['g', 'o', 'f', 'x', 'k', 'c', 'b', 'j', 'r', 'w'];
+const NUM_KEYS = ['g', 'o', 'f', 'x', 'k', 'c', 'b', 'j', 'r', 'w', 'p'];   // p：戦国時代の順位（1〜6）
 // 読んだ記録をそのまま信じない（形がおかしいものは捨てる）
 function clean(k, v) {
   if (!v || typeof v !== 'object' || typeof v.n !== 'string' || typeof v.s !== 'number' || !isFinite(v.s)) return null;
@@ -92,7 +92,7 @@ async function send() {
   btn.disabled = true; inp.disabled = true;
   const name = RV().cleanName(inp.value);
   const st = {};
-  Object.keys(p.st || {}).forEach((f) => { if (NUM_KEYS.indexOf(f) >= 0 && typeof p.st[f] === 'number') st[f] = Math.max(f === 'w' ? -1 : 0, Math.min(f === 'r' ? 99999 : (f === 'w' ? 1 : 999), Math.round(p.st[f]))); });
+  Object.keys(p.st || {}).forEach((f) => { if (NUM_KEYS.indexOf(f) >= 0 && typeof p.st[f] === 'number') st[f] = Math.max(f === 'w' ? -1 : 0, Math.min(f === 'r' ? 99999 : (f === 'w' ? 1 : (f === 'p' ? 6 : 999)), Math.round(p.st[f]))); });
   try {
     await submit(p.shop, p.mode, { n: name, s: Math.min(99999, Math.round(p.score)), d: jstDate(), st });
   } catch (e) {

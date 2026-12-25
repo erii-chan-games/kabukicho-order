@@ -5,8 +5,8 @@
   var TD = window.TD;
   var RV = (TD.RankView = {});
   var FONT = '"DotGothic16","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAGothic",sans-serif';
-  RV.MODES = ['easy', 'busy', 'vsEasy', 'vsHard'];
-  RV.MODE_NAME = { easy: 'ゆったり平日', busy: 'いそがし華金', vsEasy: '対決やさしめ', vsHard: '対決むずかしめ' };
+  RV.MODES = ['easy', 'busy', 'vsEasy', 'vsHard', 'sengoku'];
+  RV.MODE_NAME = { easy: 'ゆったり平日', busy: 'いそがし華金', vsEasy: '対決やさしめ', vsHard: '対決むずかしめ', sengoku: '戦国時代' };
   RV.SHOP_NAME = { lilly: 'リリロゼ', dreamy: 'どりちゅみ' };
   // プレイヤーの名前の初期値（6文字以内の犬種）
   RV.DOGS = ['チワワ', 'パグ', 'コーギー', 'プードル', 'マルチーズ', 'ビーグル', 'シーズー', 'ポメラニアン', 'ダックス', '柴犬', '秋田犬', 'パピヨン', 'ボクサー', 'ハスキー', 'スピッツ', 'ブルドッグ', 'ボルゾイ', 'サモエド', 'ダルメシアン', 'シェルティ', 'ペキニーズ', 'コリー', 'ポインター', 'ビション'];
@@ -25,14 +25,15 @@
   // 最初から入っている5件（Firebase には書かない。シーズン・お店・モードで決まるので、誰が見ても同じ）
   // 点数のはば：お店のランク表（平日 3200 でマスター、華金 7500 でマスター）にあわせて「そこそこ〜しょぼしょぼ」
   // シーズン2（2026-12-25 テンポ改善）：平日は来店が増えて点が出やすくなった分（sim で中央値およそ1.2倍）、ほかも少し上げる
+  var SENGOKU_BASE = [4800, 3800, 2900, 1900, 950];
   var BASES = {
     1: { easy: [2200, 1700, 1300, 900, 500], busy: [5000, 4000, 3000, 2000, 1000], vsEasy: [2500, 1900, 1400, 1000, 600], vsHard: [4500, 3600, 2700, 1800, 900] },
     2: { easy: [2700, 2100, 1600, 1100, 600], busy: [5400, 4300, 3200, 2200, 1100], vsEasy: [2600, 2000, 1500, 1000, 600], vsHard: [4700, 3800, 2800, 1900, 950] },
-    3: { easy: [2700, 2100, 1600, 1100, 600], busy: [5400, 4300, 3200, 2200, 1100], vsEasy: [3100, 2350, 1750, 1200, 700], vsHard: [4700, 3800, 2800, 1900, 950] }   // 3：対決やさしめをひとりの平日にそろえた（sim で約1.18倍）
+    3: { easy: [2700, 2100, 1600, 1100, 600], busy: [5400, 4300, 3200, 2200, 1100], vsEasy: [3100, 2350, 1750, 1200, 700], vsHard: [4700, 3800, 2800, 1900, 950], sengoku: SENGOKU_BASE }   // 3：対決やさしめをひとりの平日にそろえた（sim で約1.18倍）。戦国時代はシーズン3のとちゅう（12-26）から
   };
   RV.defaults = function (season, shop, mode) {
     var r = seeded('s' + season + ':' + shop + ':' + mode), names = RV.CATS.slice(), out = [];
-    var busy = mode === 'busy' || mode === 'vsHard', vs = mode.indexOf('vs') === 0;
+    var busy = mode === 'busy' || mode === 'vsHard' || mode === 'sengoku', vs = mode.indexOf('vs') === 0 || mode === 'sengoku';
     var BASE = BASES[season] || BASES[3];
     (BASE[mode] || BASE.easy).forEach(function (sc0, i) {
       var k = Math.floor(r() * names.length), name = names.splice(k, 1)[0];
@@ -41,6 +42,7 @@
       var good = Math.round((served - fail) * (0.25 + i * 0.05)), great = served - fail - good;
       var st = { g: great, o: good, f: fail, x: Math.round(1 + i * (busy ? 2.2 : 1.2) + r() * 2), k: Math.max(2, Math.round((busy ? 7 : 5) - i - r() * 2)), c: Math.floor(s / (busy ? 1700 : 1100)), b: i === 0 && busy ? 1 : 0 };
       if (vs) { st.j = Math.max(0, Math.round((busy ? 5 : 3) - i * 0.8 - r())); st.r = Math.round((s * (0.6 + r() * 0.35)) / 10) * 10; st.w = s > st.r ? 1 : (s < st.r ? -1 : 0); }
+      if (mode === 'sengoku') { st.j += 2; st.r = Math.round((s * (1.05 + r() * 0.3)) / 10) * 10; st.p = Math.min(6, 2 + i); st.w = -1; }   // 戦国時代：r はいちばん点の高い城の点、p は6店の中の順位
       out.push({ n: name, s: s, d: '', st: st, dflt: true });
     });
     return out;
@@ -92,7 +94,8 @@
     var st = r.st || {}, lines = [['大成功', st.g], ['成功', st.o], ['失敗', st.f], ['時間切れ', st.x], ['てきぱき最高', st.k >= 2 ? st.k + 'れんぞく' : '-'], ['シャンパン', (st.c || 0) + '本']];
     if (st.b) lines.push(['ブランデー', st.b + '本']);
     if (st.j != null) lines.push(['妨害クリア', st.j]);
-    if (st.r != null) lines.push(['ライバル店', st.r + '点' + (st.w > 0 ? '（勝ち）' : (st.w < 0 ? '（負け）' : '（ひきわけ）'))]);
+    if (st.p != null) { lines.push(['順位', st.p + '位（6店）']); if (st.r != null) lines.push(['いちばんの城', st.r + '点']); }
+    else if (st.r != null) lines.push(['ライバル店', st.r + '点' + (st.w > 0 ? '（勝ち）' : (st.w < 0 ? '（負け）' : '（ひきわけ）'))]);
     var ph = 96 + lines.length * 16 + 52;
     // 紙（下はしはギザギザ）
     x.save(); x.shadowColor = 'rgba(0,0,0,0.35)'; x.shadowBlur = 6; x.shadowOffsetY = 2;
@@ -122,5 +125,5 @@
     T(x, info.place + '位', 0, 0.5, 9, acc, 'center', true); x.restore();
     x.setLineDash([]);
   };
-  RV.slipHeight = function (r) { var st = (r && r.st) || {}, n = 6 + (st.b ? 1 : 0) + (st.j != null ? 1 : 0) + (st.r != null ? 1 : 0); return 96 + n * 16 + 64; };
+  RV.slipHeight = function (r) { var st = (r && r.st) || {}, n = 6 + (st.b ? 1 : 0) + (st.j != null ? 1 : 0) + (st.r != null ? 1 : 0) + (st.p != null ? 1 : 0); return 96 + n * 16 + 64; };
 })();

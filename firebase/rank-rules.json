@@ -3,10 +3,10 @@
     "rank": {
       "$season": {
         "$board": {
-          ".read": "$season.matches(/^s[0-9]{1,3}$/) && $board.matches(/^(lilly|dreamy)_(easy|busy|vsEasy|vsHard)$/)",
+          ".read": "$season.matches(/^s[0-9]{1,3}$/) && $board.matches(/^(lilly|dreamy)_(easy|busy|vsEasy|vsHard|sengoku)$/)",
           ".indexOn": ["s"],
           "$key": {
-            ".write": "auth != null && !data.exists() && newData.exists() && $season.matches(/^s[0-9]{1,3}$/) && $board.matches(/^(lilly|dreamy)_(easy|busy|vsEasy|vsHard)$/) && $key.matches(/^[A-Za-z0-9]{20}$/)",
+            ".write": "auth != null && !data.exists() && newData.exists() && $season.matches(/^s[0-9]{1,3}$/) && $board.matches(/^(lilly|dreamy)_(easy|busy|vsEasy|vsHard|sengoku)$/) && $key.matches(/^[A-Za-z0-9]{20}$/)",
             ".validate": "newData.hasChildren(['n', 's', 'd', 'st'])",
             "n": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 6" },
             "s": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99999" },
@@ -15,7 +15,7 @@
               ".validate": "newData.hasChildren(['g', 'o', 'f', 'x', 'k', 'c'])",
               "r": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999" },
               "w": { ".validate": "newData.isNumber() && (newData.val() == -1 || newData.val() == 0 || newData.val() == 1)" },
-              "$f": { ".validate": "$f.matches(/^(g|o|f|x|k|c|b|j)$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" }
+              "$f": { ".validate": "$f.matches(/^(g|o|f|x|k|c|b|j|p)$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 999" }
             },
             "$other": { ".validate": false }
           }

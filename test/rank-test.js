@@ -16,15 +16,20 @@ const store = {};
 const denied = [];
 function getP(p) { return p.split('/').filter(Boolean).reduce((o, k) => (o == null ? undefined : o[k]), store); }
 function put(p, v) { const ks = p.split('/').filter(Boolean); let o = store; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]] = o[ks[i]] || {}; o[ks[ks.length - 1]] = v; }
-const reSeason = /^s[0-9]{1,3}$/, reBoard = /^(lilly|dreamy)_(easy|busy|vsEasy|vsHard)$/, reKey = /^[A-Za-z0-9]{20}$/, reDate = /^20[0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
+// rulesNew=false：いま公開中のルール（戦国時代の表がまだない）。true：firebase/ の新しいルール（戦国時代・順位 p つき）
+let rulesNew = false;
+const reBoardOld = /^(lilly|dreamy)_(easy|busy|vsEasy|vsHard)$/, reBoardNew = /^(lilly|dreamy)_(easy|busy|vsEasy|vsHard|sengoku)$/;
+const reBoardOf = () => (rulesNew ? reBoardNew : reBoardOld);
+const reSeason = /^s[0-9]{1,3}$/, reKey = /^[A-Za-z0-9]{20}$/, reDate = /^20[0-9][0-9]-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
 // ルールのファイルと同じ条件（ファイルの文字列に条件が入っているかも確かめる）
 const R = RULES.rules.rank.$season.$board;
 ok(R['.read'].includes('$board.matches') && R.$key['.write'].includes('!data.exists()') && R.$key['.write'].includes('auth != null'), 'rules file has read/write conditions');
 ok(JSON.stringify(R['.indexOn']) === '["s"]' && R.$key.$other['.validate'] === false, 'rules file has index and rejects extra fields');
+ok(R['.read'].includes('vsHard|sengoku') && R.$key['.write'].includes('vsHard|sengoku') && R.$key.st.$f['.validate'].includes('|j|p)'), 'rules file has the 戦国時代 boards and the rank field p');
 function check(uid, p, v) {
   const m = /^rank\/([^/]+)\/([^/]+)\/([^/]+)$/.exec(p);
   if (!uid) return 'DENIED auth';
-  if (!m || !reSeason.test(m[1]) || !reBoard.test(m[2]) || !reKey.test(m[3])) return 'DENIED path';
+  if (!m || !reSeason.test(m[1]) || !reBoardOf().test(m[2]) || !reKey.test(m[3])) return 'DENIED path';
   if (getP(p) !== undefined) return 'DENIED exists';
   if (!v || typeof v !== 'object') return 'DENIED delete';
   const ks = Object.keys(v);
@@ -38,7 +43,7 @@ function check(uid, p, v) {
     if (typeof x !== 'number') return 'DENIED st type';
     if (k === 'r') { if (x < 0 || x > 99999) return 'DENIED r'; }
     else if (k === 'w') { if ([-1, 0, 1].indexOf(x) < 0) return 'DENIED w'; }
-    else if (!/^(g|o|f|x|k|c|b|j)$/.test(k) || x < 0 || x > 999) return 'DENIED st ' + k;
+    else if (!(rulesNew ? /^(g|o|f|x|k|c|b|j|p)$/ : /^(g|o|f|x|k|c|b|j)$/).test(k) || x < 0 || x > 999) return 'DENIED st ' + k;
   }
   return null;
 }
@@ -52,6 +57,7 @@ function mkFb(name) {
     get: async (q) => {
       if (!online) return new Promise(noop);   // つながらない（返事が来ない）
       if (!readable) throw new Error('PERMISSION_DENIED');
+      { const b = q.path.split('/')[2]; if (b && !reBoardOf().test(b)) throw new Error('PERMISSION_DENIED'); }   // ルールにない表は読めない
       const v = getP(q.path) || {};
       const ks = Object.keys(v).sort((a, b) => v[a][q.by] - v[b][q.by]).slice(-q.n);
       const o = {}; ks.forEach((k) => { o[k] = v[k]; });
@@ -152,7 +158,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 5));
   const v = P.Rk._view;
   ok(v.rows.length === 5 && v.rows[1].s === 4500 && v.rows[1].me && v.sel === -1 && P.els['rank-slip'].style.display === 'none', 'panel: merged top5, my row marked, slip closed until a row is tapped');
   ok(P.els['rank-shops'].children.length === 2, 'shop tabs on every URL (' + P.els['rank-shops'].children.length + ')');
-  ok(P.els['rank-modes'].children.length === 4, '4 mode tabs');
+  ok(P.els['rank-modes'].children.length === 5, '5 mode tabs (with 戦国時代)');
   ok(P.els['rank-prev'].style.display === 'none', 'season 1: no previous-season button');
   const tapRow = (X, i) => { const cv = X.els['rank-cv'], rc = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { top: 0, width: 250 }; cv.fire('click', { clientY: (rc.top || 0) + (22 + 30 * i + 12) * ((rc.width || 250) / 250) }); };
   tapRow(P, 1); await wait(5);
@@ -160,6 +166,21 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 5));
   P.Rk.open(shop, 'busy'); tapRow(P, 2); const selWhileLoading = v.sel; await wait(30);
   ok(selWhileLoading === 2 && v.sel === -1 && P.els['rank-slip'].style.display === 'none', 'slip opened on the loading placeholder closes when the real board arrives');
   P.Rk.open(shop, 'easy'); await wait(30); ok(v.sel === -1 && P.els['rank-slip'].style.display === 'none', 'switching board: slip stays closed');
+  // 7b) 戦国時代：ルールを貼りかえる前は、登録欄が出ず表は「読みこめません」。ほかの表はそのまま。貼りかえたら登録できて順位 p も残る
+  { const before = denied.length;
+    await P.Rk.offer('sengoku', 9000, { g: 50, o: 10, f: 3, x: 4, k: 5, c: 2, b: 0, j: 6, r: 8800, w: 1, p: 1 }); await wait(20);
+    ok(P.els['rank-reg'].style.display === 'none' && denied.length === before, 'sengoku before new rules: no register box, nothing written');
+    P.Rk.open(shop, 'sengoku'); await wait(30);
+    ok(/読みこめません/.test(P.els['rank-msg'].textContent) && v.rows.length === 5 && v.rows.every((r) => r.dflt && r.st.p >= 2), 'sengoku before new rules: cat rows shown with a message: ' + P.els['rank-msg'].textContent);
+    P.Rk.open(shop, 'busy'); await wait(30); ok(v.rows.some((r) => r.s === 4500), 'other boards still work');
+    rulesNew = true;
+    await P.Rk.offer('sengoku', 9000, { g: 50, o: 10, f: 3, x: 4, k: 5, c: 2, b: 0, j: 6, r: 8800, w: 1, p: 1 }); await wait(20);
+    ok(P.els['rank-reg'].style.display !== 'none', 'sengoku after new rules: register box');
+    P.els['rank-send'].fire('click'); await wait(30);
+    const sb = store.rank.s1[shop + '_sengoku'] || {}, se = sb[Object.keys(sb)[0]] || {};
+    ok(Object.keys(sb).length === 1 && se.st && se.st.p === 1 && se.st.r === 8800, 'sengoku record saved with rank p: ' + JSON.stringify(se.st));
+    P.Rk.open(shop, 'sengoku'); await wait(30); ok(v.rows[0].s === 9000 && v.rows[0].me, 'sengoku board shows the new record on top');
+    tapRow(P, 0); await wait(5); ok(P.els['rank-slip'].style.display !== 'none', 'sengoku slip opens on tap'); }
   // 8) つながらないとき：登録欄は出ず、ゲームはそのまま
   online = false;
   { const X = makePage('c', S); await wait(20); ok(X.els['btn-rank'].style.display === 'none', 'offline: button hidden (probe still waiting)'); }
@@ -176,7 +197,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 5));
   // 10) ゲームの結果画面からつながる（あいことば対戦では出さない）
   { const X = makePage('e', S); await wait(20); const calls = []; X.win.TD.Rank.offer = (m, s, st) => { calls.push([m, s, st]); };
     X.G.start('easy'); for (let f = 0; f < 60 * 140; f++) X.G.step(1 / 60); await wait(10);
-    ok(calls.length === 1 && calls[0][0] === 'easy' && typeof calls[0][2].g === 'number' && 'c' in calls[0][2], 'result screen calls offer once with stats: ' + JSON.stringify(calls[0] && calls[0][2])); }
+    ok(calls.length === 1 && calls[0][0] === 'easy' && typeof calls[0][2].g === 'number' && 'c' in calls[0][2], 'result screen calls offer once with stats: ' + JSON.stringify(calls[0] && calls[0][2]));
+    X.G.toTitle(); X.G.start('sengoku'); for (let f = 0; f < 60 * 190; f++) X.G.step(1 / 60); await wait(10);
+    const c2 = calls[1];
+    ok(calls.length === 2 && c2[0] === 'sengoku' && c2[2].p >= 1 && c2[2].p <= 6 && typeof c2[2].r === 'number', 'sengoku result calls offer with rank p: ' + JSON.stringify(c2 && c2[2])); }
   ok(denied.every((d) => tries.length), 'denied list: ' + denied.length);
   ok(REAL_SEASON === 3, 'js/rank.js is season 3');
   console.log(fails ? 'FAILED ' + fails : 'ALL OK');

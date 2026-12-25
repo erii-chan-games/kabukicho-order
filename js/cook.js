@@ -1448,6 +1448,58 @@
     }
   };
 
+  // ---------------- ★差し入れ（プレゼントボックス）：対戦で2位以下のときだけ。タップで開けるだけのごほうび ----------------
+  // 中身は開けたときに決まる（K.giftRoll）。点も、てきぱきも、時間切れの回数も動かない。開けずに時間がたつと下げられるだけ
+  var GIFT_LOOK = { bell: ['ベル', 'ベル +1'], bell3: ['ベル3こ', 'ベル +3'], mahjong: ['麻雀牌', 'ほかの全員にスピード麻雀！'], demae: ['中華料理屋の出前メニュー', 'ほかの全員に中華カード！'] };
+  // どの箱にもいっしょに入っている、お客さんが持ってきそうなおやつ・料理（絵と名前だけ。効果なし）。足すときは [アイコン名, 名前] をここに足して、icons.js に絵（14x14）を足す
+  var GIFT_SNACKS = [['sn_donut', 'ドーナツ'], ['sn_macaron', 'マカロン'], ['sn_choux', 'シュークリーム'], ['sn_daifuku', 'いちご大福'], ['sn_pudding', 'プリン'], ['sn_cookie', 'クッキー缶'], ['sn_takoyaki', 'たこ焼き'], ['sn_katsusando', 'カツサンド'], ['sn_pizza', 'ピザ'], ['sn_gyoza', '餃子']];
+  K.GIFT_SNACKS = GIFT_SNACKS;
+  D.gift = {
+    name: '差し入れ', icon: 'gift', staff: true, gift: true, scoreKey: 'jam',
+    how: ['お客さんからの差し入れ！', '箱をタップして開けよう'],
+    init: function (T) { T.s = { open: false, t: 0, k: null, sent: false, sn: GIFT_SNACKS[Math.floor(Math.random() * GIFT_SNACKS.length)] }; },
+    update: function (T, dt, api) {
+      var s = T.s; if (!s.open) return;
+      s.t += dt;
+      if (s.t >= 1.15 && !s.sent) { s.sent = true; T.giftKind = s.k; T.giftSnack = s.sn[1]; api.finish(T, 'great', s.sn[1] + 'と、' + GIFT_LOOK[s.k][0] + 'が入っていた！'); }
+    },
+    geo: function (B) { var a = areas(B), M = a.M; return { a: a, box: { x: a.cx - 46, y: M.y + M.h / 2 - 30, w: 92, h: 70 } }; },
+    draw: function (x, T, B, t) {
+      var g = this.geo(B), s = T.s, b = g.box, dr = TD.T.ui === 'dreamy';
+      var box = dr ? '#9ad4f2' : '#ff8ab8', dark = dr ? '#5aa2d2' : '#d8508a', rib = dr ? '#ff6aa8' : '#ffd040';
+      var p = s.open ? Math.min(1, s.t / 0.35) : 0, wob = s.open ? 0 : Math.sin(t * 9) * (Math.floor(t * 1.5) % 2 ? 0 : 3);
+      x.save(); x.translate(b.x + b.w / 2, b.y + b.h); x.rotate(wob * 0.02);
+      rr(x, -b.w / 2, -b.h + 14, b.w, b.h - 14, 4, box, INK, 2.5);   // 箱
+      x.fillStyle = rib; x.fillRect(-8, -b.h + 16, 16, b.h - 17); x.fillRect(-b.w / 2 + 2, -b.h / 2 + 2, b.w - 4, 12);
+      x.restore();
+      // ふた（開けると上に飛んでいく）
+      var ly = b.y - p * 70, la = p * 0.5;
+      x.save(); x.translate(b.x + b.w / 2, ly + 8); x.rotate(-la); x.globalAlpha = 1 - Math.max(0, p - 0.6) * 2.5;
+      rr(x, -b.w / 2 - 6, -6, b.w + 12, 20, 4, dark, INK, 2.5); x.fillStyle = rib; x.fillRect(-8, -5, 16, 18);
+      ellp(x, -14, -12, 16, 9, rib, INK, 1.5); ellp(x, 14, -12, 16, 9, rib, INK, 1.5); ellp(x, 0, -9, 6, 6, '#ffffff', INK, 1.2);
+      x.restore();
+      if (!s.open) {
+        text(x, 'お客さんから差し入れ！', b.x + b.w / 2, b.y - 26, 13, '#ffe07a', 'center');
+        text(x, 'タップで開ける', b.x + b.w / 2, b.y + b.h + 22, 12, '#ff4fa0', 'center');
+        return;
+      }
+      // 中身がぴょこんと出る
+      var q = Math.min(1, Math.max(0, (s.t - 0.2) / 0.35)), cy = b.y + 20 - q * 46, L = GIFT_LOOK[s.k] || GIFT_LOOK.bell;
+      var ic = s.k === 'mahjong' ? S.icon.mahjong : (s.k === 'demae' ? S.icon.chuka : S.icon.bell);
+      for (var i = 0; i < 12; i++) { var an = i / 12 * Math.PI * 2 + t, r0 = 30 + q * 16; x.fillStyle = i % 2 ? '#fff6b0' : '#ff9ad0'; x.fillRect(b.x + b.w / 2 + Math.cos(an) * r0 - 1.5, cy + 14 + Math.sin(an) * r0 * 0.7 - 1.5, 3, 3); }
+      var n = s.k === 'bell3' ? 3 : 1, sic = S.icon[s.sn[0]], tot = n + 1;
+      if (sic) x.drawImage(sic, b.x + b.w / 2 - 15 + (0 - (tot - 1) / 2) * 30, cy, 30, 30);   // おやつ・料理
+      if (ic) for (var j = 0; j < n; j++) x.drawImage(ic, b.x + b.w / 2 - 15 + (j + 1 - (tot - 1) / 2) * 30, cy, 30, 30);
+      text(x, s.sn[1] + 'と、' + L[0] + 'が入っていた！', b.x + b.w / 2, b.y - 46, 12, '#ffe07a', 'center');
+      text(x, L[1], b.x + b.w / 2, b.y + b.h + 22, 12, '#9ae8ff', 'center');
+    },
+    down: function (T, px, py, api, B) {
+      var s = T.s; if (s.open) return;
+      s.open = true; s.t = 0; s.k = K.giftRoll ? K.giftRoll() : 'bell'; api.sfx('bonus');
+    },
+    up: function () {}
+  };
+
   // ---------------- 内勤さんの皿洗い（お通し10回ごとに発生） ----------------
   D.dish = {
     name: '皿洗い', icon: 'dish', staff: true, scoreKey: 'dish',
