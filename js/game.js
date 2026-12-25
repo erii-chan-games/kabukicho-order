@@ -12,10 +12,10 @@
       easy: { name: TD.T.modeEasy, short: 'ゆったり平日', gap: [6.5, 9.5], next: [5, 9.5], want: [2, 3], bpm: 128, shotN: 2, life: 1.35 },   // 2026-12-25：来店を多く（gap 9-13→6.5-9.5、next 7-12→5-9.5）するかわりに待ち時間1.35倍（30→40.5秒）。5枚うまる時が1プレイに数回、時間切れは増えない（sim）   // 平日はショットがゆるい：2れんぞく目から毎回・ビール2杯からショット
       busy: { name: TD.T.modeBusy, short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9 , music: [1, 2, 3]},
       // ライバル店との対決（ひとり営業の記録とは別。ベストスコアは保存しない）
-      vsEasy: { name: 'ライバル店と対決（やさしめ）', short: '対決やさしめ', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, time: 150, vs: 'easy', shotN: 2 },
+      vsEasy: { name: 'ライバル店と対決（やさしめ）', short: '対決やさしめ', gap: [6.5, 9.5], next: [5, 9.5], want: [2, 3], bpm: 128, time: 150, vs: 'easy', shotN: 2, life: 1.35 },   // 2026-12-25 夜：ひとりの平日とそろえた
       vsHard: { name: 'ライバル店と対決（むずかしめ）', short: '対決むずかしめ', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'hard' , music: [1, 2, 3]},
       // あいことば対戦（相手はもう1台の人。ベストスコアは保存しない）
-      onEasy: { name: 'あいことば対戦（平日）', short: '対戦平日', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, time: 150, online: true, shotN: 2 },
+      onEasy: { name: 'あいことば対戦（平日）', short: '対戦平日', gap: [6.5, 9.5], next: [5, 9.5], want: [2, 3], bpm: 128, time: 150, online: true, shotN: 2, life: 1.35 },   // 2026-12-25 夜：ひとりの平日とそろえた
       onBusy: { name: 'あいことば対戦（華金）', short: '対戦華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, online: true , music: [1, 2, 3]}
     },
     // ライバル店（CPU）：arrive=注文が来る間かく、work=1品にかかる秒数、odds=[大成功, 成功]の確率（のこりは失敗）
@@ -35,7 +35,7 @@
     shotJamDish: 0.2,   // ショットで相手に送る妨害のうち、皿洗い20まいになる割合（のこりは7ひき犬さがし）
     jamDrain: 0.15,   // 対戦：居座っている妨害タスク1つにつき、ほかの注文の待ち時間がこれだけ速く減る（0.15 = 15%）
     rival: {
-      easy: { arrive: [3.6, 6.0], work: [3.8, 5.5], odds: [0.65, 0.25], jamWork: { jamdog: [5, 8], jamdish: [8, 12], mahjong: [6, 10], chuka: [6, 10] } },
+      easy: { arrive: [2.9, 4.8], work: [3.7, 5.3], /* 2026-12-25 夜：対決やさしめの来店をひとりの平日にそろえたので、勝率が前と同じくらいになるよう arrive 3.6-6.0→2.9-4.8、work 3.8-5.5→3.7-5.3（sim） */ odds: [0.65, 0.25], jamWork: { jamdog: [5, 8], jamdish: [8, 12], mahjong: [6, 10], chuka: [6, 10] } },
       hard: { arrive: [2.1, 3.8], work: [2.4, 3.6], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], jamdish: [6, 9], mahjong: [4, 7], chuka: [4, 7] }, aim: true, safeLife: 9, losingRare: 2.2, losingWork: 0.92, losingGreat: 0.04 }   // 負けているあいだだけ（画面には出さない）：losingRare レアの来やすさ、losingWork 1品にかかる時間の倍率、losingGreat 大成功の確率の上乗せ。aim: ショット（＝7ひき犬さがしを送る）を狙う
     },
     seats: 8, maxTasks: 5,                  // 席の数・注文カードのさいだい枚数
@@ -461,6 +461,7 @@
     forceShot: function () { st.queue.push({ menu: 'shot', cands: [] }); },   // 天和のショット：点はふつうのショットと同じ。相手への妨害はなし（送るのは送り返しのスピード麻雀だけ）
     // 天和：スピード麻雀を相手に送り返す（CPU戦・あいことば対戦のときだけ。ひとり営業は送り先がない）
     tenhoReturn: function () { if (!st.rv || st.mode !== 'play') return false; sendJam('mahjong'); addPop(W / 2, SHOP_Y + 50, 'スピード麻雀を送り返した！', '#ffd040', 12); return true; },
+    showDone: function (T) { showDone(T); },
     prize: function (k) { st.prizeHug = { k: k, t: 1.8 }; },   // クレーンでうさぎをとったら、上の店内で主役が抱えて喜ぶ（ほかの景品では出さない）
     vs: function () { return !!st.rv; }   // 天和：上限や同じしゅんかんのしばりなしでショットを1つ追加（対戦中は相手に妨害も飛ぶ）   // ハイローのジョーカー：ふだんのショットと同じ（対戦中は相手に妨害も飛ぶ）
   };
@@ -518,7 +519,8 @@
     else addPop(W / 2, CARD_Y + 24, (gain >= 0 ? '+' : '') + gain, '#ffe07a', 13);
     if (grade === 'great') { st.erii.joyT = 1.2; st.cast.forEach(function (k) { if (k.state === 'stay') k.joyT = 1; }); }
     // ふつうの注文を成功させると、ほかの注文の待ち時間がちょっと回復
-    if (!T.def.party && !T.def.jam && (grade === 'great' || grade === 'good')) st.tasks.forEach(function (o) { if (o !== T && !o.done) o.life = Math.min(o.max, o.life + CFG.clearHeal); });
+    var show = T.menu === 'crane' && (grade === 'great' || grade === 'good');   // クレーンの成功：穴まで運んで取り出し口から出る演出のあいだ、カードと席は残し、ほかの注文の時間を止める
+    if (!show && !T.def.party && !T.def.jam && (grade === 'great' || grade === 'good')) st.tasks.forEach(function (o) { if (o !== T && !o.done) o.life = Math.min(o.max, o.life + CFG.clearHeal); });
     // シャンパンはお店じゅうで拍手。ほかの注文の待ち時間も満タンにもどる
     if (T.def.party && grade !== 'fail') {
       st.party.push({ menu: T.menu, t: st.t });   // 成功したボトルはカウンターの右はしに並ぶ
@@ -529,10 +531,26 @@
       st.cust.forEach(function (o) { if (o !== c && o.state === 'sit' && !o.fx && (grade === 'great' || Math.random() < 0.5)) { o.fx = { kind: 'joy', t: -Math.random() * 0.4 }; o.hearts = 1; } });
       if (grade === 'great') for (var q = 0; q < 46; q++) st.confetti.push({ x: rnd(10, W - 10), y: COOK_Y + rnd(-10, 30), vx: rnd(-30, 30), vy: rnd(-90, -20), r: rnd(0, 6.28), c: ['#ff4fa0', '#ffe07a', '#5ad8ff', '#8ad87a', '#ffffff'][q % 5], t: 0 });
     }
+    if (show) { T.show = { grade: grade }; st.craneShow = T.id; return; }
+    closeOrder(T, grade);
+  }
+  function closeOrder(T, grade) {
+    var c = T.cust;
     removeTask(T);
     if (!c) return;   // 皿洗い（スタッフのタスク）
     c.hearts = grade === 'great' ? 2 : (grade === 'good' ? 1 : 0);
     afterOrder(c, grade === 'fail' || grade === 'miss' ? 'sad' : 'joy', T.menu);
+  }
+  // クレーンの演出が終わった：ほかの注文の時間を満タンにして（シャンパンと同じ。拍手や妨害はなし）、カードと席をあける
+  function showDone(T) {
+    if (!T.show || T.show.over) return;
+    T.show.over = true;
+    if (st.craneShow === T.id) st.craneShow = null;
+    if (st.tasks.indexOf(T) < 0) return;
+    var others = st.tasks.filter(function (o) { return o !== T && !o.done; });
+    others.forEach(function (o) { o.life = o.max; });
+    if (others.length) addPop(W / 2, CARD_Y + 24, 'みんなの待ち時間が回復！', '#9ae8ff', 13);
+    closeOrder(T, T.show.grade);
   }
   G._finish = function (T, g) { finish(T, g || 'great', ''); }; // テスト用
   function expire(T) {
@@ -567,7 +585,7 @@
   function rivalInit() {
     var vs = st.M.vs;
     st.multi = false; st.peers = null;
-    st.craneAt = craneTime(); st.craneN = 0; st.craneRetryAt = null; st.craneRetryN = 0; st.prizeHug = null;   // ★★クレーンゲーム（どのモードでも同じ）
+    st.craneAt = craneTime(); st.craneN = 0; st.craneRetryAt = null; st.craneRetryN = 0; st.prizeHug = null; st.craneShow = null;   // ★★クレーンゲーム（どのモードでも同じ）
     if (st.M.online) {   // あいことば対戦：相手のようすはネットから届く（ここでは動かさない）
       st.rv = { remote: true, orders: [], work: null, score: 0, stats: { jam: 0 }, party: 0, partyN: 0, sent: { jamdog: 0, mahjong: 0 }, pops: [], streak: { menu: null, n: 0 } };
       // 3〜6人まで遊べる版（?multi）：相手ごとのようす。st.rv は「いちばん強い相手」のまとめとして使う
@@ -738,7 +756,7 @@
       var behind = c.losingRare && rv.score < st.score;   // むずかしめ：負けているあいだは少し手ぎわがよくなる
       var dur = (behind && c.losingWork ? c.losingWork : 1) * (pick.jam ? rnd(c.jamWork[pick.menu][0], c.jamWork[pick.menu][1]) : rnd(c.work[0], c.work[1]) * (K.defs[pick.menu].party ? 2 : (pick.menu === 'shot' || pick.menu === 'hilo' ? 0.6 : 1)));
       if (pick.menu === 'omurice') dur += CFG.omurice.heat;
-      if (pick.menu === 'crane') dur *= 0.6;   // クレーンは長おしとつかむだけ   // オムライスはレンチンの分だけ長い
+      if (pick.menu === 'crane') dur = dur * 0.6 + 2;   // クレーンは長おしとつかむだけ＋成功の演出ぶん   // オムライスはレンチンの分だけ長い
       rv.work = { list: list, t: 0, dur: dur };
     }
     if (rv.work) {
@@ -753,6 +771,7 @@
           if (g === 'fail' && o.menu === 'omurice') g = 'good';   // オムライスに失敗はない
           if (o.menu === 'crane' && g !== 'fail') g = Math.random() < 0.45 ? 'great' : 'good';   // クレーン：うさぎ（大成功）がとれるのは半分弱
           if (o.menu === 'crane' && g === 'fail') rv.craneRetryAt = craneRetry();
+          if (o.menu === 'crane' && g !== 'fail') rv.orders.forEach(function (o2) { if (!o2.jam) o2.life = o2.max; });   // こちらと同じく、ほかの注文の時間が満タンに
           grades.push(g);
           rivalScore(rv, o, g);
         });
@@ -906,9 +925,11 @@
       var selT = selTask(), grp = group(selT);
       if (grp.length > 1) { var mx = Math.max.apply(null, grp.map(function (m) { return m.life; })); grp.forEach(function (m) { m.life = mx; m.max = Math.max(m.max, mx); }); }
       var drain = 1 + jamDrainSum(st.tasks);
+      if (st.craneShow != null && !st.tasks.some(function (o) { return o.id === st.craneShow; })) st.craneShow = null;   // 念のため
+      var frozen = st.craneShow != null;   // クレーンの演出中
       st.tasks.slice().forEach(function (T) {
-        if (T.done) return;
-        if (!T.staff && !(T.s && T.s.heat > 0 && !T.s.door)) T.life -= dt * drain;   // オムライスのレンチン中は待ち時間が減らない（扉を開けているあいだは減る）
+        if (T.done) { if (T.show && !T.show.over && T.def.update) T.def.update(T, dt, api, null); return; }   // クレーンの演出は、ほかのカードを開いていても裏で進む
+        if (!T.staff && !frozen && !(T.s && T.s.heat > 0 && !T.s.door)) T.life -= dt * drain;   // クレーンの演出中はほかの注文の時間が減らない   // オムライスのレンチン中は待ち時間が減らない（扉を開けているあいだは減る）
         if (T.life <= 0) { expire(T); return; }
         if (T.def.update) T.def.update(T, dt, api, T === selT ? grp : null);
       });

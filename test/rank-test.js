@@ -173,7 +173,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 5));
     X.G.start('easy'); for (let f = 0; f < 60 * 140; f++) X.G.step(1 / 60); await wait(10);
     ok(calls.length === 1 && calls[0][0] === 'easy' && typeof calls[0][2].g === 'number' && 'c' in calls[0][2], 'result screen calls offer once with stats: ' + JSON.stringify(calls[0] && calls[0][2])); }
   ok(denied.every((d) => tries.length), 'denied list: ' + denied.length);
-  ok(REAL_SEASON === 2, 'js/rank.js is season 2');
+  ok(REAL_SEASON === 3, 'js/rank.js is season 3');
   console.log(fails ? 'FAILED ' + fails : 'ALL OK');
   process.exit(fails ? 1 : 0);
 })();

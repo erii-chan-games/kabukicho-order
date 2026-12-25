@@ -1808,7 +1808,15 @@
         el(4.6, 8, 2.2, 3.2, '#8a2c18'); el(10, 13.6, 5.6, 5, '#c0502e'); rc(7, 15, 3, 3.6, '#c0502e'); rc(12, 15, 3, 3.6, '#c0502e'); rc(7, 17.6, 3, 1, '#8a2c18'); rc(12, 17.6, 3, 1, '#8a2c18');
         el(13.6, 8.6, 3.6, 6.4, '#8a2c18'); el(18.4, 8.8, 6.2, 6, '#c0502e'); el(14.2, 2.8, 2.4, 1.6, '#8a2c18'); el(13, 14.2, 2.4, 1.6, '#8a2c18'); el(16.6, 5.4, 3, 1.4, '#e0764a');
         rc(16.6, 4.4, 7, 1.6, '#8a2c18'); el(20.2, 7, 2, 2, '#ffffff'); rc(20.4, 6.4, 1.6, 1.6, '#1b1418'); el(24, 9, 1.6, 1.4, '#8a2c18');
-        el(21.6, 12.6, 3.4, 2.4, '#4a0c06'); rc(19.4, 10.8, 4.6, 0.9, '#ffffff'); rc(19.6, 14, 4, 0.9, '#ffffff'); rc(19.6, 10.8, 1, 1.8, '#ffffff'); rc(23, 13.2, 1, 1.6, '#ffffff'); } }
+        el(21.6, 12.6, 3.4, 2.4, '#4a0c06'); rc(19.4, 10.8, 4.6, 0.9, '#ffffff'); rc(19.6, 14, 4, 0.9, '#ffffff'); rc(19.6, 10.8, 1, 1.8, '#ffffff'); rc(23, 13.2, 1, 1.6, '#ffffff'); } },
+    ashige: { name: '芦毛の馬', cg: 12.5, pal: ['#dfe2e8', '#f3f4f7', '#b0b5c0', '#9ca1ad', '#fbfbfd', '#ff86b4', '#e0507e', '#4a4450', '#1e1a22', '#ffffff', '#ffb0c8', '#8f8a96'], line: '#5a5e68',
+      draw: function (x, el, rc) {   // まれに入っている、白っぽい芦毛の馬のぬいぐるみ（ピンクの鞍）。ずんぐり短い足
+        el(3.2, 9, 1.8, 3.6, '#fbfbfd', 0.5); rc(6, 15, 3, 5, '#b0b5c0'); rc(15, 15, 3, 5, '#b0b5c0'); rc(6, 19.4, 3, 1.4, '#4a4450'); rc(15, 19.4, 3, 1.4, '#4a4450');
+        el(11.5, 12, 8, 5.2, '#dfe2e8'); el(9, 10, 3, 2, '#f3f4f7'); rc(8, 12.5, 1.5, 1.5, '#b0b5c0'); rc(12, 14, 1.5, 1.5, '#b0b5c0'); rc(15.5, 11.5, 1.2, 1.2, '#b0b5c0');
+        rc(8.5, 8, 6, 3, '#ff86b4'); rc(8.5, 10.4, 6, 0.8, '#e0507e');   // 鞍
+        el(16.6, 5.2, 1.8, 4.4, '#b0b5c0', 0.4); el(18.5, 6.4, 3.4, 4.4, '#dfe2e8', 0.35); el(21.4, 8.8, 3.4, 2.8, '#dfe2e8'); el(23.6, 10, 2.2, 1.9, '#8f8a96'); rc(24.4, 9.6, 0.9, 0.9, '#4a4450');   // 首と頭、長めの鼻先
+        el(17.2, 4.4, 1.3, 3.6, '#fbfbfd', 0.4); rc(18.6, 1.6, 1.4, 2.2, '#dfe2e8');   // たてがみと耳
+        rc(20.2, 7.4, 1.6, 1.6, '#1e1a22'); rc(20.2, 7.4, 0.8, 0.8, '#ffffff'); rc(21.4, 10, 1, 0.8, '#ffb0c8'); rc(19.6, 9.6, 4.6, 0.7, '#e0507e'); } }
   };
   var PRIZE_KEYS = ['rakko', 'kaeru', 'momonga', 'shisa'];
   var prizeImgs = {};
@@ -1824,21 +1832,40 @@
   K.prizeImg = prizeImg; K.PRIZES = PRIZES;
   // 穴はまんなか。アームは穴の上から、「←」「→」のどちらかを長おししてその向きへ（とちゅうで逆には行けない）、はなすとその場で降りてつかむ。一発勝負
   // つかんで持ち上がった瞬間に終わり（穴までは運ばない）。重心から tol ドット以内ならゲット、絵の上でもそれより外ならポロッ、何もない所は空ぶり
-  var CRANE = { speed: 95, drop: 330, close: 0.14, lift: 0.24, slip: 0.32, tolUsagi: 6.5, tol: 9, sc: 1.5 };
+  // 成功したら：アームが穴の上へもどる → 開いて落とす → 下の取り出し口から出てくる（全部で約2秒。ほかの注文の時間はそのあいだ止まり、終わると満タン）
+  var CRANE = { speed: 108, drop: 330, close: 0.14, lift: 0.24, slip: 0.32, tolUsagi: 7.4, tol: 10.2, sc: 1.7, carry: 0.7, open: 0.15, fall: 0.3, out: 0.8 };
+  // 機械の色（お店で2色。景品の後ろはどちらも暗め）
+  function craneCol() {
+    return TD.T && TD.T.ui === 'dreamy'
+      ? { frame: '#8fd0f0', edge: '#ffffff', accent: '#ffb0d0', inner: '#18203e', floor: '#2c3c66', rail: '#f4f8ff', car: '#ffb0d0', arm: '#e8f2ff', out: '#0e1430', btn: '#6ab8e8', btnOn: '#ff8ac0', btnEdge: '#ffffff', btnOff: '#3a5078', txt: '#ffffff', glass: 'rgba(200,230,255,0.08)' }
+      : { frame: '#8a1622', edge: '#e8b448', accent: '#f0c050', inner: '#1e1220', floor: '#4a2830', rail: '#e0c070', car: '#f0c050', arm: '#f2e6c8', out: '#120a10', btn: '#b8202a', btnOn: '#e04a3a', btnEdge: '#f0c050', btnOff: '#4a2a30', txt: '#fff3c8', glass: 'rgba(255,230,200,0.07)' };
+  }
+  function craneBtn(x, r, label, on, down, CC) {
+    var dy = down ? 2 : 0;
+    if (on) rr(x, r.x + 2, r.y + 3, r.w, r.h, 7, 'rgba(0,0,0,0.35)');
+    rr(x, r.x + (down ? 2 : 0), r.y + dy, r.w, r.h, 7, on ? (down ? CC.btnOn : CC.btn) : CC.btnOff, on ? CC.btnEdge : '#8a7a9a', 2);
+    var ul = K.uiLight; K.uiLight = false;
+    text(x, label, r.x + r.w / 2 + (down ? 2 : 0), r.y + r.h / 2 + 1 + dy, 15, on ? CC.txt : '#b8a8c8', 'center', 'middle');
+    K.uiLight = ul;
+  }
   D.crane = {
     name: 'クレーンゲーム', icon: 'crane', scoreKey: 'superRare', star: true,
     how: ['←か→を長おしでアームが動く。はなすと降りてつかむ', 'うさぎは大成功、ほかは成功。重心をはずすと落ちる'],
     init: function (T) {
       var others = ckShuffle(PRIZE_KEYS.slice()).slice(0, 3), uL = Math.random() < 0.5;
+      if (Math.random() < 1 / 6) others[Math.floor(Math.random() * 3)] = 'ashige';   // おまけ：6回に1回くらい、芦毛の馬のぬいぐるみが入っている（説明文には書かない）
       var L = uL ? [others[0], 'usagi'] : [others[0], others[1]], R = uL ? [others[1], others[2]] : [others[2], 'usagi'];   // うさぎは左右どちらかの奥（穴から遠い側）。0 番目が穴に近い
       T.s = { ph: 'ready', dir: 0, x: 0, h: 0, open: 1, t: 0, L: L, R: R, gap: [Math.random(), Math.random(), Math.random(), Math.random()], got: null, res: null, py: 0, hit: -1 };
     },
     geo: function (B, s) {
       var a = areas(B), M = a.M;
-      var bh = Math.min(M.h - 8, 168), box = { x: M.x + 8, y: M.y + Math.round((M.h - bh) / 2) - 6, w: M.w - 16, h: bh };
-      var floor = box.y + box.h - 14, cx = box.x + box.w / 2, chute = { x: cx - 17, w: 34 };
+      // 縦：アームの上から景品までをつめて、下に取り出し口
+      var bh = Math.min(M.h - 56, 130), outH = 36, tot = bh + 8 + outH, top = M.y + Math.max(2, Math.round((M.h - tot) / 2) - 6);
+      var box = { x: M.x + 8, y: top, w: M.w - 16, h: bh };
+      var floor = box.y + box.h - 12, cx = box.x + box.w / 2, chute = { x: cx - 19, w: 38 };
       var bw = 82, by = B.y + B.h - 42;
-      var g = { a: a, box: box, floor: floor, chute: chute, railY: box.y + 12, cx: cx, xmin: box.x + 10, xmax: box.x + box.w - 10, prizes: [],
+      var g = { a: a, box: box, floor: floor, chute: chute, railY: box.y + 10, cx: cx, xmin: box.x + 10, xmax: box.x + box.w - 10, prizes: [],
+        outlet: { x: cx - 36, y: box.y + box.h + 6, w: 72, h: outH },
         btnL: { x: B.x + 8, y: by, w: bw, h: 36 }, btnR: { x: B.x + B.w - 8 - bw, y: by, w: bw, h: 36 } };
       if (s) {   // 左右に2匹ずつ。間かくは毎回ちがう。うさぎは奥なので少し小さく、少し上
         var place = function (keys, from, to, gs, side) {
@@ -1847,11 +1874,11 @@
           var xs = side < 0 ? [to - ws[0] - a0, to - ws[0] - a0 - a1 - ws[1]] : [from + a0, from + a0 + ws[0] + a1];   // 0 番目が穴に近い
           keys.forEach(function (k, n) {
             var sc = CRANE.sc * (k === 'usagi' ? 0.9 : 1), back = k === 'usagi';
-            g.prizes.push({ key: k, x: Math.max(from, Math.min(to - ws[n], xs[n])), w: ws[n], sc: sc, y: floor - 22 * sc - (back ? 6 : 0), back: back, tol: back ? CRANE.tolUsagi : CRANE.tol });
+            g.prizes.push({ key: k, x: Math.max(from, Math.min(to - ws[n], xs[n])), w: ws[n], sc: sc, y: floor - 22 * sc - (back ? 5 : 0), back: back, tol: back ? CRANE.tolUsagi : CRANE.tol });
           });
         };
-        place(s.L, box.x + 4, chute.x - 4, [s.gap[0], s.gap[1]], -1);
-        place(s.R, chute.x + chute.w + 4, box.x + box.w - 4, [s.gap[2], s.gap[3]], 1);
+        place(s.L, box.x + 3, chute.x - 3, [s.gap[0], s.gap[1]], -1);
+        place(s.R, chute.x + chute.w + 3, box.x + box.w - 3, [s.gap[2], s.gap[3]], 1);
         g.prizes.forEach(function (p) { p.cg = p.x + PRIZES[p.key].cg * p.sc; });
       }
       return g;
@@ -1873,12 +1900,21 @@
         if (s.res === 'slip') s.py = s.t < 0.12 ? s.t * 160 : Math.max(0, 0.12 * 160 - (s.t - 0.12) * 420);   // 持ち上がりかけて、すぐポロッ
         else if (s.res === 'got') s.py = s.target - s.h;
         if (s.t >= (s.res === 'slip' ? CRANE.slip : CRANE.lift)) {
-          s.ph = 'fin';
           var P = s.got && PRIZES[s.got];
-          if (s.res === 'got') { api.finish(T, s.got === 'usagi' ? 'great' : 'good', P.name + 'をゲット！'); if (s.got === 'usagi' && api.prize) api.prize('usagi'); }
-          else api.finish(T, 'fail', s.res === 'slip' ? P.name + 'がポロッと落ちた…' : 'なにもつかめなかった…');
+          if (s.res === 'got') {   // ここで成功・大成功が決まって点が入る。演出はこのあと（カードは演出が終わるまで残る）
+            s.ph = 'carry'; s.t = 0; s.x0 = s.x; s.h0 = s.h;
+            var nm = s.got === 'ashige' && !(TD.T && TD.T.pets === 'usagi') ? 'しらたま' : P.name;   // 芦毛の馬：リリロゼでは名前（しらたま）、どりちゅみでは「芦毛の馬」
+            if (s.got === 'ashige') T.plus = { v: 60, label: nm };   // 成功＋ちょっとだけボーナス
+            api.finish(T, s.got === 'usagi' ? 'great' : 'good', nm + 'をゲット！');
+          } else { s.ph = 'fin'; api.finish(T, 'fail', s.res === 'slip' ? P.name + 'がポロッと落ちた…' : 'なにもつかめなかった…'); }
         }
+        return;
       }
+      // 成功の演出（裏でも進む）
+      if (s.ph === 'carry') { var k = Math.min(1, s.t / CRANE.carry), e = k * k * (3 - 2 * k); s.x = s.x0 * (1 - e); s.h = s.h0 * (1 - e); if (k >= 1) { s.ph = 'open'; s.t = 0; } return; }
+      if (s.ph === 'open') { s.open = Math.min(1, s.t / CRANE.open); if (s.t >= CRANE.open) { s.ph = 'fall'; s.t = 0; api.sfx('pop'); } return; }
+      if (s.ph === 'fall') { if (s.t >= CRANE.fall) { s.ph = 'out'; s.t = 0; api.sfx('bonus'); if (s.got === 'usagi' && api.prize) api.prize('usagi'); } return; }   // うさぎは取り出し口から出た瞬間に、上の店内でだっこ
+      if (s.ph === 'out') { if (s.t >= CRANE.out) { s.ph = 'fin'; if (api.showDone) api.showDone(T); } return; }
     },
     drop: function (T, api) {
       var s = T.s, g = this.geo(T.B || { x: 4, y: 207, w: 262, h: 300 }, s), cx = g.cx + s.x;
@@ -1886,54 +1922,71 @@
       var hit = -1, best = 1e9;
       g.prizes.forEach(function (p, i) { if (cx >= p.x - 3 && cx <= p.x + p.w + 3) { var d = Math.abs(cx - p.cg); if (d < best) { best = d; hit = i; } } });
       s.hit = hit;
-      if (hit < 0) { s.res = 'none'; s.got = null; s.target = g.floor - 8 - g.railY - 26; return; }
+      if (hit < 0) { s.res = 'none'; s.got = null; s.target = Math.max(4, g.floor - 8 - g.railY - 26); return; }
       var P = g.prizes[hit];
       s.got = P.key; s.res = best <= P.tol ? 'got' : 'slip';
       s.target = Math.max(4, P.y + 4 - g.railY - 26);
+      s.dx = P.x - cx;   // つかんだ景品とアームの横のずれ（運ぶあいだそのまま）
     },
     start: function (T, dir, api) { if (T.s.ph !== 'ready') return; T.s.ph = 'move'; T.s.dir = dir; api.sfx('tap', 4); },
     draw: function (x, T, B, t) {
       T.B = B;
-      var s = T.s, g = this.geo(B, s), bx = g.box;
-      // 筐体
-      rr(x, bx.x - 4, bx.y - 4, bx.w + 8, bx.h + 8, 8, '#ff7ab8', '#ffffff', 2);
-      rr(x, bx.x, bx.y, bx.w, bx.h, 5, '#2a1e3a');
-      x.fillStyle = 'rgba(255,255,255,0.06)'; x.beginPath(); x.moveTo(bx.x + 30, bx.y); x.lineTo(bx.x + 70, bx.y); x.lineTo(bx.x + 30, bx.y + bx.h); x.lineTo(bx.x, bx.y + bx.h); x.closePath(); x.fill();   // ガラスのつや
-      rr(x, bx.x + 2, g.floor, bx.w - 4, bx.y + bx.h - g.floor - 2, 2, '#5a3a6a');   // 床
-      rr(x, g.chute.x, g.floor - 26, g.chute.w, bx.y + bx.h - g.floor + 24, 2, '#140e1e', '#c8b8e0', 1.2);   // 景品の穴（まんなか）
-      text(x, 'GET', g.cx, g.floor - 31, 9, '#ffe07a', 'center');
+      var s = T.s, g = this.geo(B, s), bx = g.box, CC = craneCol(), O = g.outlet;
+      // 筐体（取り出し口までひとつながり）
+      rr(x, bx.x - 4, bx.y - 4, bx.w + 8, O.y + O.h + 4 - (bx.y - 4), 8, CC.frame, CC.edge, 2);
+      rr(x, bx.x, bx.y, bx.w, bx.h, 5, CC.inner);
+      x.fillStyle = CC.glass; x.beginPath(); x.moveTo(bx.x + 30, bx.y); x.lineTo(bx.x + 70, bx.y); x.lineTo(bx.x + 30, bx.y + bx.h); x.lineTo(bx.x, bx.y + bx.h); x.closePath(); x.fill();   // ガラスのつや
+      rr(x, bx.x + 2, g.floor, bx.w - 4, bx.y + bx.h - g.floor - 2, 2, CC.floor);   // 床
+      rr(x, g.chute.x, g.floor - 22, g.chute.w, bx.y + bx.h - g.floor + 20, 2, '#0a0610', CC.accent, 1.2);   // 景品の穴（まんなか）
+      text(x, 'GET', g.cx, g.floor - 27, 9, CC.accent, 'center');
+      // 取り出し口
+      rr(x, O.x, O.y, O.w, O.h, 5, CC.out, CC.accent, 1.6);
+      rr(x, O.x + 4, O.y + 3, O.w - 8, 7, 3, 'rgba(255,255,255,0.10)');
       // 景品
+      var held = s.res === 'got' && (s.ph === 'lift' || s.ph === 'carry' || s.ph === 'open' || s.ph === 'fall' || s.ph === 'out' || (s.ph === 'fin' && T.show));
       g.prizes.forEach(function (p, i) {
-        if (i === s.hit && (s.res === 'got' || s.res === 'slip') && s.ph === 'lift') return;
+        if (i === s.hit && (held || (s.res === 'slip' && s.ph === 'lift'))) return;
         var img = prizeImg(p.key); x.imageSmoothingEnabled = false;
         x.drawImage(img, p.x, p.y, img.width * p.sc, img.height * p.sc);
       });
       // レール・アーム
       var cx = g.cx + s.x, cy = g.railY;
-      rr(x, bx.x + 4, cy - 4, bx.w - 8, 5, 2, '#c8ccd8', INK, 1);
-      rr(x, cx - 9, cy - 6, 18, 9, 2, '#ffd040', INK, 1.2);
+      rr(x, bx.x + 4, cy - 4, bx.w - 8, 5, 2, CC.rail, INK, 1);
+      rr(x, cx - 9, cy - 6, 18, 9, 2, CC.car, INK, 1.2);
       var hy = cy + 6 + s.h;
-      x.strokeStyle = '#d8dce8'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy + 3); x.lineTo(cx, hy); x.stroke();
-      rr(x, cx - 6, hy, 12, 7, 2, '#c8ccd8', INK, 1.2);
-      var op = s.ph === 'ready' || s.ph === 'move' || s.ph === 'drop' ? 1 : s.open, ang = 0.15 + op * 0.55;
+      x.strokeStyle = CC.arm; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy + 3); x.lineTo(cx, hy); x.stroke();
+      rr(x, cx - 6, hy, 12, 7, 2, CC.arm, INK, 1.2);
+      var op = s.ph === 'ready' || s.ph === 'move' || s.ph === 'drop' || s.ph === 'fall' || s.ph === 'out' || s.ph === 'fin' ? 1 : s.open, ang = 0.15 + op * 0.55;
       x.lineCap = 'round';
       [-1, 1].forEach(function (d) {
         var ex = cx + d * (4 + Math.sin(ang) * 12), ey = hy + 6 + Math.cos(ang) * 12;
         x.strokeStyle = INK; x.lineWidth = 3.6; x.beginPath(); x.moveTo(cx + d * 4, hy + 6); x.lineTo(ex, ey); x.lineTo(ex - d * 4, ey + 5); x.stroke();
-        x.strokeStyle = '#e8ecf4'; x.lineWidth = 2; x.beginPath(); x.moveTo(cx + d * 4, hy + 6); x.lineTo(ex, ey); x.lineTo(ex - d * 4, ey + 5); x.stroke();
+        x.strokeStyle = CC.arm; x.lineWidth = 2; x.beginPath(); x.moveTo(cx + d * 4, hy + 6); x.lineTo(ex, ey); x.lineTo(ex - d * 4, ey + 5); x.stroke();
       });
-      // つかんでいる景品
-      if (s.ph === 'lift' && (s.res === 'got' || s.res === 'slip')) {
-        var P2 = g.prizes[s.hit], img2 = prizeImg(P2.key), yy = P2.y - s.py;
-        var tilt = s.res === 'slip' ? Math.min(0.45, s.t * 3) * (cx < P2.cg ? 1 : -1) : 0;   // 重心がずれていると、かたむいて落ちる
-        x.save(); x.translate(P2.x + P2.w / 2, yy + 11 * P2.sc); x.rotate(tilt); x.imageSmoothingEnabled = false;
-        x.drawImage(img2, -P2.w / 2, -11 * P2.sc, img2.width * P2.sc, img2.height * P2.sc); x.restore();
+      // つかんでいる・運んでいる・落ちる・出てくる景品
+      if (s.hit >= 0 && ((s.ph === 'lift' && s.res === 'slip') || held)) {
+        var P2 = g.prizes[s.hit], img2 = prizeImg(P2.key), pw = img2.width * P2.sc, ph2 = img2.height * P2.sc;
+        x.imageSmoothingEnabled = false;
+        if (s.ph === 'lift') {
+          var yy = P2.y - s.py, tilt = s.res === 'slip' ? Math.min(0.45, s.t * 3) * (cx < P2.cg ? 1 : -1) : 0;   // 重心がずれていると、かたむいて落ちる
+          x.save(); x.translate(P2.x + P2.w / 2, yy + 11 * P2.sc); x.rotate(tilt); x.drawImage(img2, -P2.w / 2, -11 * P2.sc, pw, ph2); x.restore();
+        } else if (s.ph === 'carry' || s.ph === 'open') {   // アームといっしょに穴の上へ
+          x.drawImage(img2, cx + (s.dx || -P2.w / 2), hy + 10, pw, ph2);
+        } else if (s.ph === 'fall') {   // 穴へ落ちる（穴の口より下は見えない）
+          var fy = hy + 10 + (s.t / CRANE.fall) * (g.floor - hy) * 1.2;
+          x.save(); x.beginPath(); x.rect(bx.x, bx.y, bx.w, g.floor - 22 - bx.y + 2); x.clip();
+          x.drawImage(img2, g.cx - pw / 2, fy, pw, ph2); x.restore();
+        } else {   // 取り出し口から、ぴょこっと出てくる
+          var k2 = s.ph === 'out' ? Math.min(1, s.t / 0.25) : 1, w2 = img2.width * 1.3, h2 = img2.height * 1.3;
+          var oy = O.y + O.h - 2 - h2 * k2 - Math.sin(Math.min(1, s.t / 0.25) * PI) * 4;
+          x.save(); x.beginPath(); x.rect(O.x, O.y - 20, O.w, O.h + 18); x.clip(); x.drawImage(img2, O.x + O.w / 2 - w2 / 2, oy, w2, h2); x.restore();
+          if (s.ph === 'out') { var ul2 = K.uiLight; K.uiLight = false; text(x, 'ゲット！', O.x + O.w / 2, O.y - 6, 12, '#ffe07a', 'center', null, '#3a0a2a'); K.uiLight = ul2; }
+        }
       }
       // ボタン（左右。親指でおしやすい下の両はし）
       var on = s.ph === 'ready' || s.ph === 'move';
-      button(x, g.btnL, s.ph === 'move' && s.dir < 0 ? 'はなす！' : '← 長おし', on && (s.ph === 'ready' || s.dir < 0), s.ph === 'move' && s.dir < 0);
-      button(x, g.btnR, s.ph === 'move' && s.dir > 0 ? 'はなす！' : '長おし →', on && (s.ph === 'ready' || s.dir > 0), s.ph === 'move' && s.dir > 0);
-      if (s.ph === 'ready') text(x, 'うさぎをねらおう', g.cx, Math.min(g.btnL.y - 8, bx.y + bx.h + 18), 11, '#ffc2d6', 'center');
+      craneBtn(x, g.btnL, s.ph === 'move' && s.dir < 0 ? 'はなす！' : '← 長おし', on && (s.ph === 'ready' || s.dir < 0), s.ph === 'move' && s.dir < 0, CC);
+      craneBtn(x, g.btnR, s.ph === 'move' && s.dir > 0 ? 'はなす！' : '長おし →', on && (s.ph === 'ready' || s.dir > 0), s.ph === 'move' && s.dir > 0, CC);
     },
     down: function (T, px, py, api, B) {
       var g = this.geo(B, T.s);
