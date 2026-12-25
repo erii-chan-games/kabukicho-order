@@ -164,7 +164,7 @@
   function reset(mode) {
     st.modeKey = mode; st.M = CFG.modes[mode];
     st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [];
-    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0; st.partyN = 0; st.help = 0; st.oppLeft = false; st.custN = 0; st.giftAt = null; st.giftN = 0; st.giftOpened = 0; st.jamInAt = null;
+    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0; st.partyN = 0; st.help = 0; st.oppLeft = false; st.custN = 0; st.giftAt = null; st.giftN = 0; st.giftOpened = 0; st.jamInAt = null; st.badgeRank = null; st.badgeT = null;
     st.mjLove = !!(st.M.online && G.mjLove);   // あいことば対戦の「麻雀大好きモード」：送りあう妨害がぜんぶスピード麻雀
     st.score = 0; st.left = st.M.time || CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
@@ -1228,12 +1228,29 @@
     });
   }
 
+  // いまの順位のバッジ（対戦だけ：CPU戦・あいことば対戦・戦国時代）。お店の左上（入口の上・ライバル店の帯の下）。1〜3位は金・銀・銅、順位が変わるとぴょんと跳ねる
+  var BADGE = { 1: ['#ffd54a', '#a8781a', '#5a3a00'], 2: ['#e4e8f0', '#8a94a8', '#2a3040'], 3: ['#e8a868', '#9a5a28', '#3a1a08'] };
+  function drawRankBadge() {
+    if (!st.rv || (st.mode !== 'play' && st.mode !== 'end')) return;
+    var r = G.myRank();
+    if (st.badgeRank !== r) { if (st.badgeRank != null) st.badgeT = st.t; st.badgeRank = r; }
+    var age = st.badgeT == null ? 9 : st.t - st.badgeT, k = age < 0.45 ? 1 + Math.sin(age / 0.45 * Math.PI) * 0.35 : 1;
+    var c = BADGE[r] || (UI.light ? ['#bfe2f6', '#5a8ab8', '#1c2a5c'] : ['#5a4a78', '#2e2040', '#ffffff']);
+    var cx = 15, cy = SHOP_Y + 36, R = 12 * k;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(cx + 1, cy + 1.5, R, 0, Math.PI * 2); ctx.fill();
+    for (var i = 0; i < 12; i++) { var a = i / 12 * Math.PI * 2; ctx.fillStyle = c[1]; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * R, cy + Math.sin(a) * R, 2.4 * k, 0, Math.PI * 2); ctx.fill(); }   // ふちのぎざぎざ（はんこ・メダルふう）
+    ctx.fillStyle = c[0]; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = c[1]; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(cx, cy, R - 2.5 * k, 0, Math.PI * 2); ctx.stroke();
+    text(ctx, String(r), cx - 2.5 * k, cy + 0.5, Math.round(14 * k), c[2], 'center', 'middle');
+    text(ctx, '位', cx + 6 * k, cy + 3, Math.round(8 * k), c[2], 'center', 'middle');
+    ctx.restore();
+  }
   function drawHUD() {
     ctx.fillStyle = UI.hud; ctx.fillRect(0, 0, W, HUD_H);
     ctx.fillStyle = UI.line; ctx.fillRect(0, HUD_H - 1, W, 1);
     if (st.mode === 'title') { text(ctx, TD.T.title, W / 2, 14, 12, UI.light ? '#1c2a5c' : '#ffe07a', 'center', null, UI.light ? '#ffffff' : null); return; }
     text(ctx, 'スコア ' + st.score, 42, 14, 12, '#ffffff');
-    if (st.multi && st.peers && st.peers.length > 1 && st.mode === 'play') { var mr = G.myRank(); text(ctx, mr + '位', 141, 14, 11, mr === 1 ? (UI.light ? '#b8640a' : '#ffe07a') : (UI.light ? '#1c4a8a' : '#9ae8ff'), 'center'); }   // 3〜6人・戦国時代：いまの順位
     var sec = Math.ceil(st.left), mm = Math.floor(sec / 60), ss = sec % 60;
     text(ctx, 'のこり ' + mm + ':' + (ss < 10 ? '0' : '') + ss, W - 42, 14, 12, st.left <= 20 && Math.floor(st.t * 2) % 2 === 0 ? '#ff7a8a' : '#ffffff', 'right');
   }
@@ -1461,6 +1478,7 @@
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(shopBuf, 0, SHOP_Y, V.SW, V.SH);
     if (st.mode !== 'title') drawRival();
+    drawRankBadge();
     K.uiLight = !!UI.light; drawHUD(); K.uiLight = false;
     var nj = st.mode === 'play' ? st.tasks.filter(function (t) { return t.jam && !t.done; }).length : 0;
     if (nj) { rr(ctx, W - 132, SHOP_Y + 114, 128, 15, 5, 'rgba(60,10,30,0.88)', '#ff8aa8', 1.5); text(ctx, '妨害×' + nj + '：待ち時間が' + Math.round(jamDrainSum(st.tasks) * 100) + '%はやく減る', W - 68, SHOP_Y + 122, 8, '#ffc2d6', 'center', 'middle'); }
