@@ -28,7 +28,8 @@
     //        レアのうちブランデーの割合は ×(1 + gap/brandyFull×(brandyMax−1))（1000点差で×2、3000点差で上限×4）
     //  順位：rankP^((順位−1)×rankT) を点差の分にかける（2位×1.10・3位×1.21・4位×1.33・5位×1.46）。6位だけは last6（式を使わない）
     //  かけあわせたレアの確率（rareChance×倍率）は rareCap まで
-    comeback: { rarePer: 6000, brandyFull: 3000, brandyMax: 4, rankP: 1.10, rankT: 1, last6: 1.8, rareCap: 0.8 },
+    //  戦国時代のCPUだけは、この補正の強さを cpuSengoku 倍にする（1.8倍→1.4倍のように、1をこえた分を半分に）。こちらとほかの対戦はそのまま
+    comeback: { rarePer: 6000, brandyFull: 3000, brandyMax: 4, rankP: 1.10, rankT: 1, last6: 1.8, rareCap: 0.8, cpuSengoku: 0.5 },
     online: { helpEvery: 3 },   // helpEvery：時間切れ何回で内勤さんのベル1こ（どのモードでも）
     jamSkip: { jamdog: 200, jamdish: 200, mahjong: 300, chuka: 300 },   // 妨害タスクを「即座に終わらせる」ときに引かれる点数（ベルがあればベルを使ってタダ）   // 対戦：シャンパン・ブランデーの本数差は1本まで。少ない側は少し来やすい
     hiloJoker: 1 / 27,   // ハイロー：ふせたカードがジョーカーになる割合（54まいに2まい）
@@ -46,8 +47,9 @@
       easy: { arrive: [2.9, 4.8], work: [3.7, 5.3], /* 2026-12-25 夜：対決やさしめの来店をひとりの平日にそろえたので、勝率が前と同じくらいになるよう arrive 3.6-6.0→2.9-4.8、work 3.8-5.5→3.7-5.3（sim） */ odds: [0.65, 0.25], jamWork: { jamdog: [5, 8], jamdish: [8, 12], mahjong: [6, 10], chuka: [6, 10] } },
       hard: { arrive: [2.1, 3.8], work: [2.4, 3.6], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], jamdish: [6, 9], mahjong: [4, 7], chuka: [4, 7] }, aim: true, safeLife: 9, losingWork: 0.92, losingGreat: 0.04 },   // 負けているあいだだけ（画面には出さない）：losingWork 1品にかかる時間の倍率、losingGreat 大成功の確率の上乗せ。aim: ショット（＝7ひき犬さがしを送る）を狙う
       // 戦国時代のCPU（5店）：むずかしめをもとに、店ごとに来店（arr）・手ぎわ（work の倍率）・大成功の確率を少しずつ変える。どの名前がどの強さかはプレイごとにまぜる
-      sengoku: { arrive: [2.1, 3.8], work: [2.4, 3.6], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], jamdish: [6, 9], mahjong: [4, 7], chuka: [4, 7] }, aim: true, safeLife: 9,
-        skill: [{ work: 0.78, great: 0.9, arr: 0.78 }, { work: 0.84, great: 0.88, arr: 0.83 }, { work: 0.9, great: 0.86, arr: 0.88 }, { work: 0.96, great: 0.84, arr: 0.93 }, { work: 1.03, great: 0.81, arr: 1.0 }], jitter: 0.05 }   // arr：注文が来る間かくの倍率（小さいほどお客さんが多い）。sim（2026-12-26）：華金のベストが1万4千くらいの人で1位が半分くらい
+      // jamCap：こちらのカードに居座る妨害（届く前の分もふくむ）はここまで。jamGap：お城からの妨害がこちらに届く間かく（秒）。どちらかにかかる妨害は、ほかの城に行く
+      sengoku: { arrive: [2.1, 3.8], work: [2.4, 3.6], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], jamdish: [6, 9], mahjong: [4, 7], chuka: [4, 7] }, aim: true, safeLife: 9, jamCap: 2, jamGap: 8,
+        skill: [{ work: 0.8, great: 0.89, arr: 0.8 }, { work: 0.88, great: 0.87, arr: 0.87 }, { work: 1.0, great: 0.82, arr: 0.96 }, { work: 1.12, great: 0.78, arr: 1.06 }, { work: 1.24, great: 0.74, arr: 1.16 }], jitter: 0.05 }   // arr：注文が来る間かくの倍率（小さいほどお客さんが多い）。強い店2つ・ふつう1つ・弱め2つ。sim（2026-12-26 朝）：華金の平均1万1500の人で1位が6割ほど、1万で平均2.5位、8000で平均5位くらい
     },
     // ★差し入れ（プレゼントボックス）：対戦で2位以下のときだけ。1秒あたり rate2×rateMul^(順位−2) の確率で来る（2位0.004〜6位0.03）。
     //   順位は「margin 点より多く上にいる店」だけで数える（開店すぐの小さい差では来ない）。前のが来てから gap 秒は来ない。開始 from 秒より前・のこり endGap 秒より後は来ない。life 秒で下げられる（マイナスなし・時間切れに数えない）
@@ -162,7 +164,7 @@
   function reset(mode) {
     st.modeKey = mode; st.M = CFG.modes[mode];
     st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [];
-    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0; st.partyN = 0; st.help = 0; st.oppLeft = false; st.custN = 0; st.giftAt = null; st.giftN = 0; st.giftOpened = 0;
+    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0; st.partyN = 0; st.help = 0; st.oppLeft = false; st.custN = 0; st.giftAt = null; st.giftN = 0; st.giftOpened = 0; st.jamInAt = null;
     st.mjLove = !!(st.M.online && G.mjLove);   // あいことば対戦の「麻雀大好きモード」：送りあう妨害がぜんぶスピード麻雀
     st.score = 0; st.left = st.M.time || CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
@@ -604,7 +606,7 @@
   // 「ほかの全員」に妨害（CPU戦・戦国時代・あいことば対戦）
   function jamAll(menu) {
     var rv = st.rv; if (!rv) return 0;
-    if (st.cpus) { st.cpus.forEach(function (c) { rivalAdd(c, menu, true); }); return st.cpus.length; }
+    if (st.cpus) { var nn = 0; st.cpus.forEach(function (c) { if (canJamCpu(c)) { jamCpu(c, menu); nn++; } }); return nn; }
     if (!rv.remote) { rivalAdd(rv, menu, true); return 1; }
     if (!G.net || !G.net.send) return 0;
     var act = st.peers ? st.peers.filter(function (p) { return !p.left; }) : null;
@@ -632,8 +634,8 @@
     var k = giftRoll(false); rv.score += CFG.gift.fee;
     if (k === 'bell' || k === 'bell3') { rv.help = (rv.help || 0) + (k === 'bell3' ? 3 : 1); return; }
     var m = k === 'mahjong' ? 'mahjong' : 'chuka';
-    getJam(m, rv.name || 'ライバル店');
-    if (st.cpus) st.cpus.forEach(function (c) { if (c !== rv) rivalAdd(c, m, true); });
+    if (!st.cpus) getJam(m, rv.name || 'ライバル店');
+    else { if (canJamMe()) { st.jamInAt = st.elapsed; getJam(m, rv.name); } st.cpus.forEach(function (c) { if (c !== rv && canJamCpu(c)) jamCpu(c, m); }); }
     rivalPop((rv.name || 'ライバル店') + 'が' + (m === 'mahjong' ? '麻雀牌' : '出前メニュー') + 'を配った！', '#ffd040');
   }
 
@@ -718,6 +720,7 @@
   function rivalPick(rv) {
     var gate = st.cpus ? (function () { var pn = [st.partyN].concat(st.cpus.filter(function (c) { return c !== rv; }).map(function (c) { return c.partyN; })); return partyGate(rv.partyN, Math.min.apply(null, pn), Math.max.apply(null, pn)); })() : partyGate(rv.partyN, st.partyN, st.partyN);
     var L = luckOf(rv.score, rvOthers(rv));   // 逆転のしくみ：CPUにもこちらと同じ式
+    if (st.cpus) { var hk = CFG.comeback.cpuSengoku; L = { rare: 1 + (L.rare - 1) * hk, brandy: 1 + (L.brandy - 1) * hk }; }   // 戦国時代のお城は半分の強さ
     var pOn = rv.orders.some(function (o) { return !o.jam && K.defs[o.menu].party; });
     if (rv.force) { rv.force = false; if (!pOn && gate !== 'block') return pickParty(L.brandy); }
     rv.picks = (rv.picks || 0) + 1;
@@ -753,12 +756,19 @@
     for (var i = 0; i < list.length; i++) { r -= w[i]; if (r < 0) return list[i]; }
     return list[list.length - 1];
   }
+  // 戦国時代：カードに居座る妨害は jamCap こまで・届く間かくは jamGap 秒（こちらもお城も同じ）。いっぱいのときに届く妨害はなし（ためない）
+  function myJams() { return st.tasks.filter(function (t) { return t.jam && !t.done; }).length + st.queue.filter(function (q) { return K.defs[q.menu] && K.defs[q.menu].jam; }).length; }
+  function canJamMe() { var cf = CFG.rival.sengoku; return myJams() < cf.jamCap && st.elapsed - (st.jamInAt == null ? -999 : st.jamInAt) >= cf.jamGap; }
+  function canJamCpu(c) { var cf = CFG.rival.sengoku; return c.orders.filter(function (o) { return o.jam; }).length < cf.jamCap && st.elapsed - (c.jamInAt == null ? -999 : c.jamInAt) >= cf.jamGap; }
+  function jamCpu(c, menu) { c.jamInAt = st.elapsed; rivalAdd(c, menu, true); }
   // CPUが送る妨害：ふつうはこちらへ。戦国時代は、自分以外の5店（こちら＋ほかの城）から順位の重みでえらぶ（人どうしの対戦と同じ）
   function rivalJam(rv, menu) {
     if (!st.cpus) { getJam(menu); return; }
     var cands = [{ me: true, sc: st.score }].concat(st.cpus.filter(function (c) { return c !== rv; }).map(function (c) { return { cpu: c, sc: c.score }; }));
+    cands = cands.filter(function (c) { return c.me ? canJamMe() : canJamCpu(c.cpu); });   // いっぱいの店はのぞく（こちらがいっぱいなら、ほかの城へ）
+    if (!cands.length) return;   // みんないっぱい：この妨害はなし
     var to = pickByRank(cands, rv.score);
-    if (to.me) getJam(menu, rv.name); else rivalAdd(to.cpu, menu, true);
+    if (to.me) { st.jamInAt = st.elapsed; getJam(menu, rv.name); } else jamCpu(to.cpu, menu);
     st.jamFlow = st.jamFlow || {}; var key = to.me ? 'me' : 'cpu'; st.jamFlow[key] = (st.jamFlow[key] || 0) + 1;
   }
   // こちらからライバル店へ妨害を送る
@@ -776,8 +786,10 @@
     var rv = st.rv; if (!rv || st.mode !== 'play') return;
     if (st.mjLove) menu = 'mahjong';
     if (st.cpus) {   // 戦国時代：5店のどれか1つに（点の高い店ほど狙われやすい）
-      var tc = pickTarget(st.peers);
-      rivalAdd(tc.cpu, menu, true);
+      var open = st.peers.filter(function (p) { return canJamCpu(p.cpu); });
+      if (!open.length) { rivalPop('どのお城も妨害でいっぱい', '#c8b8d8'); return; }
+      var tc = pickTarget(open);
+      jamCpu(tc.cpu, menu);
       rivalPop(tc.name + 'に妨害！', '#ffe07a'); return;
     }
     if (rv.remote && st.multi) {   // 3〜6人：自分以外のだれか1人（抜けた人はのぞく）に送る。あて先は送る側で決めて合図に入れる

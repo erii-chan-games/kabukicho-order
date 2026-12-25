@@ -61,19 +61,32 @@ ok(st.cpus.every((c) => c.score > 0), 'all castles score after 64s: ' + st.cpus.
 ok(st.rv.score === Math.max(...st.cpus.map((c) => c.score)), 'summary score = best castle');
 ok(st.peers.every((p) => p.sc === p.cpu.score), 'band shows each castle score');
 ok(G.myRank() >= 1 && G.myRank() <= 6, 'my rank ' + G.myRank());
-// こちらからの妨害はどこかの城に届く
-const before = st.cpus.map((c) => c.orders.filter((o) => o.jam).length);
-for (let i = 0; i < 20; i++) { st.lastShotT = -1; st.t += 0.01; G._sendJamTest('jamdog'); }
-const after = st.cpus.map((c) => c.orders.filter((o) => o.jam).length);
-ok(after.reduce((a, b) => a + b, 0) - before.reduce((a, b) => a + b, 0) === 20, 'my 20 jams went to the castles: ' + after.map((v, i) => v - before[i]).join(' '));
+// こちらからの妨害：どこかの城に届く。お城のカードの妨害は2つまで・8秒あける（いっぱいならなし）
+const jc = () => st.cpus.map((c) => c.orders.filter((o) => o.jam).length);
+st.cpus.forEach((c) => { c.orders = c.orders.filter((o) => !o.jam); c.jamInAt = null; c.work = { list: [], t: 0, dur: 9999 }; });
+for (let i = 0; i < 20; i++) G._sendJamTest('jamdog');
+ok(jc().reduce((a, b) => a + b, 0) === 5 && jc().every((v) => v === 1), '20 jams at once: one per castle (8s apart): ' + jc().join(' '));
+for (let k = 0; k < 4; k++) { st.elapsed += 9; for (let i = 0; i < 5; i++) G._sendJamTest('jamdog'); }
+ok(jc().every((v) => v === 2), 'castles hold at most 2 jams: ' + jc().join(' '));
 // 城からの妨害：点の高い店ほど届きやすい（こちらが1位のときと6位のときで比べる）
+function clearJams() { st.queue = []; st.tasks = st.tasks.filter((t) => !t.jam); st.jamInAt = null; st.cpus.forEach((c) => { c.orders = c.orders.filter((o) => !o.jam); c.jamInAt = null; }); }
 function jamShare(myScore) {
   let me = 0; const n = 600;
-  for (let i = 0; i < n; i++) { st.score = myScore; st.cpus.forEach((c, k) => { c.score = 3000 + k * 100; }); const q = st.queue.length; G._rivalJamTest(st.cpus[0], 'jamdog'); if (st.queue.length > q) { me++; st.queue.pop(); } else st.cpus.forEach((c) => { c.orders = c.orders.filter((o) => !o.jam); }); }
+  for (let i = 0; i < n; i++) { clearJams(); st.score = myScore; st.cpus.forEach((c, k) => { c.score = 3000 + k * 100; }); const q = st.queue.length; G._rivalJamTest(st.cpus[0], 'jamdog'); if (st.queue.length > q) me++; }
   return me / n;
 }
 const top = jamShare(9000), last = jamShare(100);
 ok(top > 0.33 && last < 0.12 && top > last * 4, 'castle jams hit the leader more: me 1st ' + top.toFixed(2) + ' / me last ' + last.toFixed(2));
+// こちらの妨害が2つ（またはさっき届いた）なら、お城の妨害はほかの城へ。みんないっぱいならなし
+clearJams(); st.score = 9000; st.queue.push({ menu: 'jamdog' }, { menu: 'chuka' });
+for (let i = 0; i < 30; i++) { st.cpus.forEach((c) => { c.orders = c.orders.filter((o) => !o.jam); c.jamInAt = null; }); G._rivalJamTest(st.cpus[0], 'jamdog'); }
+ok(st.queue.length === 2, 'me at 2 jams: castle jams go elsewhere (' + st.queue.length + ')');
+clearJams(); st.score = 9000; st.jamInAt = st.elapsed - 3; const got1 = 0; for (let i = 0; i < 10; i++) { st.cpus.forEach((c) => { c.orders = c.orders.filter((o) => !o.jam); c.jamInAt = null; }); G._rivalJamTest(st.cpus[1], 'jamdog'); }
+ok(st.queue.length === got1, 'a jam just arrived: the next 8s go elsewhere');
+clearJams(); st.cpus.forEach((c) => { c.orders.push({ id: 1, menu: 'jamdog', jam: true, life: 1, max: 1 }, { id: 2, menu: 'jamdog', jam: true, life: 1, max: 1 }); }); st.queue.push({ menu: 'jamdog' }, { menu: 'jamdog' });
+const tot0 = jc().reduce((a, b) => a + b, 0); G._rivalJamTest(st.cpus[0], 'jamdog'); G._sendJamTest('jamdog');
+ok(jc().reduce((a, b) => a + b, 0) === tot0 && st.queue.length === 2, 'everyone full: the jam is dropped, not saved');
+clearJams(); st.cpus.forEach((c) => { c.work = null; });
 shot('sengoku');
 run(200);
 ok(st.mode === 'end' || st.mode === 'result', 'game ends after 3 minutes');
@@ -82,17 +95,17 @@ ok(/位/.test(els['r-comment'].textContent) && /いちご城/.test(els['r-best']
 // 2b) ★差し入れ
 { G.toTitle(); G.start('sengoku'); run(20);
   st.tasks = []; st.queue = []; st.streak = { menu: 'beer', n: 3 }; st.help = 1; const sc0 = st.score, ex0 = st.stats.expire;
-  st.queue.push({ menu: 'gift' }); run(0.05);
+  st.tasks = st.tasks.filter((t) => t.jam).slice(0, 2); st.queue.push({ menu: 'gift' }); run(0.05);
   const T = st.tasks.find((t) => t.gift);
   ok(T && T.life > 19 && T.def.name === '差し入れ', 'gift box comes as a card');
   run(21);
   ok(!st.tasks.some((t) => t.gift) && st.score === sc0 && st.stats.expire === ex0 && st.help === 1 && st.streak.n === 3, 'unopened gift just goes away (no minus, no timeout, bell kept, streak kept)');
-  st.queue.push({ menu: 'gift' }); run(0.05);
+  st.tasks = st.tasks.filter((t) => t.jam).slice(0, 2); st.queue.push({ menu: 'gift' }); run(0.05);
   const T2 = st.tasks.find((t) => t.gift); st.sel = T2.id; T2.def.down(T2, 0, 0, { sfx() {} }, null); T2.s.k = 'bell3'; run(1.5);
   ok(st.help === 4 && st.score === sc0 + 30 && st.streak.n === 3 && !st.tasks.some((t) => t.gift), 'open bell3: +3 bells, +30 持ち込み料, streak kept');
-  st.cpus.forEach((c) => { c.work = { list: [], t: 0, dur: 999 }; });
+  st.cpus.forEach((c) => { c.work = { list: [], t: 0, dur: 999 }; c.jamInAt = null; c.orders = c.orders.filter((o) => !o.jam); });
   const before = st.cpus.map((c) => c.orders.filter((o) => o.jam && o.menu === 'chuka').length);
-  st.queue.push({ menu: 'gift' }); run(0.05);
+  st.tasks = st.tasks.filter((t) => t.jam).slice(0, 2); st.queue.push({ menu: 'gift' }); run(0.05);
   const T3 = st.tasks.find((t) => t.gift); T3.def.down(T3, 0, 0, { sfx() {} }, null); T3.s.k = 'demae'; run(1.5);
   const after = st.cpus.map((c) => c.orders.filter((o) => o.jam && o.menu === 'chuka').length);
   ok(after.every((v, i) => v === before[i] + 1), '出前メニュー: every castle gets a 中華カード');
