@@ -106,8 +106,8 @@ tr.em th, tr.em td { color: #ffe07a; font-size: 20px; }
 .nomj.sel { background: #3a6a1a; color: #ffffff; border-color: #d8ff9a; }
 
 .theme-pick { display: flex; justify-content: center; gap: 10px; align-items: flex-end; }
-.theme-pick canvas { width: 90px; image-rendering: pixelated; cursor: pointer; opacity: 0.55; }
-.theme-pick canvas.sel, .theme-pick canvas:only-child { opacity: 1; cursor: default; }
+.theme-pick canvas { width: 90px; image-rendering: pixelated; cursor: pointer; opacity: 0.6; filter: grayscale(0.85); }   /* 選んでいない主役は軽くグレー */
+.theme-pick canvas.sel, .theme-pick canvas:only-child { opacity: 1; filter: none; cursor: default; }
 /* どりちゅみ（お店のテーマ）：紺と水色 */
 html.th-dreamy, html.th-dreamy body { background: #121c3e; }
 .th-dreamy #mute, .th-dreamy #quit { border-color: #8fd3f4; background: rgba(14, 22, 52, 0.85); }

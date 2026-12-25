@@ -21,10 +21,10 @@
       menuOff: [],        // そのお店にないメニュー（例：['cheki']）。まだ未使用
       art: {}             // 絵の差しかえ口：hero（主役）・sign（看板）・shopBg（背景）・dogs（歩く犬・レアの犬・犬さがしの当たり）・casts（奥のキャスト）。空＝今の絵
     },
-    // はるなさんのお店（どりちゅみ）。ready:false なので普段のトップには出ない。?dreamy で来たときだけ最初からこれになり、トップで2人から選べる
+    // はるなさんのお店（どりちゅみ）。普段のトップでもえりいさんの右にうすいグレーで並び、タップで切りかえ（2026-12-25〜）。?dreamy で来たときは最初からこれ
     // うさぎ2ひきの名前は仮（白＝ましゅ、ミルクティー色＝みるく）
     haruna: {
-      id: 'haruna', ready: false, label: 'どりちゅみ',
+      id: 'haruna', ready: true, label: 'どりちゅみ',
       title: 'どりちゅみてんてこまい', shopShort: 'どりちゅみ', shopSign: 'Dreamy chuume',
       modeEasy: 'ゆったり平日のどりちゅみ', modeBusy: 'いそがし華金休日のどりちゅみ', modeSub: 'のどりちゅみ',
       rankTop: 'どりちゅみの看板店員', bigDay: 'どりちゅみ大繁盛の日！',
@@ -60,7 +60,7 @@
   TD.themeArt = function (name, fallback) { var f = TD.T.art && TD.T.art[name]; return f ? f(fallback) : fallback; };
   // トップの主役の絵：選べるお店が2つ以上あるときだけ、ほかのお店の主役をとなりに並べる（タップで切りかえて読みこみ直し）
   TD.buildThemePick = function (cur) {
-    var ids = Object.keys(THEMES).filter(function (k) { return THEMES[k].ready || KEY === 'eto_theme_d'; });   // ?dreamy で来た人だけ、どりちゅみも選べる
+    var ids = Object.keys(THEMES).filter(function (k) { return THEMES[k].ready || KEY === 'eto_theme_d'; });
     if (ids.length < 2 || !cur || !cur.parentNode) return;
     var box = cur.parentNode;
     cur.classList.add('sel'); cur.title = TD.T.label;

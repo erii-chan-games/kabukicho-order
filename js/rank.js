@@ -6,7 +6,7 @@
 //
 // シーズン：スコアの出かたが変わる直し（点数・制限時間・注文の出かた・判定など）を入れたら SEASON を1つ上げる。
 //   見た目だけの直しでは上げない。画面からは今のシーズンと1つ前だけ見られる（前は見るだけ）。ルールの貼り替えはいらない
-const SEASON = 1;
+const SEASON = 2;   // 2：2026-12-25 テンポ改善（注ぐ速さ・終わったあとの待ち・平日の来店と待ち時間・妨害の犬さがし7ひき）
 const $ = (id) => document.getElementById(id);
 const V = '10.12.2';
 const firebaseConfig = {
@@ -20,7 +20,7 @@ const firebaseConfig = {
 };
 const TD = () => window.TD;
 const RV = () => window.TD.RankView;
-const dreamyUrl = /[?&]dreamy\b/.test((window.location && window.location.search) || '');   // どりちゅみの表は ?dreamy のときだけ
+const dreamyUrl = true;   // どりちゅみの表も、普段のアドレスから見られる（2026-12-25〜。トップではるなさんを選べるようになったので）
 const curShop = () => (TD().T && TD().T.ui === 'dreamy' ? 'dreamy' : 'lilly');
 let fb = null, ready = false, myKeys = new Set();
 const view = { season: SEASON, shop: 'lilly', mode: 'easy', sel: -1, rows: [], gen: 0 };
@@ -155,7 +155,7 @@ function init() {
     if (i >= 0 && view.rows[i]) { view.sel = view.sel === i ? -1 : i; drawAll(); }
   });
   $('rank-send').addEventListener('click', send);
-  $('rank-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+  // エンターでは登録しない（パソコンで日本語の変換を確定したときに登録されてしまうので、ボタンだけ）
   // ためしに読んでみて、読めたらランキングのボタンを出す（ルールがまだ・つながらないなら出さない）
   setTimeout(async () => {
     try { await topReal(SEASON, 'lilly', 'easy'); ready = true; b.style.display = ''; } catch (e) { ready = false; }

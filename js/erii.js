@@ -332,11 +332,13 @@
     var pal = PAL.concat(S.CHA_PAL_F);
     scache[key] = TD.pix(Math.ceil(64 * SS), Math.ceil(72 * SS), function (x) {
       x.save(); x.scale(SS, SS);
-      draw(x, { face: f, native: true, arms: arms, sway: sway || 0 });
-      if (arms === 'dakko') {
-        x.save(); x.translate(32 - 11 * 1.3, 25); x.scale(1.3, 1.3);
-        S.drawChaFront(x, { sit: 1, tail: 0, happy: 1 });
-        x.restore();
+      draw(x, { face: f, native: true, arms: arms === 'hold' ? 'dakko' : arms, sway: sway || 0 });
+      if (arms === 'dakko' || arms === 'hold') {   // hold：だっこの腕だけ（クレーンの景品をかかえるとき。景品はあとから上に描く）
+        if (arms === 'dakko') {
+          x.save(); x.translate(32 - 11 * 1.3, 25); x.scale(1.3, 1.3);
+          S.drawChaFront(x, { sit: 1, tail: 0, happy: 1 });
+          x.restore();
+        }
         [-1, 1].forEach(function (s) { ell(x, 32 + s * 8, 50, 3.4, 2.8, SKIN); });
       }
       x.restore();

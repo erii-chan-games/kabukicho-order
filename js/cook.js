@@ -181,7 +181,7 @@
         s.serve.t += dt;
         var p = Math.min(1, s.serve.t / 0.55), e = 1 - (1 - p) * (1 - p);
         s.serve.list.forEach(function (it) { it.m.s.foam = it.g[2] * e; it.m.s.ang = beerAngle(it.m.s.fill) * Math.max(0, 1 - s.serve.t / 0.2); });
-        if (s.serve.t >= 0.75) {
+        if (s.serve.t >= 0.6) {   // 泡があがりきったら提供（0.75→0.6）
           var list = s.serve.list; s.serve = null;
           list.forEach(function (it) { if (!it.m.done) api.finish(it.m, it.g[0], it.g[1]); });
         }
@@ -265,7 +265,7 @@
       update: function (T, dt, api) {
         var s = T.s;
         if (!s.hold) return;
-        s[s.hold] += C.sour.rate * dt;
+        s[s.hold] += (s.hold === 'b' && C.sour.rateB ? C.sour.rateB : C.sour.rate) * dt;   // 割り物（多く入れるほう）は少し速い
         if (s.a + s.b > 1) { s.hold = null; api.pour(false); api.finish(T, 'fail', 'あふれた…'); }
       },
       judge: function (T, api) {
@@ -472,7 +472,7 @@
     };
   }
 
-  // お絵描きオムライス（リリロゼ・どりちゅみの両方。出るのはまれ）：うすい下絵の上を指でなぞってケチャップで描く。線の長さの合計が決まった量になったら成功（形の正確さは見ない）
+  // お絵描きオムライス（リリロゼ・どりちゅみの両方。★超レア）：まずレンジで5秒あたため（この間は待ち時間が減らない。レンジをタップすると扉が開いて止まる）。うすい下絵の上を指でなぞってケチャップで描き、線の長さの合計が決まった量になったら完成。ケチャップが同じ所に重なった割合が少なければ大成功、多ければ成功（失敗はない）
   function omuSketch(x, cx, cy, r, kind) {
     x.save(); x.strokeStyle = 'rgba(176,64,40,0.75)'; x.lineWidth = 2.2; x.setLineDash([5, 4]); x.lineCap = 'round';
     function ln(f) { x.beginPath(); f(); x.stroke(); }
@@ -495,20 +495,88 @@
     x.setLineDash([4, 3]); ln(function () { x.arc(cx - r * 0.12, cy + r * 0.32, r * 0.12, 0, PI); x.moveTo(cx + r * 0.24, cy + r * 0.32); x.arc(cx + r * 0.12, cy + r * 0.32, r * 0.12, 0, PI); });   // ω の口
     x.restore();
   }
+  // オムライスのケチャップの重なり：線を step ドットおきの点に直し（指の速さ・端末の点の細かさで変わらないように）、
+  // 新しい点の near ドット以内に前の点があれば「重なり」。同じ線のすぐ前 skip 点はのぞく（線がつながっているだけなので）
+  function omuAddPt(s, x, y) {
+    var O = C.omurice, q = { x: x, y: y, k: s.stroke, i: s.pts.length }, hit = false;
+    for (var n = s.pts.length - 1; n >= 0; n--) {
+      var o = s.pts[n];
+      if (o.k === q.k && q.i - o.i <= O.skip) continue;
+      if (Math.abs(o.x - x) < O.near && Math.abs(o.y - y) < O.near && (o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) < O.near * O.near) { hit = true; break; }
+    }
+    s.pts.push(q); if (hit) s.ov++;
+  }
+  function omuNeed() { return TD.T && TD.T.pets === 'usagi' ? C.omurice.needUsagi : C.omurice.need; }   // うさぎの下絵は短いので、そのぶん少なめ
+  var G_omuRatio = function (s) { return s.pts.length ? s.ov / s.pts.length : 0; };
+  // 電子レンジ（レンチン中の画面）。open=扉が開いている
+  function microwave(x, cx, cy, w, h, t, open, heat, full) {
+    var bx = cx - w / 2, by = cy - h / 2, win = { x: bx + 10, y: by + 10, w: w * 0.66, h: h - 20 };
+    rr(x, bx + 3, by + 5, w, h, 8, 'rgba(0,0,0,0.25)');
+    rr(x, bx, by, w, h, 8, '#eceef4', INK, 2.5);
+    // 操作パネル（右）
+    var px = win.x + win.w + 8, pw = bx + w - 8 - px;
+    rr(x, px, by + 12, pw, 18, 3, '#1a2a1a', INK, 1.2);
+    text(x, open ? 'OPEN' : ('0:0' + Math.ceil(heat)), px + pw / 2, by + 25, 11, open ? '#ff6a5a' : '#7aff8a', 'center');
+    for (var b = 0; b < 3; b++) rr(x, px + 4, by + 38 + b * 16, pw - 8, 11, 3, '#c8ccd8', '#6a6e80', 1);
+    x.fillStyle = INK; x.beginPath(); x.arc(px + pw / 2, by + h - 20, 7, 0, PI * 2); x.fill();
+    x.fillStyle = '#c8ccd8'; x.beginPath(); x.arc(px + pw / 2, by + h - 20, 5, 0, PI * 2); x.fill();
+    // 庫内
+    var lit = open ? '#fff4c8' : (Math.floor(t * 6) % 2 ? '#ffd860' : '#ffcc40');
+    rr(x, win.x, win.y, win.w, win.h, 4, lit, INK, 1.8);
+    var tx = win.x + win.w / 2, ty = win.y + win.h * 0.66;
+    ellp(x, tx, ty + 6, win.w * 0.36, 7, 'rgba(255,255,255,0.7)', '#b8a060', 1);   // 回る皿
+    var sp = open ? 0 : t * 2.4, k = Math.cos(sp);   // 回転（扉が開いていると止まる）
+    ellp(x, tx, ty + 2, win.w * 0.3, 8, '#ffffff', INK, 1.2);
+    ellp(x, tx, ty - 2, Math.max(4, win.w * 0.22 * (0.55 + 0.45 * Math.abs(k))), 9, '#f2c23a', INK, 1.2);
+    ellp(x, tx - win.w * 0.05 * k, ty - 5, Math.max(2, win.w * 0.1 * (0.55 + 0.45 * Math.abs(k))), 4, '#ffd860');
+    if (!open) {   // あたたまっているゆらゆら
+      x.strokeStyle = 'rgba(255,255,255,0.7)'; x.lineWidth = 1.5;
+      for (var wv = 0; wv < 3; wv++) { var sx = tx - 14 + wv * 14, ph = Math.sin(t * 5 + wv); x.beginPath(); x.moveTo(sx, ty - 14); x.quadraticCurveTo(sx + 4 * ph, ty - 22, sx, ty - 30); x.stroke(); }
+      // 網目のガラス
+      x.fillStyle = 'rgba(40,30,10,0.18)';
+      for (var gx = win.x + 3; gx < win.x + win.w - 2; gx += 4) for (var gy = win.y + 3; gy < win.y + win.h - 2; gy += 4) x.fillRect(gx, gy, 1, 1);
+    } else {   // 開いた扉（左にぱかっと）
+      x.save(); x.beginPath(); x.moveTo(win.x - 2, win.y - 6); x.lineTo(win.x - 2 - w * 0.22, win.y - 18); x.lineTo(win.x - 2 - w * 0.22, win.y + win.h + 18); x.lineTo(win.x - 2, win.y + win.h + 6); x.closePath();
+      x.fillStyle = '#dfe2ea'; x.fill(); x.strokeStyle = INK; x.lineWidth = 2; x.stroke(); x.restore();
+    }
+    // 温めのメーター
+    var mw = w - 20, mp = 1 - heat / full;
+    rr(x, bx + 10, by + h + 10, mw, 8, 4, '#3a2a4a', '#ffffff', 1);
+    if (mp > 0) rr(x, bx + 10, by + h + 10, Math.max(4, mw * mp), 8, 4, '#ff9a30');
+    return win;
+  }
   D.omurice = {
-    name: 'お絵描きオムライス', icon: 'omurice', scoreKey: 'omurice',
-    how: ['オムライスの上を指でなぞってケチャップでお絵描き', '下絵からはみ出してもOK。線がたまったら完成！'],
-    init: function (T) { T.s = { len: 0, lines: [], cur: null, pet: Math.random() < 0.5 ? 'shar' : 'chacha', fin: false }; },
-    update: function (T, dt, api) {
+    name: 'お絵描きオムライス', icon: 'omurice', scoreKey: 'superRare', star: true,
+    how: ['レンジで5秒あたためたら、ケチャップでお絵描き', '下絵をなぞるように、重ねずに描くと大成功！'],
+    init: function (T) { T.s = { len: 0, lines: [], cur: null, pet: Math.random() < 0.5 ? 'shar' : 'chacha', fin: false, heat: C.omurice.heat, door: false, selT: 0, chinT: 0, pts: [], ov: 0, stroke: 0, walk: 0 }; },
+    update: function (T, dt, api, grp) {
       var s = T.s;
-      if (!s.fin && s.len >= C.omurice.need) { s.fin = true; api.finish(T, 'good', 'かわいく描けた！'); }
+      s.selT = grp ? s.selT + dt : 0;   // このカードを開いてからの秒数（開いたときのタップが扉に化けないように）
+      if (s.chinT > 0) s.chinT -= dt;
+      if (s.heat > 0) {
+        if (!s.door) { s.heat -= dt; if (s.heat <= 0) { s.heat = 0; s.chinT = 1.5; api.sfx('chin'); } }
+        return;
+      }
+      if (!s.fin && s.len >= omuNeed()) {
+        s.fin = true;
+        var r = G_omuRatio(s), great = r <= C.omurice.great;
+        api.finish(T, great ? 'great' : 'good', great ? '重ねずにかわいく描けた！' : 'ケチャップがかさなっちゃった');
+      }
     },
     geo: function (B) {
       var a = areas(B), M = a.M;
-      return { a: a, plate: { cx: a.cx, cy: M.y + M.h / 2 + 6, rx: Math.min(118, B.w / 2 - 14), ry: Math.min(88, M.h / 2 - 4) } };
+      return { a: a, plate: { cx: a.cx, cy: M.y + M.h / 2 + 6, rx: Math.min(118, B.w / 2 - 14), ry: Math.min(88, M.h / 2 - 4) },
+        oven: { cx: a.cx, cy: M.y + M.h / 2 - 4, w: Math.min(220, B.w - 30), h: Math.min(140, M.h - 60) } };
     },
     draw: function (x, T, B, t) {
       var g = this.geo(B), s = T.s, P = g.plate;
+      if (s.heat > 0) {
+        var O = g.oven;
+        microwave(x, O.cx, O.cy, O.w, O.h, t, s.door, s.heat, C.omurice.heat);
+        if (s.door) text(x, '扉があいちゃった！タップで閉める', O.cx, O.cy + O.h / 2 + 34, 12, '#ffffff', 'center', 'middle', '#e0242c');
+        else text(x, 'レンジであたため中… ほかの注文をしててもOK', O.cx, O.cy + O.h / 2 + 34, 11, '#ffc2d6', 'center', 'middle');
+        return;
+      }
       ellp(x, P.cx, P.cy + 6, P.rx + 4, P.ry * 0.9 + 4, 'rgba(0,0,0,0.2)');
       ellp(x, P.cx, P.cy, P.rx, P.ry * 0.9, '#ffffff', INK, 2.5);
       ellp(x, P.cx, P.cy, P.rx - 10, P.ry * 0.9 - 8, '#f4f8fc');
@@ -522,24 +590,38 @@
       x.save(); x.strokeStyle = '#d8202a'; x.lineWidth = 4; x.lineCap = 'round'; x.lineJoin = 'round';
       s.lines.concat(s.cur ? [s.cur] : []).forEach(function (L) { if (L.length < 2) return; x.beginPath(); x.moveTo(L[0][0], L[0][1]); for (var i = 1; i < L.length; i++) x.lineTo(L[i][0], L[i][1]); x.stroke(); });
       x.restore();
-      if (s.len === 0) text(x, 'なぞって描いてね', P.cx, P.cy + oy + 22, 12, '#ff4fa0', 'center', 'middle', '#ffffff');
+      if (s.len === 0) text(x, 'なぞって描いてね（重ねずに描くと大成功）', P.cx, P.cy + oy + 22, 11, '#ff4fa0', 'center', 'middle', '#ffffff');
       // ケチャップの残り（線がたまるメーター）
-      var by = g.a.btn.y + 8, p = Math.min(1, s.len / C.omurice.need);
+      var by = g.a.btn.y + 8, p = Math.min(1, s.len / omuNeed());
       text(x, 'ケチャップ', B.x + 8, by + 12, 11, '#ffc2d6');
       rr(x, B.x + 72, by + 4, B.w - 84, 12, 5, '#3a2a4a', '#ffffff', 1.2);
       if (p > 0) rr(x, B.x + 72, by + 4, (B.w - 84) * p, 12, 5, '#e0303a');
     },
     add: function (T, px, py) {
       var s = T.s; if (s.fin) return;
-      if (!s.cur) { s.cur = [[px, py]]; return; }
+      var O = C.omurice;
+      if (!s.cur) { s.cur = [[px, py]]; s.walk = 0; omuAddPt(s, px, py); return; }
       var L = s.cur, l = L[L.length - 1], d = Math.hypot(px - l[0], py - l[1]);
       if (d < 1.5) return;
       s.len += Math.min(d, 40);   // とびすぎた分は数えない
+      // 一定の間かくの点に直す
+      for (var u = O.step - s.walk; u <= d; u += O.step) omuAddPt(s, l[0] + (px - l[0]) * u / d, l[1] + (py - l[1]) * u / d);
+      s.walk = (s.walk + d) % O.step;
       L.push([px, py]);
       if (L.length > 60) { s.lines.push(L); s.cur = [[px, py]]; }
     },
-    down: function (T, px, py, api, B) { var g = this.geo(B), P = g.plate; if (Math.abs(px - P.cx) > P.rx + 10 || Math.abs(py - P.cy) > P.ry + 10) return; T.s.cur = null; this.add(T, px, py); T.s.on = true; },
-    move: function (T, px, py, api, B) { if (T.s.on) this.add(T, px, py); },
+    down: function (T, px, py, api, B) {
+      var g = this.geo(B), s = T.s;
+      if (s.heat > 0) {   // レンチン中：レンジをタップすると扉が開く・もう一度で閉まる（開いたばかりのタップは受けつけない）
+        var O = g.oven;
+        if (s.selT < 0.35 || Math.abs(px - O.cx) > O.w / 2 || Math.abs(py - O.cy) > O.h / 2) return;
+        s.door = !s.door; api.sfx(s.door ? 'tap' : 'select', s.door ? -10 : 0);
+        return;
+      }
+      var P = g.plate; if (Math.abs(px - P.cx) > P.rx + 10 || Math.abs(py - P.cy) > P.ry + 10) return;
+      s.cur = null; s.stroke++; this.add(T, px, py); s.on = true;
+    },
+    move: function (T, px, py, api, B) { if (T.s.on && !(T.s.heat > 0)) this.add(T, px, py); },
     up: function (T) { var s = T.s; s.on = false; if (s.cur && s.cur.length > 1) s.lines.push(s.cur); s.cur = null; if (s.lines.length > 40) s.lines.splice(0, s.lines.length - 40); }
   };
 
@@ -1126,7 +1208,7 @@
       var s = T.s;
       if (!s.pick) return;
       s.t += dt;
-      if (s.t > 0.55 && !s.done) {
+      if (s.t > 0.45 && !s.done) {
         s.done = true;
         if (s.hid === 0) { api.finish(T, 'great', 'ジョーカー！あたり＋ショット'); if (api.shot) api.shot(T); }
         else if ((s.hid > s.open) === (s.pick === 'hi')) api.finish(T, 'great', 'あたり！');
@@ -1517,15 +1599,53 @@
 
 
   // ---------------- ボードゲーム：犬さがし ----------------
-  // 左と右に7ひきずつ。1しゅるいだけ左右おなじワンちゃんがいる（同じ絵）。どちらかをタップで大成功
+  // 左と右に5ひきずつ（妨害は7ひき）。1しゅるいだけ左右おなじワンちゃんがいる（同じ絵）。どちらかをタップで大成功
   var DOG_SHAPES = ['pointy', 'poodle', 'floppy', 'fold'];
   var DOG_COLS = [['#fbf8f2', '#f0e4d4', '#e8d8c4'], ['#a8602a', '#d8a070', '#7a4018'], ['#3a3034', '#6a5a60', '#1e181a'], ['#e8b050', '#f6d8a0', '#b88028'], ['#9aa0a8', '#d0d4da', '#6a7078']];
   // シャル・チャチャ（ほんものの2ひき）は、すわった正面の絵で
   var DOG_LOOKALIKE = [1, 2, 5];   // 白いプードル・白いたれ耳・茶色のプードル：シャルとチャチャに見えるので、2ひきが正解の回だけ出さない
+  // ほかのワンちゃんも、シャル・チャチャと同じドット絵のタッチ（おすわりの正面・22x30 をドット化）で描く。耳の形4しゅるい×毛の色5しゅるい
+  function dogFront(x, sh, C3) {
+    var fur = C3[0], muz = C3[1], ear = C3[2], cx = 11, hy = 10, E = '#1b1418';
+    function el(ex, ey, rx, ry, f, rot) { x.beginPath(); x.ellipse(ex, ey, rx, ry, rot || 0, 0, PI * 2); x.fillStyle = f; x.fill(); }
+    function rc(a, b, w, h, f) { x.fillStyle = f; x.fillRect(a, b, w, h); }
+    function pl(pts, f) { x.beginPath(); x.moveTo(pts[0], pts[1]); for (var i = 2; i < pts.length; i += 2) x.lineTo(pts[i], pts[i + 1]); x.closePath(); x.fillStyle = f; x.fill(); }
+    // おすわりの体
+    el(cx + 8, 20, 2.8, 2.4, sh === 'poodle' ? muz : fur, 0.5);               // しっぽ
+    el(cx - 6.5, 22.5, 3.8, 3.4, ear); el(cx + 6.5, 22.5, 3.8, 3.4, ear);   // うしろ足
+    el(cx, 19.5, 6.6, 7, fur); el(cx, 20.5, 3.4, 4.6, muz);                    // 胸
+    rc(cx - 4, 21, 3, 6, fur); rc(cx + 1, 21, 3, 6, fur);                      // 前足
+    rc(cx - 4, 26, 3, 1, muz); rc(cx + 1, 26, 3, 1, muz);
+    // 耳（うしろがわ）
+    if (sh === 'floppy') { el(cx - 6.2, hy + 2.5, 2.6, 5.4, ear, 0.12); el(cx + 6.2, hy + 2.5, 2.6, 5.4, ear, -0.12); }
+    if (sh === 'poodle') { el(cx - 6, hy + 2, 3, 4, ear); el(cx + 6, hy + 2, 3, 4, ear); el(cx - 6.4, hy + 5, 2.4, 2.4, ear); el(cx + 6.4, hy + 5, 2.4, 2.4, ear); }
+    if (sh === 'pointy') { pl([cx - 5.8, hy - 2, cx - 5, hy - 9, cx - 1.5, hy - 4], ear); pl([cx + 5.8, hy - 2, cx + 5, hy - 9, cx + 1.5, hy - 4], ear); pl([cx - 4.8, hy - 3, cx - 4.6, hy - 7, cx - 2.6, hy - 4.2], '#f4b8c4'); pl([cx + 4.8, hy - 3, cx + 4.6, hy - 7, cx + 2.6, hy - 4.2], '#f4b8c4'); }
+    // 頭
+    el(cx, hy, 6, 5.6, fur);
+    if (sh === 'poodle') { el(cx, hy - 5, 3.4, 2.4, muz); el(cx - 2.2, hy - 4.6, 2, 1.8, fur); el(cx + 2.2, hy - 4.8, 2, 1.8, fur); }   // もこもこの頭
+    if (sh === 'fold') { el(cx - 4.4, hy - 4.4, 2.4, 1.6, ear, -0.5); el(cx + 4.4, hy - 4.4, 2.4, 1.6, ear, 0.5); }                      // 折れ耳
+    el(cx, hy + 2.8, 3.2, 2.4, sh === 'fold' ? (fur === '#3a3034' ? muz : '#3a3034') : muz);   // 口のまわり
+    // 顔（シャル・チャチャと同じ点の目）
+    rc(cx - 4, hy - 1, 2, 2, E); rc(cx + 2, hy - 1, 2, 2, E); rc(cx - 4, hy - 1, 1, 1, '#ffffff'); rc(cx + 2, hy - 1, 1, 1, '#ffffff');
+    rc(cx - 1, hy + 1.5, 2, 2, E);
+    rc(cx - 5, hy + 1, 1, 1, '#ffb0c0'); rc(cx + 4, hy + 1, 1, 1, '#ffb0c0');
+  }
+  var dogImgs = {};
+  function dogImg(kind) {
+    if (dogImgs[kind]) return dogImgs[kind];
+    var sh = DOG_SHAPES[kind % 4], C3 = DOG_COLS[Math.floor(kind / 4)];
+    var dark = C3[0] === '#3a3034', pal = C3.concat(['#1b1418', '#ffffff', '#ffb0c0', '#f4b8c4', '#3a3034']);
+    return (dogImgs[kind] = TD.pix(24, 30, function (x) { x.translate(1, 0); dogFront(x, sh, C3); }, { palette: pal, outline: dark ? '#0e0a0c' : '#4a3a40' }));
+  }
   function drawDog(x, cx, cy, sz, kind) {
-    if (kind === 'shar' || kind === 'chacha' || (typeof kind === 'string' && kind.indexOf('usaD') === 0)) {
-      var img = (kind === 'shar' ? S.sharFront : (kind === 'chacha' ? S.chaFront : S.usaDecoy[+kind.slice(4)])).sit[0], hh = sz * 1.05, ww = hh * img.width / img.height;
+    var img, hh, ww;
+    if (kind === 'shar' || kind === 'chacha' || (typeof kind === 'string' && kind.indexOf('usaD') === 0)) img = (kind === 'shar' ? S.sharFront : (kind === 'chacha' ? S.chaFront : S.usaDecoy[+kind.slice(4)])).sit[0];
+    else if (TD.pix) img = dogImg(kind);
+    if (img) {
+      hh = sz * 1.05; ww = hh * img.width / img.height;
+      var sm = x.imageSmoothingEnabled; x.imageSmoothingEnabled = false;
       x.drawImage(img, cx - ww / 2, cy - hh / 2, ww, hh);
+      x.imageSmoothingEnabled = sm;
       return;
     }
     var sh = DOG_SHAPES[kind % 4], C3 = DOG_COLS[Math.floor(kind / 4)], fur = C3[0], muz = C3[1], ear = C3[2];
@@ -1580,7 +1700,7 @@
       return { x: c.cx + Math.cos(an) * rad * 0.6, y: c.cy + Math.sin(an) * rad * 0.6 };
     },
     draw: function (x, T, B) {
-      var g = this.geo(B), s = T.s, self = this, base = g.rad * 0.56;
+      var g = this.geo(B), s = T.s, self = this, base = g.rad * 0.56 * (this.per >= 7 ? 0.86 : 1);
       [['L', g.L], ['R', g.R]].forEach(function (pr) {
         var c = pr[1];
         ellp(x, c.cx, c.cy + 3, g.rad, g.rad, 'rgba(0,0,0,0.3)');
@@ -1590,7 +1710,7 @@
       text(x, 'おなじ子はどれ？', g.a.cx, g.a.btn.y + 18, 13, '#ffc2d6', 'center', 'middle');
     },
     down: function (T, px, py, api, B) {
-      var g = this.geo(B), s = T.s, self = this, best = null, bd = 1e9, base = g.rad * 0.56;
+      var g = this.geo(B), s = T.s, self = this, best = null, bd = 1e9, base = g.rad * 0.56 * (this.per >= 7 ? 0.86 : 1);
       [['L', g.L], ['R', g.R]].forEach(function (pr) {
         s[pr[0]].forEach(function (d) { var p = self.pos(pr[1], g.rad, d), dd = Math.hypot(px - p.x, py - p.y); if (dd < base * d.sz * 0.62 && dd < bd) { bd = dd; best = d; } });
       });
@@ -1602,12 +1722,12 @@
   };
 
   // ================= 対戦の妨害タスク（時間切れなし・こなすまで居座る） =================
-  // 妨害：6ぴき版の犬さがし。ちがう子をタップすると、配りなおし（失敗にはならない）
+  // 妨害：7ひき版の犬さがし。ちがう子をタップすると、配りなおし（失敗にはならない）
   D.jamdog = Object.assign({}, D.dogfind, {
-    name: '妨害：犬さがし', icon: 'dogfind', jam: true, scoreKey: 'jam', per: 6,
+    name: '妨害：犬さがし', icon: 'dogfind', jam: true, scoreKey: 'jam', per: 7,
     how: ['妨害！左右どちらにもいる子をさがそう', 'ちがう子だと配りなおし。クリアするまで消えないよ'],
     down: function (T, px, py, api, B) {
-      var g = this.geo(B), s = T.s, self = this, best = null, bd = 1e9, base = g.rad * 0.56;
+      var g = this.geo(B), s = T.s, self = this, best = null, bd = 1e9, base = g.rad * 0.56 * (this.per >= 7 ? 0.86 : 1);
       [['L', g.L], ['R', g.R]].forEach(function (pr) {
         s[pr[0]].forEach(function (d) { var p = self.pos(pr[1], g.rad, d), dd = Math.hypot(px - p.x, py - p.y); if (dd < base * d.sz * 0.62 && dd < bd) { bd = dd; best = d; } });
       });
@@ -1659,6 +1779,176 @@
       pos.forEach(function (p) { ellp(x, mx + p[0], my + p[1], 6.5, 6.5, '#2a6ad8', INK, 1); ellp(x, mx + p[0], my + p[1], 3, 3, '#e0242c'); });
     }
   }
+  // ---------------- クレーンゲーム（横から見た図。ボタン長おしでアームが右へ、はなすと降りてつかむ。一発勝負） ----------------
+  // 景品は現実の動物（シーサーは沖縄の置き物）を、シャル・チャチャと同じドット絵のタッチでデフォルメしたオリジナルのぬいぐるみ。みんな右向き
+  // cg = 26 ドットはばの絵の中で、重心のある x（見た目のまんなかは 13）
+  var PRIZES = {
+    usagi: { name: 'うさぎ', cg: 10.5, pal: ['#f3e39a', '#dcc46a', '#fff6d4', '#f4b8c4', '#1b1418', '#ffffff', '#ffb0c0'], line: '#7a6430',
+      draw: function (x, el, rc) {   // ほんのり黄色の毛。大きなおしりのほうが重い
+        el(3.5, 14, 2, 2, '#fff6d4'); el(9, 14, 7, 5.6, '#f3e39a'); el(15, 15, 4.5, 4, '#f3e39a'); el(7, 19, 4, 1.3, '#dcc46a'); el(14, 19.2, 3, 1.1, '#fff6d4');
+        el(15.4, 3.8, 1.8, 5, '#dcc46a', -0.4); el(18, 10, 5, 4.4, '#f3e39a'); el(17.6, 3.4, 1.8, 5.2, '#f3e39a', -0.15); el(17.5, 3.6, 0.7, 3.6, '#f4b8c4', -0.15);
+        rc(19, 9, 2, 2, '#1b1418'); rc(19, 9, 1, 1, '#ffffff'); rc(22.4, 11, 1, 1, '#f4b8c4'); rc(20, 12, 1, 1, '#ffb0c0'); } },
+    rakko: { name: 'ラッコ', cg: 12.5, pal: ['#8a6248', '#5e4030', '#e6d6bc', '#a07a5a', '#c8c0b8', '#1b1418', '#ffffff'], line: '#3a2418',
+      draw: function (x, el, rc) {   // あおむけでぷかぷか。おなかに貝
+        el(3, 15, 3, 1.8, '#5e4030'); el(12, 14, 9, 4.6, '#8a6248'); el(12, 12.6, 6, 2.4, '#a07a5a'); el(4.6, 11.8, 1.6, 1.2, '#5e4030');
+        el(12, 11, 2.6, 1.8, '#c8c0b8'); rc(11, 10, 0.8, 2, '#8a8078'); rc(13, 10, 0.8, 2, '#8a8078'); rc(8.6, 10, 2, 2, '#5e4030'); rc(14.6, 10, 2, 2, '#5e4030');
+        el(21, 11, 4.6, 4.2, '#e6d6bc'); rc(18.6, 7.4, 1.6, 1.6, '#8a6248'); rc(20.4, 9.6, 1.4, 1.4, '#1b1418'); rc(23, 9.6, 1.2, 1.2, '#1b1418'); rc(23.6, 11.8, 1.4, 1, '#1b1418'); } },
+    kaeru: { name: 'カエル', cg: 12.5, pal: ['#7cc25a', '#4e9a3a', '#eaf4b8', '#1b1418', '#ffffff', '#ffb0c0'], line: '#2a5a1a',
+      draw: function (x, el, rc) {   // ちょこんとすわったカエル
+        el(7, 16.5, 5, 3, '#4e9a3a'); el(12.5, 14, 8, 6, '#7cc25a'); el(15.5, 16.4, 4, 2.8, '#eaf4b8');
+        el(16, 7.6, 3.2, 3, '#7cc25a'); el(16.6, 7.6, 2, 2, '#ffffff'); rc(17, 7, 1.5, 1.5, '#1b1418'); rc(17, 12, 4.4, 0.9, '#4e9a3a'); rc(18, 10.6, 1, 1, '#ffb0c0');
+        el(19, 19.2, 2.6, 1, '#7cc25a'); el(4, 19.2, 3, 1, '#4e9a3a'); } },
+    momonga: { name: 'モモンガ', cg: 13, pal: ['#b9a48a', '#8a765e', '#f6efe4', '#1b1418', '#ffffff', '#e89aa8'], line: '#4a3a2a',
+      draw: function (x, el, rc) {   // まくを広げてぺたっ。平たいしっぽ
+        el(4, 15.4, 4, 2.6, '#b9a48a'); el(12.6, 15, 9, 3.6, '#b9a48a'); el(12.6, 16.6, 7, 1.4, '#f6efe4'); rc(6, 13, 13, 0.8, '#8a765e');
+        el(20, 11, 4.4, 4, '#b9a48a'); el(18.4, 7, 1.4, 1.8, '#8a765e'); el(22.6, 12.6, 2, 1.4, '#f6efe4'); el(21.2, 10.4, 1.6, 1.8, '#1b1418'); rc(20.8, 9.6, 1, 1, '#ffffff'); rc(24.2, 11.6, 1, 1, '#e89aa8'); } },
+    shisa: { name: 'シーサー', cg: 15.5, pal: ['#c0502e', '#8a2c18', '#e0764a', '#4a0c06', '#ffffff', '#1b1418', '#9a8e82', '#6e6458'], line: '#3a1008',
+      draw: function (x, el, rc) {   // これだけはぬいぐるみではなく、赤い焼き物のいかつい置き物。台座つき、口をくわっと開けた頭が重い
+        rc(4, 18, 18, 4, '#9a8e82'); rc(4, 21, 18, 1, '#6e6458');   // 台座
+        el(4.6, 8, 2.2, 3.2, '#8a2c18'); el(10, 13.6, 5.6, 5, '#c0502e'); rc(7, 15, 3, 3.6, '#c0502e'); rc(12, 15, 3, 3.6, '#c0502e'); rc(7, 17.6, 3, 1, '#8a2c18'); rc(12, 17.6, 3, 1, '#8a2c18');
+        el(13.6, 8.6, 3.6, 6.4, '#8a2c18'); el(18.4, 8.8, 6.2, 6, '#c0502e'); el(14.2, 2.8, 2.4, 1.6, '#8a2c18'); el(13, 14.2, 2.4, 1.6, '#8a2c18'); el(16.6, 5.4, 3, 1.4, '#e0764a');
+        rc(16.6, 4.4, 7, 1.6, '#8a2c18'); el(20.2, 7, 2, 2, '#ffffff'); rc(20.4, 6.4, 1.6, 1.6, '#1b1418'); el(24, 9, 1.6, 1.4, '#8a2c18');
+        el(21.6, 12.6, 3.4, 2.4, '#4a0c06'); rc(19.4, 10.8, 4.6, 0.9, '#ffffff'); rc(19.6, 14, 4, 0.9, '#ffffff'); rc(19.6, 10.8, 1, 1.8, '#ffffff'); rc(23, 13.2, 1, 1.6, '#ffffff'); } }
+  };
+  var PRIZE_KEYS = ['rakko', 'kaeru', 'momonga', 'shisa'];
+  var prizeImgs = {};
+  function prizeImg(k) {
+    if (prizeImgs[k]) return prizeImgs[k];
+    var P = PRIZES[k];
+    return (prizeImgs[k] = TD.pix(26, 22, function (x) {
+      function el(a, b, rx, ry, f, rot) { x.beginPath(); x.ellipse(a, b, rx, ry, rot || 0, 0, PI * 2); x.fillStyle = f; x.fill(); }
+      function rc(a, b, w, h, f) { x.fillStyle = f; x.fillRect(a, b, w, h); }
+      P.draw(x, el, rc);
+    }, { palette: P.pal, outline: P.line }));
+  }
+  K.prizeImg = prizeImg; K.PRIZES = PRIZES;
+  // 穴はまんなか。アームは穴の上から、「←」「→」のどちらかを長おししてその向きへ（とちゅうで逆には行けない）、はなすとその場で降りてつかむ。一発勝負
+  // つかんで持ち上がった瞬間に終わり（穴までは運ばない）。重心から tol ドット以内ならゲット、絵の上でもそれより外ならポロッ、何もない所は空ぶり
+  var CRANE = { speed: 95, drop: 330, close: 0.14, lift: 0.24, slip: 0.32, tolUsagi: 6.5, tol: 9, sc: 1.5 };
+  D.crane = {
+    name: 'クレーンゲーム', icon: 'crane', scoreKey: 'superRare', star: true,
+    how: ['←か→を長おしでアームが動く。はなすと降りてつかむ', 'うさぎは大成功、ほかは成功。重心をはずすと落ちる'],
+    init: function (T) {
+      var others = ckShuffle(PRIZE_KEYS.slice()).slice(0, 3), uL = Math.random() < 0.5;
+      var L = uL ? [others[0], 'usagi'] : [others[0], others[1]], R = uL ? [others[1], others[2]] : [others[2], 'usagi'];   // うさぎは左右どちらかの奥（穴から遠い側）。0 番目が穴に近い
+      T.s = { ph: 'ready', dir: 0, x: 0, h: 0, open: 1, t: 0, L: L, R: R, gap: [Math.random(), Math.random(), Math.random(), Math.random()], got: null, res: null, py: 0, hit: -1 };
+    },
+    geo: function (B, s) {
+      var a = areas(B), M = a.M;
+      var bh = Math.min(M.h - 8, 168), box = { x: M.x + 8, y: M.y + Math.round((M.h - bh) / 2) - 6, w: M.w - 16, h: bh };
+      var floor = box.y + box.h - 14, cx = box.x + box.w / 2, chute = { x: cx - 17, w: 34 };
+      var bw = 82, by = B.y + B.h - 42;
+      var g = { a: a, box: box, floor: floor, chute: chute, railY: box.y + 12, cx: cx, xmin: box.x + 10, xmax: box.x + box.w - 10, prizes: [],
+        btnL: { x: B.x + 8, y: by, w: bw, h: 36 }, btnR: { x: B.x + B.w - 8 - bw, y: by, w: bw, h: 36 } };
+      if (s) {   // 左右に2匹ずつ。間かくは毎回ちがう。うさぎは奥なので少し小さく、少し上
+        var place = function (keys, from, to, gs, side) {
+          var ws = keys.map(function (k) { return 26 * CRANE.sc * (k === 'usagi' ? 0.9 : 1); }), slack = Math.max(0, to - from - ws[0] - ws[1]);
+          var a0 = slack * 0.15 * gs[0], a1 = slack * (0.3 + 0.55 * gs[1]);
+          var xs = side < 0 ? [to - ws[0] - a0, to - ws[0] - a0 - a1 - ws[1]] : [from + a0, from + a0 + ws[0] + a1];   // 0 番目が穴に近い
+          keys.forEach(function (k, n) {
+            var sc = CRANE.sc * (k === 'usagi' ? 0.9 : 1), back = k === 'usagi';
+            g.prizes.push({ key: k, x: Math.max(from, Math.min(to - ws[n], xs[n])), w: ws[n], sc: sc, y: floor - 22 * sc - (back ? 6 : 0), back: back, tol: back ? CRANE.tolUsagi : CRANE.tol });
+          });
+        };
+        place(s.L, box.x + 4, chute.x - 4, [s.gap[0], s.gap[1]], -1);
+        place(s.R, chute.x + chute.w + 4, box.x + box.w - 4, [s.gap[2], s.gap[3]], 1);
+        g.prizes.forEach(function (p) { p.cg = p.x + PRIZES[p.key].cg * p.sc; });
+      }
+      return g;
+    },
+    update: function (T, dt, api) {
+      var s = T.s; if (s.ph === 'ready' || s.ph === 'fin') return;
+      var g = this.geo(T.B || { x: 4, y: 207, w: 262, h: 300 }, s);
+      if (s.ph === 'move') {
+        s.x += s.dir * dt * CRANE.speed;
+        var lim = s.dir < 0 ? g.xmin - g.cx : g.xmax - g.cx;
+        if ((s.dir < 0 && s.x <= lim) || (s.dir > 0 && s.x >= lim)) { s.x = lim; this.drop(T, api); }
+        return;
+      }
+      s.t += dt;
+      if (s.ph === 'drop') { s.h = Math.min(s.target, s.h + dt * CRANE.drop); if (s.h >= s.target) { s.ph = 'close'; s.t = 0; api.sfx('tap', -6); } return; }
+      if (s.ph === 'close') { s.open = Math.max(0, 1 - s.t / CRANE.close); if (s.t >= CRANE.close) { s.ph = 'lift'; s.t = 0; } return; }
+      if (s.ph === 'lift') {
+        s.h = Math.max(0, s.target - s.t * 160);
+        if (s.res === 'slip') s.py = s.t < 0.12 ? s.t * 160 : Math.max(0, 0.12 * 160 - (s.t - 0.12) * 420);   // 持ち上がりかけて、すぐポロッ
+        else if (s.res === 'got') s.py = s.target - s.h;
+        if (s.t >= (s.res === 'slip' ? CRANE.slip : CRANE.lift)) {
+          s.ph = 'fin';
+          var P = s.got && PRIZES[s.got];
+          if (s.res === 'got') { api.finish(T, s.got === 'usagi' ? 'great' : 'good', P.name + 'をゲット！'); if (s.got === 'usagi' && api.prize) api.prize('usagi'); }
+          else api.finish(T, 'fail', s.res === 'slip' ? P.name + 'がポロッと落ちた…' : 'なにもつかめなかった…');
+        }
+      }
+    },
+    drop: function (T, api) {
+      var s = T.s, g = this.geo(T.B || { x: 4, y: 207, w: 262, h: 300 }, s), cx = g.cx + s.x;
+      s.ph = 'drop'; s.t = 0; api.sfx('select');
+      var hit = -1, best = 1e9;
+      g.prizes.forEach(function (p, i) { if (cx >= p.x - 3 && cx <= p.x + p.w + 3) { var d = Math.abs(cx - p.cg); if (d < best) { best = d; hit = i; } } });
+      s.hit = hit;
+      if (hit < 0) { s.res = 'none'; s.got = null; s.target = g.floor - 8 - g.railY - 26; return; }
+      var P = g.prizes[hit];
+      s.got = P.key; s.res = best <= P.tol ? 'got' : 'slip';
+      s.target = Math.max(4, P.y + 4 - g.railY - 26);
+    },
+    start: function (T, dir, api) { if (T.s.ph !== 'ready') return; T.s.ph = 'move'; T.s.dir = dir; api.sfx('tap', 4); },
+    draw: function (x, T, B, t) {
+      T.B = B;
+      var s = T.s, g = this.geo(B, s), bx = g.box;
+      // 筐体
+      rr(x, bx.x - 4, bx.y - 4, bx.w + 8, bx.h + 8, 8, '#ff7ab8', '#ffffff', 2);
+      rr(x, bx.x, bx.y, bx.w, bx.h, 5, '#2a1e3a');
+      x.fillStyle = 'rgba(255,255,255,0.06)'; x.beginPath(); x.moveTo(bx.x + 30, bx.y); x.lineTo(bx.x + 70, bx.y); x.lineTo(bx.x + 30, bx.y + bx.h); x.lineTo(bx.x, bx.y + bx.h); x.closePath(); x.fill();   // ガラスのつや
+      rr(x, bx.x + 2, g.floor, bx.w - 4, bx.y + bx.h - g.floor - 2, 2, '#5a3a6a');   // 床
+      rr(x, g.chute.x, g.floor - 26, g.chute.w, bx.y + bx.h - g.floor + 24, 2, '#140e1e', '#c8b8e0', 1.2);   // 景品の穴（まんなか）
+      text(x, 'GET', g.cx, g.floor - 31, 9, '#ffe07a', 'center');
+      // 景品
+      g.prizes.forEach(function (p, i) {
+        if (i === s.hit && (s.res === 'got' || s.res === 'slip') && s.ph === 'lift') return;
+        var img = prizeImg(p.key); x.imageSmoothingEnabled = false;
+        x.drawImage(img, p.x, p.y, img.width * p.sc, img.height * p.sc);
+      });
+      // レール・アーム
+      var cx = g.cx + s.x, cy = g.railY;
+      rr(x, bx.x + 4, cy - 4, bx.w - 8, 5, 2, '#c8ccd8', INK, 1);
+      rr(x, cx - 9, cy - 6, 18, 9, 2, '#ffd040', INK, 1.2);
+      var hy = cy + 6 + s.h;
+      x.strokeStyle = '#d8dce8'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, cy + 3); x.lineTo(cx, hy); x.stroke();
+      rr(x, cx - 6, hy, 12, 7, 2, '#c8ccd8', INK, 1.2);
+      var op = s.ph === 'ready' || s.ph === 'move' || s.ph === 'drop' ? 1 : s.open, ang = 0.15 + op * 0.55;
+      x.lineCap = 'round';
+      [-1, 1].forEach(function (d) {
+        var ex = cx + d * (4 + Math.sin(ang) * 12), ey = hy + 6 + Math.cos(ang) * 12;
+        x.strokeStyle = INK; x.lineWidth = 3.6; x.beginPath(); x.moveTo(cx + d * 4, hy + 6); x.lineTo(ex, ey); x.lineTo(ex - d * 4, ey + 5); x.stroke();
+        x.strokeStyle = '#e8ecf4'; x.lineWidth = 2; x.beginPath(); x.moveTo(cx + d * 4, hy + 6); x.lineTo(ex, ey); x.lineTo(ex - d * 4, ey + 5); x.stroke();
+      });
+      // つかんでいる景品
+      if (s.ph === 'lift' && (s.res === 'got' || s.res === 'slip')) {
+        var P2 = g.prizes[s.hit], img2 = prizeImg(P2.key), yy = P2.y - s.py;
+        var tilt = s.res === 'slip' ? Math.min(0.45, s.t * 3) * (cx < P2.cg ? 1 : -1) : 0;   // 重心がずれていると、かたむいて落ちる
+        x.save(); x.translate(P2.x + P2.w / 2, yy + 11 * P2.sc); x.rotate(tilt); x.imageSmoothingEnabled = false;
+        x.drawImage(img2, -P2.w / 2, -11 * P2.sc, img2.width * P2.sc, img2.height * P2.sc); x.restore();
+      }
+      // ボタン（左右。親指でおしやすい下の両はし）
+      var on = s.ph === 'ready' || s.ph === 'move';
+      button(x, g.btnL, s.ph === 'move' && s.dir < 0 ? 'はなす！' : '← 長おし', on && (s.ph === 'ready' || s.dir < 0), s.ph === 'move' && s.dir < 0);
+      button(x, g.btnR, s.ph === 'move' && s.dir > 0 ? 'はなす！' : '長おし →', on && (s.ph === 'ready' || s.dir > 0), s.ph === 'move' && s.dir > 0);
+      if (s.ph === 'ready') text(x, 'うさぎをねらおう', g.cx, Math.min(g.btnL.y - 8, bx.y + bx.h + 18), 11, '#ffc2d6', 'center');
+    },
+    down: function (T, px, py, api, B) {
+      var g = this.geo(B, T.s);
+      if (hit(g.btnL, px, py)) this.start(T, -1, api);
+      else if (hit(g.btnR, px, py)) this.start(T, 1, api);
+    },
+    up: function (T, api) { if (T.s.ph === 'move') this.drop(T, api); },
+    // パソコン：←→キーでも（おしているあいだ動いて、はなすと降りる）
+    key: function (T, type, k, api) {
+      var dir = k === 'ArrowLeft' ? -1 : (k === 'ArrowRight' ? 1 : 0); if (!dir) return false;
+      if (type === 'down') this.start(T, dir, api); else if (T.s.ph === 'move' && T.s.dir === dir) this.drop(T, api);
+      return true;
+    }
+  };
+
   // ---------------- 妨害：中華料理カード（シャンパン・ブランデーで届く妨害の半分はこれ） ----------------
   // 2文字ずつ書いた正方形のカード8まいから、順番にえらんでメニューを2つ作る
   var CK_MAX = { 'エビ': 2, 'ミソ': 1, 'シオ': 1, 'サン': 2, 'テン': 2, 'シン': 2 };   // ここにない札は何まいでも
@@ -1699,18 +1989,67 @@
     var first = CK_MENUS.filter(function (m) { return ckCan(m, cards); });
     return first.length > 0 && first.every(function (m) { var r = ckRest(cards, m); return CK_MENUS.some(function (m2) { return ckCan(m2, r); }); });
   }
-  // 中華カードの札の文字：丸ゴシックの太字に、同じ色の太いふちを重ねて「ポップな極太」に（端末に太い書体がなくても太く見える）
-  var CK_FONT = '"Hiragino Maru Gothic ProN","Hiragino Sans","Arial Rounded MT Bold","Noto Sans JP","Yu Gothic","IPAGothic",sans-serif';
-  function ckLabel(x, s, cx, cy, size, maxW, ring) {
-    x.save();
-    x.font = 'bold ' + size + 'px ' + CK_FONT;
-    x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
-    var w = x.measureText(s).width, k = w > maxW ? maxW / w : 1;   // 札からはみ出すときは横だけちぢめる
-    x.translate(cx, cy + 1); x.scale(k, 1);
-    x.lineWidth = size * 0.42; x.strokeStyle = '#ffffff'; x.strokeText(s, 0, 0);                 // いちばん外の白ふち
-    x.lineWidth = size * 0.2; x.strokeStyle = ring || '#7a0a12'; x.strokeText(s, 0, 0);          // こい色のふちで太く
-    x.fillStyle = '#e8283a'; x.fillText(s, 0, 0);
+  // 中華カードの札：中華料理店の壁にかかっている「お品書きの札」。朱色の正方形に金のふち、
+  // 大きなカナは書体を使わず線のデータから描く（どの端末でも同じ形。ン/ソ・シ/ツが見分けられる形）。下に小さく漢字だけ
+  // 字形は 10×10 の箱。[[x,y],…] の折れ線が1画。small は小さいカナ（ャ・ュ）
+  var CK_GLYPH = {
+    'ー': [[[1, 5], [9, 5]]],
+    'ラ': [[[2.6, 1.4], [7.4, 1.4]], [[1.4, 4], [8.6, 4], [8, 6.6], [6.4, 8.5], [3.8, 9.6]]],
+    'メ': [[[7.6, 1.2], [6.2, 4.8], [4, 7.4], [1.4, 9.2]], [[2.6, 4], [5.2, 6.1], [7.6, 8.6]]],
+    'ン': [[[1.6, 2.4], [3.9, 3.7]], [[1.6, 9.2], [5, 8], [7.5, 5.7], [8.9, 2.7]]],
+    'ソ': [[[2, 2.2], [3.1, 5.2]], [[8.4, 1.6], [7.6, 5], [5.6, 7.8], [2.4, 9.4]]],
+    'シ': [[[1.2, 1.6], [3.3, 2.6]], [[1, 4.6], [3, 5.6]], [[1.4, 9.2], [5, 8], [7.6, 5.7], [9, 2.7]]],
+    'ュ': [[[2.4, 4.2], [6.8, 4.2], [6.8, 8.6]], [[1.4, 8.6], [8.6, 8.6]]],
+    'マ': [[[1.4, 2], [8.6, 2], [7.4, 4.2], [4.8, 6.6]], [[3.6, 5.2], [6.9, 9]]],
+    'イ': [[[8.6, 1.2], [6, 4.4], [1.4, 7.2]], [[5.4, 4.8], [5.4, 9.6]]],
+    'タ': [[[4.6, 0.9], [2.8, 3.4], [1, 5.2]], [[3.8, 2.4], [8.4, 2.4], [7.2, 5.6], [5, 8], [1.8, 9.6]], [[3.4, 4.9], [6.4, 6.8]]],
+    'ハ': [[[3.8, 2.2], [3, 5.5], [1.2, 8.6]], [[6.2, 2.2], [7.5, 5.5], [9, 8.6]]],
+    'チ': [[[7.6, 0.9], [3, 2.1]], [[1, 4.6], [9, 4.6]], [[5.2, 2], [5.2, 6.8], [4.2, 8.6], [2.4, 9.6]]],
+    'ャ': [[[1, 4.3], [9, 3.1], [8, 5.5]], [[3.4, 1], [5.6, 9.6]]],
+    'エ': [[[2, 1.8], [8, 1.8]], [[5, 1.8], [5, 8.6]], [[1, 8.6], [9, 8.6]]],
+    'ビ': [[[2.2, 5.2], [6.8, 3.6]], [[2.2, 1.4], [2.2, 8.3], [3.2, 9.1], [8.4, 9.1]], [[7.2, 0.8], [7.9, 2.4]], [[8.8, 0.5], [9.5, 2.1]]],
+    'ミ': [[[2, 1.4], [7.6, 2.8]], [[2.6, 4.4], [7.2, 5.6]], [[1.6, 7.3], [8.4, 9.1]]],
+    'オ': [[[1, 3.5], [9, 3.5]], [[6.3, 0.9], [6.3, 9.3], [5, 8.7]], [[6, 3.8], [3.6, 6.8], [1.2, 8.6]]],
+    'サ': [[[1, 3.8], [9, 3.8]], [[3.5, 1.4], [3.5, 6]], [[6.8, 1.4], [6.8, 6.2], [5.8, 8.2], [3.4, 9.6]]],
+    'テ': [[[2.6, 1.4], [7.4, 1.4]], [[1, 4.2], [9, 4.2]], [[5.2, 4.2], [5.2, 6.4], [4.2, 8.4], [2.4, 9.6]]]
+  };
+  var CK_SMALL = { 'ャ': 1, 'ュ': 1 };
+  var CK_KANJI = { 'ラー': '拉', 'メン': '麺', 'シュー': '焼', 'マイ': '売', 'タン': '湯', 'ハン': '飯', 'チャー': '炒', 'エビ': '蝦', 'ミソ': '味噌', 'シオ': '塩', 'サン': '酸', 'テン': '天', 'シン': '津' };
+  var CK_FONT = '"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","IPAMincho"';   // 明朝がなければ、ふだんの文字にまかせる
+  // カナを描く。cx,cy=まんなか、h=字の高さ、maxW=はば
+  function ckKana(x, str, cx, cy, h, maxW, glow) {
+    var chars = str.split(''), adv = chars.map(function (c) { return CK_SMALL[c] ? 0.7 : (c === 'ー' ? 0.8 : 1); });
+    var tot = adv.reduce(function (a, b) { return a + b; }, 0) + (chars.length - 1) * 0.08;
+    var u = Math.min(h / 10, maxW / (tot * 10)), lw = Math.max(2.2, u * 1.55);
+    var px = cx - tot * 10 * u / 2;
+    var segs = [];
+    chars.forEach(function (c, n) {
+      var sc = CK_SMALL[c] ? 0.7 : 1, gx = px, gy = cy - 5 * u + (10 - 10 * sc) * u;   // 小さいカナは下にそろえる
+      (CK_GLYPH[c] || []).forEach(function (st2) { segs.push(st2.map(function (p) { return [gx + p[0] * u * sc + (5 - p[1]) * u * 0.12, gy + p[1] * u * sc]; })); });   // 少し右に傾けてスピード感
+      px += (adv[n] + 0.08) * 10 * u;
+    });
+    function pass(w, col, dx, dy) { x.lineWidth = w; x.strokeStyle = col; segs.forEach(function (L) { x.beginPath(); x.moveTo(L[0][0] + dx, L[0][1] + dy); for (var i = 1; i < L.length; i++) x.lineTo(L[i][0] + dx, L[i][1] + dy); x.stroke(); }); }
+    x.save(); x.lineCap = 'round'; x.lineJoin = 'round';
+    pass(lw + 3.2, glow || '#3a0406', 0, 0.8);    // こい影とふち
+    pass(lw, '#f6c64e', 0, 0);                    // 金
+    pass(Math.max(0.8, lw * 0.34), '#fff6d0', -0.3, -0.4);   // 光
     x.restore();
+  }
+  // お品書きの札1まい
+  function ckPlaque(x, r, label, on, selCol, shake, lift) {
+    var X = r.x + shake, Y = r.y - lift, w = r.w, h = r.h;
+    rr(x, r.x + 2, r.y + 3, w, h, 3, 'rgba(0,0,0,0.4)');
+    if (on) rr(x, X - 3, Y - 3, w + 6, h + 6, 5, selCol);   // えらんだ札は色のふちで囲む
+    rr(x, X, Y, w, h, 3, '#b8201a', '#6a0a08', 1.2);
+    rr(x, X + 2, Y + 2, w - 4, h * 0.55, 2, '#d23a26');   // 上がわを少し明るく（つや）
+    rr(x, X + 2.5, Y + 2.5, w - 5, h - 5, 2, null, '#e8b448', 1.6);   // 金のふち
+    rr(x, X + 5, Y + 5, w - 10, h - 10, 1, null, 'rgba(240,190,80,0.55)', 0.8);
+    x.fillStyle = '#f0c050';
+    [[X + 5, Y + 5], [X + w - 5, Y + 5], [X + 5, Y + h - 5], [X + w - 5, Y + h - 5]].forEach(function (p) { x.fillRect(p[0] - 1.5, p[1] - 1.5, 3, 3); });   // 四すみの金具
+    var kh = Math.min(h * 0.42, 24);
+    ckKana(x, label, X + w / 2, Y + h * 0.42, kh, w - 12);
+    var kj = CK_KANJI[label] || '';
+    if (kj) { x.save(); x.font = 'bold ' + Math.round(h * 0.17) + 'px ' + CK_FONT + ',' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f8dc8a'; x.fillText(kj, X + w / 2, Y + h * 0.8); x.restore(); }
   }
   D.chuka = {
     name: '妨害：中華カード', icon: 'chuka', jam: true, staff: true, scoreKey: 'jam',
@@ -1729,7 +2068,7 @@
       if (s.tsk > 0) s.tsk = Math.max(0, s.tsk - dt);
       var cs = s.sel.map(function (i) { return s.cards[i].t; }).join('|');
       if (cs === 'チャー|シュー' && s.idle >= C.chashuWait && !s.tskDone) { s.tskDone = true; s.tsk = 1.8; api.sfx('pun'); }
-      if (s.made.length >= 2) { s.winT += dt; if (s.winT >= 0.9 && !s.fin) { s.fin = true; T.jamScore = s.pts; api.finish(T, 'great', 'メニュー2つ完成！妨害クリア'); } }
+      if (s.made.length >= 2) { s.winT += dt; if (s.winT >= 0.5 && !s.fin) { s.fin = true; T.jamScore = s.pts; api.finish(T, 'great', 'メニュー2つ完成！妨害クリア'); } }
     },
     geo: function (B) {
       var a = areas(B), M = a.M, cw = Math.min(56, Math.floor((M.w - 30) / 4)), gap = 8;
@@ -1748,10 +2087,7 @@
         if (c.gone) return;
         var r = g.rects[i], k = s.sel.indexOf(i), on = k >= 0;
         var shake = s.bad > 0 && on ? Math.sin(t * 60) * 2 : 0;
-        rr(x, r.x + 2, r.y + 3, r.w, r.h, 6, 'rgba(0,0,0,0.35)');
-        rr(x, r.x + shake, r.y - (on ? 4 : 0), r.w, r.h, 6, on ? (round === 0 ? '#ffe0ee' : '#e0f0ff') : '#fff6e4', on ? selCol : '#b8302a', on ? 3 : 2);
-        rr(x, r.x + 4 + shake, r.y + 4 - (on ? 4 : 0), r.w - 8, r.h - 8, 4, null, on ? selCol : '#e0a030', 1);   // 内がわの細い金のふち
-        ckLabel(x, c.t, r.x + r.w / 2 + shake, r.y + r.h / 2 - (on ? 4 : 0), c.t.length >= 3 ? 15 : 19, r.w - 10, on ? selCol : null);
+        ckPlaque(x, r, c.t, on, selCol, shake, on ? 4 : 0);
         if (on) { ellp(x, r.x + r.w - 7 + shake, r.y + 3 - 4, 6, 6, selCol, '#ffffff', 1); text(x, String(k + 1), r.x + r.w - 7 + shake, r.y + 3 - 4, 9, '#ffffff', 'center', 'middle'); }
       });
       // できたメニュー

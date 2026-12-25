@@ -24,10 +24,15 @@
   function seeded(str) { var s = hash(str) % 2147483646 + 1; return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
   // 最初から入っている5件（Firebase には書かない。シーズン・お店・モードで決まるので、誰が見ても同じ）
   // 点数のはば：お店のランク表（平日 3200 でマスター、華金 7500 でマスター）にあわせて「そこそこ〜しょぼしょぼ」
-  var BASE = { easy: [2200, 1700, 1300, 900, 500], busy: [5000, 4000, 3000, 2000, 1000], vsEasy: [2500, 1900, 1400, 1000, 600], vsHard: [4500, 3600, 2700, 1800, 900] };
+  // シーズン2（2026-12-25 テンポ改善）：平日は来店が増えて点が出やすくなった分（sim で中央値およそ1.2倍）、ほかも少し上げる
+  var BASES = {
+    1: { easy: [2200, 1700, 1300, 900, 500], busy: [5000, 4000, 3000, 2000, 1000], vsEasy: [2500, 1900, 1400, 1000, 600], vsHard: [4500, 3600, 2700, 1800, 900] },
+    2: { easy: [2700, 2100, 1600, 1100, 600], busy: [5400, 4300, 3200, 2200, 1100], vsEasy: [2600, 2000, 1500, 1000, 600], vsHard: [4700, 3800, 2800, 1900, 950] }
+  };
   RV.defaults = function (season, shop, mode) {
     var r = seeded('s' + season + ':' + shop + ':' + mode), names = RV.CATS.slice(), out = [];
     var busy = mode === 'busy' || mode === 'vsHard', vs = mode.indexOf('vs') === 0;
+    var BASE = BASES[season] || BASES[2];
     (BASE[mode] || BASE.easy).forEach(function (sc0, i) {
       var k = Math.floor(r() * names.length), name = names.splice(k, 1)[0];
       var s = Math.round((sc0 + (r() - 0.5) * sc0 * 0.08) / 10) * 10;

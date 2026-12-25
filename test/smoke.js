@@ -89,7 +89,7 @@ clear(); T = force('shar', 1); st.sel = T.id; G.input('down', ...center(g.mac));
 clear(); T = force('champ', 3); st.sel = T.id; g = K.defs.champ.geo(bx); shot('60_champ_cork');
 G.input('down', ...center(g.bottle)); run(0.5); shot('61_champ_corkhold'); run(0.4); G.input('up', 0, 0); console.log('phase', T.s.phase, 'n', T.s.n);
 for (let i = 0; i < T.s.n; i++) { G.input('down', ...center(g.tongs)); G.input('up', 0, 0); run(0.1); } run(0.3); shot('62_champ_ice'); console.log('phase', T.s.phase);
-for (let i = 0; i < T.s.n; i++) { G.input('down', ...center(g.bottle)); run(1.45); if (i === 0) shot('63_champ_pour'); G.input('up', 0, 0); run(0.05); }
+for (let i = 0; i < T.s.n; i++) { G.input('down', ...center(g.bottle)); run(0.97); if (i === 0) shot('63_champ_pour'); G.input('up', 0, 0); run(0.05); }
 console.log('champ', st.flash && st.flash.grade, st.flash && st.flash.note);
 // 6a) シャンパン：氷2こ（減点）と3こ目（失敗）
 clear(); T = force('champ', 3); st.sel = T.id; g = K.defs.champ.geo(bx);
@@ -98,7 +98,7 @@ G.input('down', ...center(g.bottle)); run(0.9); G.input('up', 0, 0);
   G.input('down', ...gp(0)); G.input('up', 0, 0); G.input('down', ...gp(0)); G.input('up', 0, 0); run(0.1);
   for (let i = 1; i < T.s.n; i++) { G.input('down', ...gp(i)); G.input('up', 0, 0); }
   run(0.4); shot('62b_champ_ice2'); console.log('ice2 iceN', T.s.iceN.join(','), 'phase', T.s.phase);
-  for (let i = 0; i < T.s.n; i++) { G.input('down', ...center(g.bottle)); run(1.45); G.input('up', 0, 0); run(0.05); }
+  for (let i = 0; i < T.s.n; i++) { G.input('down', ...center(g.bottle)); run(0.97); G.input('up', 0, 0); run(0.05); }
   console.log('champ ice2', st.flash.grade, st.flash.gain, st.flash.lines.join(' / '));
   clear(); T = force('champ', 3); st.sel = T.id; G.input('down', ...center(g.bottle)); run(0.9); G.input('up', 0, 0);
   for (let k = 0; k < 3; k++) { G.input('down', ...gp(1)); G.input('up', 0, 0); }
@@ -108,7 +108,7 @@ G.input('down', ...center(g.bottle)); run(0.9); G.input('up', 0, 0);
 clear(); T = force('brandy', 3); st.sel = T.id; g = K.defs.brandy.geo(bx); shot('65_brandy_cork');
 G.input('down', ...center(g.bottle)); run(0.9); G.input('up', 0, 0);
 for (let i = 0; i < T.s.n; i++) { G.input('down', ...center(g.tongs)); G.input('up', 0, 0); run(0.1); } run(0.3);
-for (let i = 0; i < T.s.n; i++) { G.input('down', ...center(g.bottle)); run(1.45); if (i === 0) shot('66_brandy_pour'); G.input('up', 0, 0); run(0.05); }
+for (let i = 0; i < T.s.n; i++) { G.input('down', ...center(g.bottle)); run(0.97); if (i === 0) shot('66_brandy_pour'); G.input('up', 0, 0); run(0.05); }
 console.log('brandy', st.flash && st.flash.grade, st.flash && st.flash.gain);
 // 6c) カードあわせ・ハイロー
 let okCounts = [];
@@ -233,7 +233,7 @@ G.toTitle(); const st2 = G.state(); st2.dogs = []; st2.dogT = 0; for (let i = 0;
   moves.sort((a, b) => a - b); console.log('mahjong simple-strategy moves median', moves[150], 'p90', moves[270]); }
 // お絵描きオムライス（なぞった線の長さがたまったら成功）とお通し（フード）3人ぶん
 { G.start('easy'); while (st.mode !== 'play') G.step(1 / 60); st.spawnT = 999; clear(); st.queue = []; const sc0 = st.score;
-  const T = force('omurice', 2); st.sel = T.id; run(0.1); const gg = K.defs.omurice.geo(box()), P = gg.plate;
+  const T = force('omurice', 2); st.sel = T.id; const lf0 = T.life; run(5.3); console.log('omurice heat done', T.s.heat === 0, 'life kept', Math.abs(T.life - lf0) < 0.4); const gg = K.defs.omurice.geo(box()), P = gg.plate;
   G.input('down', P.cx - 60, P.cy - 20); for (let i = 0; i < 12; i++) { G.input('move', P.cx - 60 + i * 10, P.cy - 20 + (i % 2) * 25); G.step(1 / 60); }
   G.input('up', 0, 0); run(0.05); shot('91_omurice_mid'); console.log('omurice len', Math.round(T.s.len), 'need', 560, 'done', !!T.done);
   G.input('down', P.cx - 70, P.cy); for (let i = 0; i < 70; i++) { G.input('move', P.cx - 70 + (i % 14) * 10, P.cy - 30 + Math.floor(i / 14) * 12 + (i % 2) * 6); G.step(1 / 60); }

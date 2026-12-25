@@ -19,6 +19,11 @@
     lemon: function (x) { glass(x, '#f6ea8a'); ell(x, 10.5, 3, 2.6, 2.6, '#ffe23a'); ell(x, 10.5, 3, 1.4, 1.4, '#fff6b0'); },
     midori: function (x) { glass(x, '#8cc04a'); rect(x, 9, 1, 1, 5, '#e0607a'); },
     oolong: function (x) { glass(x, '#b0602a'); rect(x, 9, 1, 1, 5, '#e0607a'); },
+    crane: function (x) {   // クレーンゲームの筐体
+      rect(x, 1, 1, 12, 12, '#ff7ab8'); rect(x, 2.5, 2.5, 9, 7.5, '#bfe4ff'); rect(x, 2.5, 3, 9, 1, '#e8ecf4');
+      rect(x, 6.5, 3.5, 1, 2.5, '#5a5a6a'); rect(x, 5, 6, 4, 1, '#5a5a6a'); rect(x, 5, 6, 1, 2, '#5a5a6a'); rect(x, 8, 6, 1, 2, '#5a5a6a');
+      ell(x, 5, 9, 1.6, 1.2, '#f3e39a'); ell(x, 9.5, 9.2, 1.5, 1.1, '#7cc25a'); rect(x, 2, 11, 10, 1.5, '#ffd040');
+    },
     otoshi: function (x) {
       ell(x, 7, 10, 6, 2.6, '#f2f0ea'); ell(x, 7, 9.4, 4.4, 1.6, '#d8d4cc');
       ell(x, 5, 8, 1.6, 1.3, '#d8963a'); ell(x, 8, 7.5, 1.6, 1.3, '#c87a2a'); ell(x, 7, 6.2, 1.5, 1.2, '#e8b05a'); ell(x, 9.5, 8.4, 1.4, 1.2, '#a8602a');

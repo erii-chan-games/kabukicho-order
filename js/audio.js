@@ -584,6 +584,9 @@
       case 'clink': // グラスのチン
         osc('sine', t, 100, 0.15, 0.07, sfxGain, { rel: 0.4 }); osc('sine', t, 107, 0.1, 0.04, sfxGain, { rel: 0.3 });
         break;
+      case 'chin': // 電子レンジのチン！
+        osc('sine', t, 98, 0.5, 0.08, sfxGain, { rel: 0.7 }); osc('sine', t, 105, 0.35, 0.04, sfxGain, { rel: 0.5 }); osc('sine', t + 0.01, 110, 0.2, 0.02, sfxGain, { rel: 0.3 });
+        break;
       case 'spoon': nz(t, 0.08, 0.12, 'bandpass', 3000, sfxGain); pluck(t + 0.04, 76, 0.05, sfxGain); break;
       case 'pop': // ポン！
         sweep('sine', 900, 160, t, 0.12, 0.22); nz(t, 0.25, 0.14, 'highpass', 3000, sfxGain);
