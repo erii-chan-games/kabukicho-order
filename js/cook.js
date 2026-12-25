@@ -796,7 +796,7 @@
       var tongs = { x: bucket.x - 4, y: M.y + 6, w: bucket.w + 8, h: M.h - 8 };
       return { a: a, M: M, bottle: bottle, bucket: bucket, tongs: tongs };
     },
-    stream: '#a02848', party: true,
+    stream: TD.T.ui === 'dreamy' ? '#f6c4d2' : '#a02848', party: true,   // どりちゅみは淡いピンクのロゼ
     liquidTop: function (G, f) { var bh = G.h * 0.62; return G.bot - G.h + bh - Math.min(1, f) * bh; },
     spout: function (b) { return { x: b.x + b.w / 2 + 6, y: b.y + 14 }; },
     drawCork: function (x, cx, cy) { rr(x, cx, cy, 12, 12, 3, '#f2c8d6', INK, 1.5); },
@@ -808,8 +808,9 @@
         x.save(); x.beginPath(); x.moveTo(G.cx - 9, top); x.lineTo(G.cx + 9, top); x.lineTo(G.cx + 6, top + bh); x.lineTo(G.cx - 6, top + bh); x.closePath(); x.clip();
         x.fillStyle = 'rgba(230,246,255,0.3)'; x.fillRect(G.cx - 10, top, 20, bh);
         var lv = Math.min(1, s.fills[i]) * bh;
-        x.fillStyle = '#8a1a3a'; x.fillRect(G.cx - 10, top + bh - lv, 20, lv);
-        if (lv > 3) { x.fillStyle = '#e8a0b8'; x.fillRect(G.cx - 10, top + bh - lv, 20, 1.5); for (var bb = 0; bb < 3; bb++) ellp(x, G.cx - 3 + bb * 3, top + bh - ((t * 20 + bb * 7) % Math.max(1, lv)), 0.8, 0.8, '#f0b8c8'); }
+        var RZ = TD.T.ui === 'dreamy' ? ['#f6c4d2', '#ffffff', '#e27a9c'] : ['#8a1a3a', '#e8a0b8', '#f0b8c8'];   // 液・水面の線・あわ（どりちゅみは淡いピンク）
+        x.fillStyle = RZ[0]; x.fillRect(G.cx - 10, top + bh - lv, 20, lv);
+        if (lv > 3) { x.fillStyle = RZ[1]; x.fillRect(G.cx - 10, top + bh - lv, 20, 1.5); for (var bb = 0; bb < 3; bb++) ellp(x, G.cx - 3 + bb * 3, top + bh - ((t * 20 + bb * 7) % Math.max(1, lv)), 0.8, 0.8, RZ[2]); }
         var nIce = s.iceN[i] - s.iceFly.filter(function (f) { return f.i === i; }).length;
         for (var ic = 0; ic < nIce; ic++) rr(x, G.cx - 4 + (ic ? 1 : 0), top + bh - 10 - ic * 8, 8, 8, 2, 'rgba(255,255,255,0.75)', '#8ab8d8', 1);
         x.restore();
