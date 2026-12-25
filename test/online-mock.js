@@ -17,7 +17,7 @@ function notify() { listeners.forEach(fire); }
 function fire(L) {
   if (L.dead) return;
   const v = get(L.path);
-  if (L.kind === 'value') { const j = JSON.stringify(v); if (j !== L.last) { L.last = j; L.cb(snap(v)); } }
+  if (L.kind === 'value') { const j = JSON.stringify(v) || 'null'; if (j !== L.last) { L.last = j; L.cb(snap(v)); } }   // 本物と同じく、空でも最初に1回は呼ぶ
   else { const o = v || {}; Object.keys(o).sort().forEach((k) => { if (!L.seen.has(k)) { L.seen.add(k); L.cb(snap(o[k], k)); } }); }
 }
 let pushN = 0;

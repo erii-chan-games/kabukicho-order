@@ -13,11 +13,12 @@ const firebaseConfig = {
   appId: '1:334651187004:web:448a414704235e84fc0839'
 };
 const SYNC_MS = 400;   // 自分のようすを書く間かく
-// 3〜6人まで遊べる試し版：アドレスに ?multi があるときだけ。部屋も2人版とは別（同じあいことばでも2人版の部屋とはまざらない）
-const MULTI = /(^|[?&])multi(=|&|$)/.test(location.search.slice(1));
+// 2〜6人で遊べる（2026-12-25から普段のアドレスもこれ。?multi・?online つきのアドレスも同じ部屋に入る）
+const MULTI = true;
 const MAX = MULTI ? 6 : 2;
 const LABELS = ['A', 'B', 'C', 'D', 'E'];
 const OLD4 = 'lilly-roserium-4:';   // 4人までだった前の試し版の部屋（まざらないように6人版は別の部屋）
+const OLD2 = 'lilly-roserium:';     // 2人までだった前の版の部屋
 let parts = null, gone = new Set(), freshJoin = false, oldMsg = '';   // parts：いまの試合に出ている人（自分もふくむ）、gone：試合のとちゅうで抜けた人
 let fb = null, me = null, room = null, offs = [], offset = 0;
 let joining = false, joinGen = 0;   // 「入る」の二度押しで監視が2つ付かないように
@@ -44,16 +45,21 @@ async function roomHash(prefix, word) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(prefix + word.trim()));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-// 前の4人版のページを開いたままの人が、同じあいことばで待っていないか一度だけ見る（いれば「読み込み直してもらって」と出す）
+// 前の版（2人まで・4人まで）のページを開いたままの人が、同じあいことばで待っていないか一度だけ見る（いれば「読み込み直してもらって」と出す）
 async function peekOld4(word, gen) {
-  try {
-    const h = await roomHash(OLD4, word); if (gen !== joinGen) return;
-    const off = fb.D.onValue(fb.D.ref(fb.db, `rooms/${h}/players`), (snap) => {
-      try { off(); } catch (e) {}
-      const n = Object.keys(snap.val() || {}).length;
-      if (n && gen === joinGen) { oldMsg = '前の版（4人まで）の画面のまま待っている人が' + n + '人います。その人にページを読み込み直してもらってください'; log(oldMsg); }
-    }, () => {});
-  } catch (e) {}
+  let total = 0;
+  for (const pre of [OLD2, OLD4]) {
+    try {
+      const h = await roomHash(pre, word); if (gen !== joinGen) return;
+      const n = await new Promise((res) => {
+        let done = false;
+        const off = fb.D.onValue(fb.D.ref(fb.db, `rooms/${h}/players`), (snap) => { if (done) return; done = true; try { off(); } catch (e) {} res(Object.keys(snap.val() || {}).length); }, () => { if (!done) { done = true; res(0); } });
+        setTimeout(() => { if (!done) { done = true; try { off(); } catch (e) {} res(0); } }, 4000);   // 返事がなければ0人あつかい
+      });
+      total += n;
+    } catch (e) {}
+  }
+  if (total && gen === joinGen) { oldMsg = '前の版の画面のまま待っている人が' + total + '人います。その人にページを読み込み直してもらってください'; log(oldMsg); }
 }
 async function roomName(word) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode((MULTI ? 'lilly-roserium-6:' : 'lilly-roserium:') + word.trim()));
@@ -80,7 +86,7 @@ function refreshLobbyMulti() {
   const order = ids.slice().sort((a, b) => ((players[a].at || 0) - (players[b].at || 0)) || (a < b ? -1 : 1));
   const others = order.filter((k) => k !== me);
   host = order[0] === me;
-  if (!room) return;
+  if (!room) { $('net-start').style.display = 'none'; $('net-start').disabled = true; $('net-host').style.display = 'none'; $('net-mj').style.display = 'none'; return; }
   // 入ったばかりのときだけ：満員か、試合中なら入れない
   if (freshJoin && players[me]) {
     freshJoin = false;
@@ -167,7 +173,7 @@ function onEvent(snap) {
   }
   if (ev.from === me) return;
   if (ev.type === 'jam' && ev.m === match) {
-    if (MULTI && ev.to !== me) return;   // 3〜6人：あて先が自分のときだけ受けとる（ほかの人あての妨害は見送る）
+    if (MULTI && (ev.to ? ev.to !== me : !(parts && parts.length <= 2))) return;   // 3〜6人：あて先が自分のときだけ受けとる（2人だけの試合なら、あて先のない妨害も受けとる）
     const g = G(); if (g && g.netJam) g.netJam(ev.menu); return;
   }
 }
@@ -223,13 +229,6 @@ async function join() {
     offs.push(D.onChildAdded(R('events'), onEvent, (e) => log('合図を読めませんでした：' + why(e))));
   } catch (e) { if (gen === joinGen) status('つなげませんでした：' + why(e)); }
   finally { if (gen === joinGen) joining = false; }
-}
-// 試し版の目じるし：タイトルのいちばん上と入口のボタンに「6人まで」を出す
-if (MULTI) {
-  const box = document.querySelector('#title .box');
-  if (box) { const b = document.createElement('div'); b.className = 'multi-badge'; b.textContent = '6人対戦の試し版（あいことば対戦は2〜6人）'; box.insertBefore(b, box.firstChild); }
-  const bt = $('btn-net'); if (bt) bt.innerHTML = 'あいことば対戦（6人まで）<span class="sub2">2〜6人で同じあいことばを入れて対戦</span>';
-  const h = document.querySelector('#net .net-help'); if (h) h.textContent = '2〜6台で同じあいことばを入れると、同じ部屋で対戦できます。';
 }
 // game.js から呼ばれるところ
 function hook() {

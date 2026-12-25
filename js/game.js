@@ -609,7 +609,7 @@
       if (!act.length) return;
       var to = pickTarget(act);
       if (G.net && G.net.send) G.net.send({ type: 'jam', menu: menu, to: to.id });
-      rivalPop('ライバル店' + to.label + 'に妨害！', '#ffe07a'); return;
+      rivalPop(st.peers.length === 1 ? '妨害を送った！' : 'ライバル店' + to.label + 'に妨害！', '#ffe07a'); return;
     }
     if (rv.remote) { if (G.net && G.net.send) G.net.send({ type: 'jam', menu: menu }); rivalPop('妨害を送った！', '#ffe07a'); return; }
     rivalAdd(rv, menu, true);
@@ -740,7 +740,7 @@
     var y = SHOP_Y, h = 22;
     ctx.fillStyle = 'rgba(22,12,34,0.86)'; ctx.fillRect(0, y, W, h);
     ctx.fillStyle = '#5ab0e0'; ctx.fillRect(0, y + h - 1, W, 1);
-    if (st.multi) {   // 3〜6人：上の帯は相手のスコアだけ
+    if (st.multi && st.peers.length > 1) {   // 3〜6人：上の帯は相手のスコアだけ（2人のときは今までどおりの帯）
       var n = st.peers.length, cw = (W - 8) / Math.max(1, n);
       st.peers.forEach(function (p, i) {
         var x0 = 4 + i * cw;
@@ -1216,7 +1216,7 @@
     }
     $('r-score').textContent = st.score;
     var big = !vs && st.score >= BIG_DAY;
-    if (st.M.online && st.multi) {   // 3〜6人：順位とスコア
+    if (st.M.online && st.multi && st.peers.length > 1) {   // 3〜6人：順位とスコア（2人のときは今までどおりの勝ち負け）
       var rows = [{ me: true, label: 'あなた', sc: st.score }].concat(st.peers.map(function (p) { return { label: 'ライバル店' + p.label + (p.left ? '（退出）' : ''), sc: p.sc, left: p.left }; }));
       var ranked = rows.filter(function (r) { return !r.left; }).sort(function (a, b) { return b.sc - a.sc; });
       var myRank = 1 + ranked.filter(function (r) { return r.sc > st.score; }).length;
@@ -1307,11 +1307,15 @@
   G.netPeers = function (map) {
     if (!st.multi || !st.rv) return;
     st.peers.forEach(function (p) { var q = map[p.id]; if (q) { p.sc = +q.sc || 0; p.pn = +q.pn || 0; p.pa = +q.pa || 0; p.jm = +q.jm || 0; } });
+    if (st.peers.length === 1) {   // 相手が1人だけ：今までの2人対戦と同じく、上の帯に相手の注文も出す
+      var q1 = map[st.peers[0].id];
+      if (q1) { st.rv.party = +q1.pa || 0; st.rv.orders = (q1.od || []).filter(function (o) { return o && K.defs[o[0]]; }).map(function (o, i) { return { id: i, menu: o[0], jam: !!o[1], life: +o[2] || 0, max: 1 }; }); }
+    }
     var act = st.peers.filter(function (p) { return !p.left; }), all = act.length ? act : st.peers;
     st.rv.score = Math.max.apply(null, all.map(function (p) { return p.sc; }));   // 負けているか＝いちばん点の高い相手より下か（運の補正に使う。画面には出さない）
     st.rv.partyN = Math.min.apply(null, all.map(function (p) { return p.pn; }));
     st.rv.partyMax = Math.max.apply(null, all.map(function (p) { return p.pn; }));
-    st.rv.stats.jam = 0;
+    st.rv.stats.jam = st.peers.length === 1 ? st.peers[0].jm : 0;
   };
   G.netTestSendJam = function (menu) { sendJam(menu); };   // テスト用
   // 3〜6人：だれか1人が抜けた。のこりが自分だけになったら終わり

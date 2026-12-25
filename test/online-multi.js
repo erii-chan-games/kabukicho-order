@@ -19,7 +19,7 @@ const jams = (X) => X.st.queue.concat(X.st.tasks).filter((t) => /^(jamdog|jamdis
   put('rooms/' + old + '/players/olduid', { on: true, at: now });
   // 6人が同じ部屋、7人目は満員
   for (const X of [A, B, C, D, I, J]) await join(X, 'リリロゼ');
-  ok('前の4人版で待っている人を知らせる', /読み込み直して/.test(A.els['net-log'].textContent) && /読み込み直して/.test(J.els['net-log'].textContent), A.els['net-log'].textContent);
+  ok('前の4人版で待っている人を知らせる', /読み込み直して/.test(A.els['net-log'].textContent) && /読み込み直して/.test(J.els['net-log'].textContent), 'A:' + A.els['net-log'].textContent + ' J:' + J.els['net-log'].textContent);
   ok('6人：全員つながった', [A, B, C, D, I, J].every((X) => X.els['net-status'].textContent === 'つながった！'), A.els['net-peer'].textContent);
   ok('ホストだけ「はじめる」', !A.els['net-start'].disabled && [B, C, D, I, J].every((X) => X.els['net-start'].style.display === 'none'));
   await join(E, 'リリロゼ');
@@ -27,7 +27,9 @@ const jams = (X) => X.st.queue.concat(X.st.tasks).filter((t) => /^(jamdog|jamdis
   ok('7人目は部屋に残らない', Object.keys(Object.values(store.rooms).find((r) => r.players && r.players.auid).players).length === 6);
   ok('前の4人版の部屋とはまざらない', Object.keys(store.rooms[old].players).length === 1);
   // 別のあいことばの部屋（F,H）が同時に動いてもまざらない
+  put('rooms/' + require('crypto').createHash('sha256').update('lilly-roserium:べつの部屋').digest('hex') + '/players/old2uid', { on: true, at: now });   // 前の2人版のページのまま待っている人
   await join(F, 'べつの部屋'); await join(H, 'べつの部屋');
+  ok('前の2人版で待っている人も知らせる', /読み込み直して/.test(F.els['net-log'].textContent), F.els['net-log'].textContent);
   ok('別の部屋は2人で別に動く', F.els['net-peer'].textContent.indexOf('2人') >= 0 && A.els['net-peer'].textContent.indexOf('6人') >= 0, F.els['net-peer'].textContent + ' / ' + A.els['net-peer'].textContent);
   // 4人の試合
   A.els['net-start'].fire('click'); await wait(10); await play([A, B, C, D, I, J], 3.5);

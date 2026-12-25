@@ -25,7 +25,7 @@ function alive() { return listeners.filter((L) => !L.dead && L.kind === 'child')
 (async () => {
   const P = makePage('a', 11), Q = makePage('b', 23);
   // 1) ふつうに1戦
-  await open(P); await open(Q); ok('はじめて開いた部屋の画面はまっさら', fresh(P) && fresh(Q));
+  await open(P); await open(Q); ok('はじめて開いた部屋の画面はまっさら', fresh(P) && fresh(Q), JSON.stringify(ui(P)));
   await join(P, 'えりいちゃん'); await join(Q, 'えりいちゃん');
   ok('つながった表示', ui(P).status === 'つながった！' && ui(Q).status === 'つながった！');
   await startMatch(P, [P, Q]); ok('試合が始まる', P.st.mode === 'play' && Q.st.mode === 'play');
@@ -44,7 +44,7 @@ function alive() { return listeners.filter((L) => !L.dead && L.kind === 'child')
   await finish([P, Q]);
   // 4) 片方だけ「もういちど」、もう片方はトップへ
   P.els.again.fire('click'); await wait(4); Q.els['to-title'].fire('click'); await wait(8);
-  ok('もういちどのA：相手を待っている表示', ui(P).status.indexOf('相手を待っています') >= 0 && !ui(P).start, ui(P).status + ' / ' + ui(P).log);
+  ok('もういちどのA：相手を待っている表示', /を待っています/.test(ui(P).status) && !ui(P).start, ui(P).status + ' / ' + ui(P).log);
   await open(Q); ok('トップへ戻ったB：まっさら', fresh(Q), JSON.stringify(ui(Q)));
   // 5) Bが同じあいことばで入り直す → Aの「相手が退出しました」は消える → 3戦目
   await join(Q, 'べつのことば');
@@ -61,7 +61,7 @@ function alive() { return listeners.filter((L) => !L.dead && L.kind === 'child')
   P.els.quit.fire('click'); await wait(8); await play([Q], 2);
   ok('ホストが途中で抜ける：Bは結果画面', Q.st.mode === 'end' && Q.st.oppLeft === true);
   Q.els.again.fire('click'); await wait(4);
-  ok('Bの「もういちど」：ひとりで待つ表示、はじめるは出ない', ui(Q).status.indexOf('相手を待っています') >= 0 && !ui(Q).start, JSON.stringify(ui(Q)));
+  ok('Bの「もういちど」：ひとりで待つ表示、はじめるは出ない', /を待っています/.test(ui(Q).status) && !ui(Q).start, JSON.stringify(ui(Q)));
   Q.els['net-back'].fire('click'); await wait(6); await open(Q); ok('部屋の画面の「もどる」：まっさら', fresh(Q), JSON.stringify(ui(Q)));
   await open(P); ok('抜けたA：まっさら', fresh(P));
   // 8) つないでいる途中で「もどる」
@@ -105,7 +105,7 @@ function alive() { return listeners.filter((L) => !L.dead && L.kind === 'child')
   ok('確定直後のEnter（Safariの229）：入らない', ui(P).status === 'まだ入っていません', ui(P).status);
   now += 1000; await new Promise((r) => setTimeout(r, 120)); kd({}); await wait(10);
   const roomP = Object.keys(store.rooms || {}).find((r) => store.rooms[r].players && store.rooms[r].players.auid);
-  const want = require('crypto').createHash('sha256').update('lilly-roserium:ぱぴ').digest('hex');
+  const want = require('crypto').createHash('sha256').update('lilly-roserium-6:ぱぴ').digest('hex');
   ok('確定後のEnter：入る・表示は「ぱぴ」のまま・部屋も「ぱぴ」', ui(P).status.indexOf('入りました') >= 0 && w.value === 'ぱぴ' && roomP === want, w.value + ' ' + (roomP === want));
   console.log(bad ? 'NG ' + bad : 'all OK', '| denied writes', denied.length ? denied.slice(0, 3) : 'none');
 })().catch((e) => { console.error(e); process.exit(1); });
