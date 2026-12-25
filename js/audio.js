@@ -1,4 +1,4 @@
-// audio.js : 効果音と、BGM4曲と天和のジングル（どれもこのゲームのためのオリジナル曲・WebAudioでその場で鳴らす。平日は1〜3曲目、華金は2〜4曲目から毎回ランダム）
+// audio.js : 効果音と、BGM4曲とタイトル画面の曲1曲と天和のジングル（どれもこのゲームのためのオリジナル曲・WebAudioでその場で鳴らす。平日は1〜3曲目、華金は2〜4曲目から毎回ランダム）
 (function () {
   'use strict';
   var TD = window.TD;
@@ -11,7 +11,8 @@
     if (ac) return ac;
     var C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
-    ac = new C();
+    ac = TD.__ac || new C();   // 入口の扉をタップしたときに作っておいたものがあれば、それを使う（自動再生の制限のため）
+    TD.__ac = null;
     master = ac.createGain(); master.gain.value = muted ? 0 : 0.85; master.connect(ac.destination);
     sfxGain = ac.createGain(); sfxGain.gain.value = 0.6; sfxGain.connect(master);
     bgmGain = ac.createGain(); bgmGain.gain.value = 0.0001; bgmGain.connect(master);
@@ -441,13 +442,87 @@
     { name: 'ドリーム・アンセム', base: 200, max: 224, play: dbar4, bars: 24 }   // 華金だけ
   ];
 
+  // ---- タイトル画面の曲（お店ごとに1曲。ゲーム中より小さめの音で、長く流れても疲れないループ） ----
+  // リリロゼ「開店前の書架」：ヘ長調・BPM96・スイング。エレピふうのピアノとウッドベース、ブラシ。16小節
+  var LO = null, lNode = null;
+  function lOut(v) { if (!lNode) { lNode = ac.createGain(); lNode.connect(bgmGain); } lNode.gain.value = v; LO = lNode; }
+  function epiano(t, n, dur, vol) {
+    osc('sine', t, n, dur, vol, LO, { at: 0.006, rel: 0.35, sus: 0.55 });
+    osc('sine', t, n + 12, Math.min(dur, 0.18), vol * 0.28, LO, { at: 0.003, rel: 0.25, sus: 0.4 });
+    osc('triangle', t, n, Math.min(dur, 0.3), vol * 0.35, LO, { at: 0.004, rel: 0.2, sus: 0.5, lp: 2400 });
+  }
+  function upright(t, n, dur, vol) {
+    osc('triangle', t, n, dur, vol, LO, { at: 0.006, rel: 0.12, sus: 0.45, lp: 700 });
+    osc('sine', t, n + 12, 0.05, vol * 0.25, LO, { at: 0.002, rel: 0.06, sus: 0.3 });   // 弦をはじく音
+  }
+  function brush(t, vol) { nz(t, 0.16, vol, 'bandpass', 3200, LO); }
+  var T1_CH = { F: [57, 60, 64, 67], Dm: [53, 57, 60, 64], Gm: [53, 57, 58, 62], C7: [52, 57, 58, 62], Am: [55, 60, 64, 67], D7: [54, 57, 60, 64], F7: [57, 60, 63, 67], Bb: [57, 62, 65, 69], Bbm: [55, 58, 61, 65] };
+  var T1_RT = { F: 41, Dm: 38, Gm: 43, C7: 36, Am: 45, D7: 38, F7: 41, Bb: 46, Bbm: 46 };
+  var T1_PR = [['F'], ['Dm'], ['Gm'], ['C7'], ['Am'], ['D7'], ['Gm'], ['C7'], ['F'], ['F7'], ['Bb'], ['Bbm'], ['Am'], ['D7'], ['Gm', 'C7'], ['F', 'C7']];
+  var T1_MEL = [
+    [69, 3, 72, 1, 76, 2, 74, 2], [72, 3, 69, 1, 65, 4], [70, 2, 74, 2, 77, 2, 76, 1, 74, 1], [72, 4, 0, 2, 67, 1, 69, 1],
+    [72, 3, 76, 1, 79, 2, 76, 2], [78, 3, 74, 1, 72, 2, 69, 2], [70, 2, 72, 1, 74, 1, 77, 2, 74, 2], [76, 6, 0, 2],
+    [81, 3, 79, 1, 76, 2, 72, 2], [75, 3, 72, 1, 69, 2, 67, 2], [74, 2, 77, 2, 81, 3, 79, 1], [77, 4, 73, 2, 70, 2],
+    [72, 3, 76, 1, 79, 2, 77, 1, 76, 1], [78, 2, 81, 2, 78, 2, 74, 2], [74, 2, 70, 2, 76, 2, 72, 2], [77, 4, 0, 2, 72, 1, 74, 1]
+  ];
+  function tbar1(bar, t0, loop) {
+    lOut(1.2);
+    var e8 = bgm.e8, sw = e8 * 0.32, pr = T1_PR[bar], nx = T1_PR[(bar + 1) % 16][0];
+    // ウォーキングベース（4分）：根音 → 3度か5度 → 5度 → 次の根音へ半音で寄る
+    var r1 = T1_RT[pr[0]], r2 = T1_RT[pr[pr.length - 1]], rn = T1_RT[nx], minor = /m/.test(pr[0]) && pr[0] !== 'Bbm' ? 3 : 4;
+    var walk = pr.length > 1 ? [r1, r1 + 7, r2, rn + (rn > r2 ? -1 : 1)] : [r1, r1 + minor, r1 + 7, rn + (rn > r1 + 7 ? -1 : 1)];
+    walk.forEach(function (n, q) { upright(t0 + q * 2 * e8, n, e8 * 1.7, q === 0 ? 0.2 : 0.16); });
+    // ピアノのコード（チャールストン：1拍目と2拍目のうら。ときどき4拍目のうらも）
+    pr.forEach(function (cn, i) {
+      var st = t0 + i * 4 * e8;
+      T1_CH[cn].forEach(function (n) { epiano(st, n, e8 * 0.9, 0.022); epiano(st + 3 * e8 + sw, n, e8 * 1.4, 0.018); });
+    });
+    if (pr.length === 1 && bar % 4 === 1) T1_CH[pr[0]].forEach(function (n) { epiano(t0 + 7 * e8 + sw, n, e8 * 0.8, 0.014); });
+    // ブラシ（2拍目と4拍目）とライドの刻み
+    brush(t0 + 2 * e8, 0.05); brush(t0 + 6 * e8, 0.05);
+    for (var k = 0; k < 8; k++) if (k % 2 === 0 || k === 3 || k === 7) nz(t0 + k * e8 + (k % 2 ? sw : 0), 0.05, k % 2 ? 0.012 : 0.018, 'highpass', 7000, LO);
+    // メロディ（うらの8分ははねる）。2周目はビブラフォンふうの音を1オクターブ上に重ねる
+    var tt = 0, m = T1_MEL[bar];
+    for (var i = 0; i < m.length; i += 2) {
+      var n = m[i], d = m[i + 1], at = t0 + tt * e8 + (tt % 2 === 1 ? sw : 0);
+      if (n) { epiano(at, n, d * e8 * 0.92, 0.06); if (loop % 2 === 1) osc('sine', at, n + 12, d * e8 * 0.6, 0.014, LO, { at: 0.004, rel: 0.4, sus: 0.5, vib: d >= 3 }); }
+      tt += d;
+    }
+  }
+  // どりちゅみ「ゆめのいりぐち」：変ホ長調・BPM80。オルゴールとベル、うすいパッド。16小節
+  var T2_CH = { Eb: [55, 58, 63], Cm: [55, 60, 63], Ab: [56, 60, 63], Bb: [53, 58, 62], Gm: [55, 58, 62], Fm: [56, 60, 65] };
+  var T2_RT = { Eb: 39, Cm: 36, Ab: 44, Bb: 46, Gm: 43, Fm: 41 };
+  var T2_PR = [['Eb'], ['Cm'], ['Ab'], ['Bb'], ['Eb'], ['Gm'], ['Ab'], ['Bb'], ['Cm'], ['Gm'], ['Ab'], ['Eb'], ['Fm'], ['Bb'], ['Eb'], ['Ab', 'Bb']];
+  var T2_MEL = [
+    [79, 3, 82, 1, 87, 4], [84, 3, 82, 1, 79, 4], [80, 2, 84, 2, 87, 2, 84, 2], [82, 6, 0, 2],
+    [79, 3, 82, 1, 87, 2, 89, 2], [86, 3, 82, 1, 79, 4], [84, 2, 87, 2, 92, 2, 89, 2], [87, 4, 86, 4],
+    [84, 3, 87, 1, 91, 4], [89, 2, 86, 2, 82, 4], [84, 2, 80, 2, 84, 2, 87, 2], [82, 6, 0, 2],
+    [80, 3, 84, 1, 89, 4], [86, 2, 87, 2, 89, 2, 86, 2], [87, 6, 82, 2], [84, 4, 86, 4]
+  ];
+  function tbar2(bar, t0, loop) {
+    dOut(2.6);
+    var e8 = bgm.e8, pr = T2_PR[bar];
+    pr.forEach(function (cn, i) {
+      var half = pr.length > 1, st = t0 + i * 4 * e8, ch = T2_CH[cn];
+      pad(st, ch, (half ? 4 : 8) * e8 * 0.98, 0.012);
+      osc('triangle', st, T2_RT[cn] + 12, (half ? 3.5 : 6) * e8, 0.07, DO, { at: 0.02, rel: 0.4, sus: 0.6 });   // やわらかい低い音
+      for (var k = 0; k < (half ? 4 : 8); k++) mbox(st + k * e8, ch[[0, 1, 2, 1][k % 4]] + 24 + (k >= 4 ? 0 : 0), k % 4 === 0 ? 0.026 : 0.018);   // オルゴールのぽろぽろ
+    });
+    mel(T2_MEL[bar], t0, e8, function (tt, n, d) { bell(tt, n, 0.05); mbox(tt, n - 12, 0.04); if (d >= 4) bell(tt + 2 * e8, n, 0.022); });
+    if (loop % 2 === 1 && bar % 2 === 1) bell(t0 + 7 * e8, T2_CH[pr[pr.length - 1]][2] + 36, 0.012);   // 2周目は高いところで小さな鈴
+  }
+  var TITLE_LILLY = { name: '開店前の書架', base: 96, max: 96, play: tbar1, title: true };
+  var TITLE_DREAMY = { name: 'ゆめのいりぐち', base: 80, max: 80, play: tbar2, title: true };
+  DREAMY_TRACKS.push(TITLE_DREAMY);
+
   // ---- 曲えらび（モードごとに使う曲の中から毎回ランダム） ----
   // base は曲本来のテンポ。モードやラスト20秒の「いそぎ」は、1曲目のテンポにあわせた倍率でみんなに効く
   var TRACKS = TD.T && TD.T.ui === 'dreamy' ? DREAMY_TRACKS : [
     { name: 'リリロゼ・オーダー', base: 136, max: 170, play: bar1 },
     { name: 'きらきら☆カウンター', base: 172, max: 200, play: bar2 },
     { name: 'ローズ・オーバードライブ', base: 192, max: 216, play: bar3 },
-    { name: '書架のトッカータ', base: 200, max: 224, play: bar4, bars: 24 }   // 華金だけ
+    { name: '書架のトッカータ', base: 200, max: 224, play: bar4, bars: 24 },   // 華金だけ
+    TITLE_LILLY   // 5曲目：タイトル画面
   ];
   var BASE_BPM = 136;
   var bgm = { on: false, timer: null, next: 0, step: 0, loop: 0, track: 0, factor: 1, e8: 60 / BASE_BPM / 2 };
@@ -465,7 +540,7 @@
     }
   }
   // pool：このモードで使う曲の番号（なければ平日の3曲）
-  A.bgmStart = function (fromTop, pool) {
+  A.bgmStart = function (fromTop, pool, vol) {
     var c = A.ctx(); if (!c) return;
     if (bgm.on && !fromTop) return;
     if (bgm.on) { clearInterval(bgm.timer); }
@@ -474,7 +549,7 @@
     setE8();
     bgm.on = true; bgm.next = c.currentTime + 0.12; bgm.step = 0; bgm.loop = 0;
     bgmGain.gain.cancelScheduledValues(c.currentTime);
-    bgmGain.gain.setTargetAtTime(0.8, c.currentTime, 0.2);
+    bgmGain.gain.setTargetAtTime(vol || 0.8, c.currentTime, 0.2);
     pump();
     bgm.timer = setInterval(pump, 100);
   };
@@ -484,6 +559,14 @@
     bgmGain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.15);
   };
   A.bgmOn = function () { return bgm.on; };
+  // タイトル画面の曲（お店ごとに1曲）。音を消しているとき・まだ画面に触れていないとき（自動再生の制限）は鳴らさない
+  var TITLE_IDX = TRACKS.length - 1, TITLE_VOL = 0.5;
+  A.titleOn = function () { return bgm.on && bgm.track === TITLE_IDX; };
+  A.titleStart = function () {
+    if (muted || !ac || A.testing || A.titleOn()) return;
+    A.bgmTempo(BASE_BPM); A.bgmStart(true, [TITLE_IDX], TITLE_VOL);
+  };
+  A.titleTrack = function () { return TITLE_IDX; };
   // 1曲目のテンポで指定（ほかの曲は同じ倍率でかわる）
   A.bgmTempo = function (bpm) { bgm.factor = bpm / BASE_BPM; setE8(); };
   A.bgmName = function () { return TRACKS[bgm.track].name; };

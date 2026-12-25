@@ -169,6 +169,7 @@
     hide('result'); hide('hud'); show('title'); if (TD.Rank) TD.Rank.hideReg();
     refreshBest();
     A.bgmTempo(CFG.modes.easy.bpm);
+    A.titleStart();   // タイトル画面の曲（一度でも画面に触れていれば）
   };
 
   // ================= お客さん =================
@@ -1496,12 +1497,17 @@
     $('again').addEventListener('click', function () { A.unlock(); if (st.M && st.M.online) { if (G.net && G.net.again) { hide('result'); hide('hud'); G.net.again(); } return; } G.start(st.modeKey); });
     $('to-title').addEventListener('click', function () { G.toTitle(); });
     $('quit').addEventListener('click', function () { A.bgmStop(); G.toTitle(); });
+    if ($('btn-enter')) $('btn-enter').addEventListener('click', function () { A.bgmStop(); setTimeout(function () { window.location.href = window.location.pathname; }, 200); });   // お店を選ぶ：入口にもどる（曲は止める）
     $('mute').addEventListener('click', function () {
       A.unlock(); A.setMute(!A.muted()); setMuteIcon();
       if (!A.muted() && st.mode !== 'title') A.bgmStart(false, st.M.music);
+      if (!A.muted() && st.mode === 'title') A.titleStart();
       if (A.muted()) { A.bgmStop(); A.pour(false); }
     });
     setMuteIcon();
+    // タイトル画面の曲：ブラウザの自動再生の制限があるので、画面のどこかに最初に触れたときから流す
+    function titleTouch() { if (st.mode === 'title' && !A.muted() && !A.testing) { A.unlock(); A.titleStart(); } }
+    document.addEventListener('pointerdown', titleTouch, true); document.addEventListener('keydown', titleTouch, true);
     document.addEventListener('visibilitychange', function () {
       st.paused = document.hidden && !(st.M && st.M.online && st.mode !== 'title');
       if (document.hidden) endHold();

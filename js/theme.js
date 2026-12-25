@@ -47,6 +47,8 @@
   function pick() {
     var id = 'lilly', sq = (window.location && window.location.search) || '', q = /[?&]theme=(\w+)/.exec(sq);
     if (q && THEMES[q[1]]) return THEMES[q[1]];   // 下見用（準備中のお店も見られる）
+    if (window.TD_ENTER && THEMES[window.TD_ENTER]) return THEMES[window.TD_ENTER];   // 入口の扉で選んだお店（普段のアドレス）
+    if (/[?&]lilly\b/.test(sq)) return THEMES.lilly;   // ?lilly：リリロゼに直接
     // ?dreamy で来た人は最初からどりちゅみ。選んだお店は普段のアドレスとは別に保存して、おたがいに上書きしない
     if (/[?&]dreamy\b/.test(sq)) { KEY = 'eto_theme_d'; id = 'haruna'; }
     try { id = window.localStorage.getItem(KEY) || id; } catch (e) {}
@@ -70,7 +72,14 @@
       if (!img) return;
       c.width = img.width; c.height = img.height; c.title = t.label;
       var x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0);
-      c.addEventListener('click', function () { if (TD.setTheme(k)) window.location.reload(); });
+      c.addEventListener('click', function () {
+        var sq = (window.location && window.location.search) || '', go;
+        if (/[?&]lilly\b/.test(sq) && k === 'haruna') go = function () { window.location.href = window.location.pathname + sq.replace(/([?&])lilly\b/, '$1dreamy'); };   // ?lilly からは ?dreamy へ
+        else if (window.TD_ENTER) { TD.setTheme(k); go = function () { try { window.sessionStorage.setItem('eto_enter', k); } catch (e) {} window.location.reload(); }; }   // 入口から来たとき：読み直しても入口を出さずにそのお店へ
+        else if (TD.setTheme(k)) go = function () { window.location.reload(); };
+        if (!go) return;
+        if (TD.A && TD.A.bgmOn()) { TD.A.bgmStop(); setTimeout(go, 300); } else go();   // 曲を短くフェードしてから切りかえ（読み直したあとは、次に触れたときにそのお店の曲）
+      });   // 曲を短くフェードしてから切りかえ（読み直したあとは、次に触れたときにそのお店の曲）
       if (k === 'lilly') box.insertBefore(c, cur); else box.appendChild(c);
     });
   };

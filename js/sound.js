@@ -1,9 +1,9 @@
-// sound.js : タイトルの「サウンドテスト」。4曲をそれぞれのもとのテンポで聞ける
+// sound.js : タイトルの「サウンドテスト」。5曲（ゲーム中の4曲とタイトル画面の曲）をそれぞれのもとのテンポで聞ける
 (function () {
   'use strict';
   var TD = window.TD, A = TD.A;
   var $ = function (id) { return document.getElementById(id); };
-  var NOTE = ['平日', '平日・華金', '平日・華金', '華金だけ'];
+  var NOTE = ['平日', '平日・華金', '平日・華金', '華金だけ', 'タイトル画面'];
   var cur = -1;
   function mark() {
     var bs = $('sound-list').children;
@@ -13,13 +13,13 @@
   }
   function playTrack(i) {
     A.unlock();
-    cur = i;
+    cur = i; A.testing = true;   // 鳴らしているあいだはタイトルの曲を止めておく
     A.bgmStop();
     A.bgmTempo(136);   // 倍率1＝どの曲ももとのテンポ
     A.bgmStart(true, [i]);
     mark();
   }
-  function stop() { A.bgmStop(); cur = -1; mark(); }
+  function stop() { A.bgmStop(); cur = -1; A.testing = false; mark(); }
   function build() {
     var box = $('sound-list'); if (!box || box.children.length) return;
     A._tracks.forEach(function (tr, i) {
@@ -36,7 +36,7 @@
     if (!$('btn-sound')) return;
     $('btn-sound').addEventListener('click', function () { build(); $('sound').style.display = 'flex'; mark(); });
     $('sound-stop').addEventListener('click', stop);
-    $('sound-back').addEventListener('click', function () { stop(); $('sound').style.display = 'none'; });
+    $('sound-back').addEventListener('click', function () { stop(); $('sound').style.display = 'none'; A.titleStart(); });   // もどったらタイトルの曲にもどす
   }
   init();
 })();

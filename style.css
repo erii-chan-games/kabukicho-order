@@ -137,3 +137,6 @@ html.th-dreamy, html.th-dreamy body { background: #121c3e; }
 .th-dreamy .rank-tab { color: #bfe4f6; border-color: #3a5a8a; }
 .th-dreamy .rank-season, .th-dreamy .rank-msg { color: #bfe4f6; }
 .th-dreamy .rank-tab.sel { color: #ffe07a; border-color: #ffe07a; background: rgba(255, 224, 122, 0.12); }
+/* お店を選ぶ入口（js/enter.js） */
+.enter { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 80; background: #120e24; transition: opacity 0.25s; }
+.enter canvas { display: block; touch-action: manipulation; cursor: pointer; }

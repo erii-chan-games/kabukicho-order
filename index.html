@@ -58,8 +58,9 @@
     </div>
     <button id="btn-net" class="diff wide" type="button">あいことば対戦（6人まで）<span class="sub2">2〜6人で同じあいことばを入れて対戦</span></button>
     <button id="reset-best" class="reset-best" type="button" style="display:none">ベストスコアを消す</button>
-    <p class="credit">BGM はオリジナル曲（4曲。平日・華金でそれぞれ3曲から毎回ランダム）です</p>
+    <p class="credit">BGM はオリジナル曲（ゲーム中の4曲。平日・華金でそれぞれ3曲から毎回ランダム。ほかにタイトル画面の曲が1曲）です</p>
     <button id="btn-sound" class="reset-best" type="button">サウンドテスト</button>
+    <button id="btn-enter" class="reset-best" type="button">お店を選ぶ</button>
     <button id="btn-rank" class="reset-best" type="button" style="display:none">ランキング</button>
   </div>
 </div>
@@ -91,28 +92,6 @@
   </div>
 </div>
 
-<script src="js/pix.js"></script>
-<script src="js/theme.js"></script>
-<script src="js/real.js"></script>
-<script src="js/usagi.js"></script>
-<script src="js/erii.js"></script>
-<script src="js/people.js"></script>
-<script src="js/icons.js"></script>
-<script src="js/shop.js"></script>
-<script src="js/shop-dreamy.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/cook.js"></script>
-<script src="js/game.js"></script>
-<script src="js/rankview.js"></script>
-<script>
-  window.TD.G.init();
-  (function () {
-    var c = document.getElementById('pic-erii'), x = c.getContext('2d'), img = window.TD.themeArt('portrait', function () { return window.TD.S.dakko('joy', 1, 0); })();
-    if (!img) { c.style.display = 'none'; return; }   // 主役の絵がまだのお店
-    c.width = img.width; c.height = img.height; x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0);
-    window.TD.buildThemePick(c);   // ほかのお店が選べるときだけ、となりに並べる
-  })();
-</script>
 <div id="net" class="panel" style="display:none;z-index:50">
   <div class="box net-box">
     <p class="vs-title">あいことば対戦</p>
@@ -153,8 +132,36 @@
     <button id="sound-back" class="reset-best" type="button">もどる</button>
   </div>
 </div>
+<div id="enter" class="enter" style="display:none"><canvas id="enter-cv"></canvas></div>
+<!-- ゲームの本体。入口でお店を選んでから（または ?lilly・?dreamy などで直接来たら）、js/enter.js がこの順に読みこむ -->
+<template id="game-scripts">
+<script src="js/pix.js"></script>
+<script src="js/theme.js"></script>
+<script src="js/real.js"></script>
+<script src="js/usagi.js"></script>
+<script src="js/erii.js"></script>
+<script src="js/people.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/shop.js"></script>
+<script src="js/shop-dreamy.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/cook.js"></script>
+<script src="js/game.js"></script>
+<script src="js/rankview.js"></script>
+<script>
+  window.TD.G.init();
+  (function () {
+    var c = document.getElementById('pic-erii'), x = c.getContext('2d'), img = window.TD.themeArt('portrait', function () { return window.TD.S.dakko('joy', 1, 0); })();
+    if (!img) { c.style.display = 'none'; return; }   // 主役の絵がまだのお店
+    c.width = img.width; c.height = img.height; x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0);
+    window.TD.buildThemePick(c);   // ほかのお店が選べるときだけ、となりに並べる
+  })();
+  if (window.TD.__entered) window.TD.A.titleStart();   // 入口の扉をタップして入ったときは、すぐタイトルの曲
+</script>
 <script src="js/sound.js"></script>
 <script type="module" src="js/net.js"></script>
 <script type="module" src="js/rank.js"></script>
+</template>
+<script defer src="js/enter.js"></script>
 </body>
 </html>
