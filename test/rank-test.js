@@ -150,11 +150,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 5));
   // 7) ランキングの画面：本物と最初の5件がまざって上から5件。自分の記録に印。伝票
   P.Rk.open(shop, 'busy'); await wait(30);
   const v = P.Rk._view;
-  ok(v.rows.length === 5 && v.rows[1].s === 4500 && v.rows[1].me && v.sel === 1, 'panel: merged top5, my row marked and opened');
+  ok(v.rows.length === 5 && v.rows[1].s === 4500 && v.rows[1].me && v.sel === -1 && P.els['rank-slip'].style.display === 'none', 'panel: merged top5, my row marked, slip closed until a row is tapped');
   ok(P.els['rank-shops'].children.length === 2, 'shop tabs on every URL (' + P.els['rank-shops'].children.length + ')');
   ok(P.els['rank-modes'].children.length === 4, '4 mode tabs');
   ok(P.els['rank-prev'].style.display === 'none', 'season 1: no previous-season button');
-  ok((P.els['rank-cv'].texts || []).indexOf('<img s') >= 0 && P.els['rank-slip'].style.display !== 'none', 'name drawn on canvas; slip shown');
+  const tapRow = (X, i) => { const cv = X.els['rank-cv'], rc = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { top: 0, width: 250 }; cv.fire('click', { clientY: (rc.top || 0) + (22 + 30 * i + 12) * ((rc.width || 250) / 250) }); };
+  tapRow(P, 1); await wait(5);
+  ok(v.sel === 1 && (P.els['rank-cv'].texts || []).indexOf('<img s') >= 0 && P.els['rank-slip'].style.display !== 'none', 'tap a row: name drawn on canvas; slip shown');
+  P.Rk.open(shop, 'busy'); tapRow(P, 2); const selWhileLoading = v.sel; await wait(30);
+  ok(selWhileLoading === 2 && v.sel === -1 && P.els['rank-slip'].style.display === 'none', 'slip opened on the loading placeholder closes when the real board arrives');
+  P.Rk.open(shop, 'easy'); await wait(30); ok(v.sel === -1 && P.els['rank-slip'].style.display === 'none', 'switching board: slip stays closed');
   // 8) つながらないとき：登録欄は出ず、ゲームはそのまま
   online = false;
   { const X = makePage('c', S); await wait(20); ok(X.els['btn-rank'].style.display === 'none', 'offline: button hidden (probe still waiting)'); }

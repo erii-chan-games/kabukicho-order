@@ -133,9 +133,9 @@ async function refresh() {
   pv.textContent = view.season < SEASON ? '今シーズン' : '前シーズン';
   $('rank-msg').textContent = '読みこみ中…';
   view.rows = R.defaults(view.season, view.shop, view.mode); drawAll();
-  try { const rows = await rowsOf(view.season, view.shop, view.mode); if (gen !== view.gen) return; view.rows = rows; $('rank-msg').textContent = '順位をタップすると伝票が見られます'; }
+  try { const rows = await rowsOf(view.season, view.shop, view.mode); if (gen !== view.gen) return; view.rows = rows; view.sel = -1; $('rank-msg').textContent = '順位をタップすると伝票が見られます'; }
   catch (e) { if (gen !== view.gen) return; $('rank-msg').textContent = 'いまは読みこめませんでした'; }
-  if (view.sel < 0) { const mi = view.rows.findIndex((r) => r.me); if (mi >= 0) view.sel = mi; }
+  // 伝票は順位をタップしたときだけ出す（自分の行は目印だけ）。読みこみ中の仮の表で開いた伝票は、本物の表に差し替えたら閉じる（上で sel=-1）
   drawAll();
 }
 function openPanel(shop, mode) {
