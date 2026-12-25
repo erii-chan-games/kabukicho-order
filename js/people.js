@@ -179,10 +179,10 @@
     rect(x, 8.5, hy + 3, 1, 1, '#c84a5a');
   }
   S.castSprites = function (i) {
-    var c = CASTS[i];
+    var c = S.CASTS[i];   // お店のテーマで入れかわる
     if (c._spr) return c._spr;
     var opt = { outline: '#2a1418', threshold: 110 };
-    function mk(o) { return TD.pix(Math.ceil(18 * PS), Math.ceil(30 * PS), function (x) { x.scale(PS, PS); drawCast(x, c, o); }, opt); }
+    function mk(o) { return TD.pix(Math.ceil(18 * PS), Math.ceil(30 * PS), function (x) { x.scale(PS, PS); (c.draw || drawCast)(x, c, o); }, opt); }
     c._spr = { walk: [mk({ step: 1 }), mk({}), mk({ step: -1 }), mk({})], idle: mk({}), joy: mk({ face: 'joy' }), blink: mk({ face: 'blink' }) };
     return c._spr;
   };

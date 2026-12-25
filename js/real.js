@@ -335,6 +335,7 @@
     out.runL = out.run.map(TD.flip); out.sitL = out.sit.map(TD.flip);
     return out;
   }
+  S.makeSmallFrames = smallFrames; S.makeDogFrames = dogFrames;   // うさぎ（usagi.js）も同じ形で作る
   S.buildReal = function () {
     S.walkShar = smallFrames(drawShar, 38, 30, SHAR_PAL, '#6d5a66', 0.8);
     S.walkCha = smallFrames(drawChacha, 32, 26, CHA_PAL, '#3d1a08', 0.8);

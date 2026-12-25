@@ -20,7 +20,7 @@
 
 <div id="title" class="panel">
   <div class="box">
-    <canvas id="pic-erii" width="47" height="53"></canvas>
+    <div id="theme-pick" class="theme-pick"><canvas id="pic-erii" width="47" height="53"></canvas></div>
     <h1>リリロゼてんてこまい</h1>
     <p class="lead">お客さんの注文を、どんどんつくって出そう！</p>
     <ul class="how">
@@ -86,19 +86,24 @@
 </div>
 
 <script src="js/pix.js"></script>
+<script src="js/theme.js"></script>
 <script src="js/real.js"></script>
+<script src="js/usagi.js"></script>
 <script src="js/erii.js"></script>
 <script src="js/people.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/shop.js"></script>
+<script src="js/shop-dreamy.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/cook.js"></script>
 <script src="js/game.js"></script>
 <script>
   window.TD.G.init();
   (function () {
-    var c = document.getElementById('pic-erii'), x = c.getContext('2d'), img = window.TD.S.dakko('joy', 1, 0);
+    var c = document.getElementById('pic-erii'), x = c.getContext('2d'), img = window.TD.themeArt('portrait', function () { return window.TD.S.dakko('joy', 1, 0); })();
+    if (!img) { c.style.display = 'none'; return; }   // 主役の絵がまだのお店
     c.width = img.width; c.height = img.height; x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0);
+    window.TD.buildThemePick(c);   // ほかのお店が選べるときだけ、となりに並べる
   })();
 </script>
 <div id="net" class="panel" style="display:none;z-index:50">

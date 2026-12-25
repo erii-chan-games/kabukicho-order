@@ -9,8 +9,8 @@
     time: 120,                 // 制限時間（秒）。モードに time があればそちらを使う
     // gap=来店の間かく、next=出してから次の注文まで、want=ひとりが頼む数（秒・品）
     modes: {
-      easy: { name: 'ゆったり平日のリリロゼ', short: 'ゆったり平日', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, shotN: 2 },   // 平日はショットがゆるい：2れんぞく目から毎回・ビール2杯からショット
-      busy: { name: 'いそがし華金休日のリリロゼ', short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9 , music: [1, 2, 3]},
+      easy: { name: TD.T.modeEasy, short: 'ゆったり平日', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, shotN: 2 },   // 平日はショットがゆるい：2れんぞく目から毎回・ビール2杯からショット
+      busy: { name: TD.T.modeBusy, short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9 , music: [1, 2, 3]},
       // ライバル店との対決（ひとり営業の記録とは別。ベストスコアは保存しない）
       vsEasy: { name: 'ライバル店と対決（やさしめ）', short: '対決やさしめ', gap: [9, 13], next: [7, 12], want: [2, 3], bpm: 128, time: 150, vs: 'easy', shotN: 2 },
       vsHard: { name: 'ライバル店と対決（むずかしめ）', short: '対決むずかしめ', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'hard' , music: [1, 2, 3]},
@@ -85,11 +85,11 @@
   G.CFG = CFG;
   K.setConfig(CFG);
 
-  var SHORT = { omurice: 'オムライス', chuka: '中華', jamdish: '皿洗い20', jamdog: '犬さがし', mahjong: '麻雀', greentea: '緑茶', cola: 'コーラ', oolongtea: 'ウーロン茶', shot: 'ショット', dish: '皿洗い', dogfind: '犬さがし', beer: 'ビール', lemon: 'レモン', otoshi: 'お通し', midori: '緑ハイ', oolong: 'ウーロンハイ', cheki: 'チェキ', chacha: 'チャチャ', shar: 'シャル', champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
+  var SHORT = { omurice: 'オムライス', chuka: '中華', jamdish: TD.T.dishName === 'グラスみがき' ? 'グラス20' : '皿洗い20', jamdog: '犬さがし', mahjong: '麻雀', greentea: '緑茶', cola: 'コーラ', oolongtea: 'ウーロン茶', shot: 'ショット', dish: TD.T.dishName, dogfind: '犬さがし', beer: 'ビール', lemon: 'レモン', otoshi: TD.T.otoshiName, midori: '緑ハイ', oolong: 'ウーロンハイ', cheki: 'チェキ', chacha: TD.T.dogB.name, shar: TD.T.dogA.name, champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
   var SOURS = { lemon: 1, midori: 1, oolong: 1 };
   var STREAK_GROUP = { oolongtea: 'oolong', greentea: 'midori' };
   var CAT = { cardgame: 'game', hilo: 'game', dogfind: 'game', dish: 'work', shot: 'bonus', jamdog: 'jam', jamdish: 'jam', mahjong: 'jam', chuka: 'jam' };
-  var CARD_COL = { normal: ['#fff6fa', '#8a6a9a'], rare: ['#fff0b8', '#c8902a'], game: ['#f0f6ff', '#6a8ac8'], work: ['#eff9f0', '#5a9a6a'], bonus: ['#fff3ea', '#e8803a'], jam: ['#d9c2ea', '#5aa82a'] };   // 妨害は毒っぽい紫と緑
+  var CARD_COL = TD.T.ui === 'dreamy' ? { normal: ['#f6fcff', '#5aa2d2'], rare: ['#fff0b8', '#c8902a'], game: ['#eef2ff', '#6a7ad8'], work: ['#eef9f2', '#4a9a6a'], bonus: ['#fff3ea', '#e8803a'], jam: ['#fff59a', '#ff4fa0'] } : { normal: ['#fff6fa', '#8a6a9a'], rare: ['#fff0b8', '#c8902a'], game: ['#f0f6ff', '#6a8ac8'], work: ['#eff9f0', '#5a9a6a'], bonus: ['#fff3ea', '#e8803a'], jam: ['#d9c2ea', '#5aa82a'] };   // 妨害は毒っぽい紫と緑
 
   // ================= 画面 =================
   var W = 270, H = 520;
@@ -131,12 +131,15 @@
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
   function lsDel(k) { try { window.localStorage.removeItem(k); } catch (e) {} }
   // ベストスコアの保存先。点数のつけかたを変えたら番号を上げて、前の記録は消す
-  var BEST_KEY = 'eto_best3_';
+  // 画面の下半分（調理画面・注文カード）の色。どりちゅみは紺と水色
+  var UI = TD.T.ui === 'dreamy' ? { light: true, bg: '#bfe2f6', hud: '#a6d8f0', line: '#ffffff', cards: '#d6eefb', slot: '#7ab4dc', cook: '#eef8fe', grid: 'rgba(90,160,210,0.12)', arch: 'rgba(90,160,210,0.32)', leaf: 'rgba(90,160,210,0.18)' }
+    : { bg: '#1a1028', hud: '#1a0e1e', line: '#ff86b4', cards: '#24142e', slot: '#5a4a6a', cook: '#2e1c3a', grid: 'rgba(255,214,228,0.07)', arch: 'rgba(232,132,168,0.20)', leaf: 'rgba(232,132,168,0.14)' };
+  var BEST_KEY = TD.T.keySuffix ? 'eto_dbest1_' : 'eto_best3_';   // どりちゅみは最高点を別に保存
   ['eto_best_', 'eto_best2_'].forEach(function (old) { lsDel(old + 'easy'); lsDel(old + 'busy'); });
 
   function initCast() {
     st.erii = { x: 150, tx: 150, walk: 0, joyT: 0 };
-    st.cast = S.CASTS.map(function (c, i) { return { i: i, rare: !!c.rare, dy: c.dy || 0, state: 'off', timer: c.rare ? rnd(4, 10) : 2 + i * 5 + Math.random() * 4, x: V.STAFF_X, tx: 0, walk: 0, joyT: 0 }; });
+    st.cast = S.CASTS.map(function (c, i) { return { i: i, rare: !!c.rare, dy: c.dy || 0, zone: c.zone || null, state: 'off', timer: c.rare ? rnd(4, 10) : 2 + i * 5 + Math.random() * 4, x: V.STAFF_X, tx: 0, walk: 0, joyT: 0 }; });
   }
 
   function reset(mode) {
@@ -223,7 +226,7 @@
   }
   function makeTask(c, forced) {
     var menu = forced || (c.orders || c.noOtoshi ? pickMenu() : 'otoshi');
-    if (!c.orders && c.noOtoshi && !forced) addPop(V.seatX(c.seat), SHOP_Y + 26, 'お通しなしで', '#ffffff', 9);
+    if (!c.orders && c.noOtoshi && !forced) addPop(V.seatX(c.seat), SHOP_Y + 26, TD.T.otoshiName + 'なしで', '#ffffff', 9);
     c.orders = (c.orders || 0) + 1;
     var def = K.defs[menu];
     var life = (def.rare ? CFG.life.rare : CFG.life.normal) * (st.M.life || 1);   // 華金は少しシビア
@@ -242,7 +245,7 @@
     st.tasks.push(T);
     A.sfx('tap', 0);
     if (def.jam) T.jam = true;
-    addPop(W / 2, CARD_Y + 24, menu === 'dish' ? 'お皿がたまってきた！' : (def.jam ? 'ライバル店から妨害が来た！' : ''), def.jam ? '#ff8aa8' : '#9ae8ff', 12);
+    addPop(W / 2, CARD_Y + 24, menu === 'dish' ? (TD.T.dishName === 'グラスみがき' ? 'グラスがくもってきた！' : 'お皿がたまってきた！') : (def.jam ? 'ライバル店から妨害が来た！' : ''), def.jam ? '#ff8aa8' : '#9ae8ff', 12);
   }
   // 割りこみの注文（皿洗い・ショット）：カードに空きができたらすぐ入れる
   function processQueue() {
@@ -369,10 +372,10 @@
       if (c.state === 'off') {
         c.timer -= dt;
         if (c.timer <= 0) {
-          if (onStage >= 3) { c.timer = c.rare ? 1 : 3; return; }
+          if (onStage >= (TD.T.maxCast || 3)) { c.timer = c.rare ? 1 : 3; return; }
           c.state = 'enter'; c.x = V.STAFF_X; onStage++;
           var tries = 0;
-          do { c.tx = rnd(70, 222); tries++; } while (tries < 8 && (Math.abs(c.tx - e.tx) < 26 || st.cast.some(function (o) { return o !== c && o.state !== 'off' && Math.abs(o.tx - c.tx) < 24; })));
+          do { c.tx = c.zone ? rnd(c.zone[0], c.zone[1]) : rnd(70, 222); tries++; } while (tries < 8 && (Math.abs(c.tx - e.tx) < 26 || st.cast.some(function (o) { return o !== c && o.state !== 'off' && Math.abs(o.tx - c.tx) < 24; })));
         }
       } else if (c.state === 'enter' || c.state === 'exit') {
         var tx = c.state === 'enter' ? c.tx : V.STAFF_X;
@@ -619,8 +622,8 @@
   }
   // ライバル店からこちらへ妨害が来る
   // 「麻雀なし」：この端末に届く妨害のスピード麻雀は、ぜんぶ中華カードにする（どのモードでも・麻雀大好きモードや天和の送り返しでも）
-  var NOMJ_KEY = 'eto_nomahjong';
-  G.noMahjong = function () { return lsGet(NOMJ_KEY, '0') === '1'; };
+  var NOMJ_KEY = 'eto_nomahjong' + (TD.T.keySuffix || ''), NOMJ_DEF = TD.T.noMahjongDefault ? '1' : '0';   // どりちゅみは最初から麻雀なし。設定はリリロゼと別に保存
+  G.noMahjong = function () { return lsGet(NOMJ_KEY, NOMJ_DEF) === '1'; };
   function getJam(menu) {
     if (menu === 'mahjong' && G.noMahjong()) menu = 'chuka';
     st.queue.push({ menu: menu });
@@ -915,7 +918,7 @@
   function drawPartyBottles(x, t) {
     var T = V.COUNTER_TOP, list = st.party || [];
     for (var i = 0; i < Math.min(PARTY_MAX, list.length); i++) {
-      var b = list[i], bx = V.SW - 7 - i * 6;
+      var b = list[i], bx = V.partyX ? V.partyX(i) : V.SW - 7 - i * 6;
       if (b.menu === 'brandy') {
         x.fillStyle = '#e8dcc8'; x.fillRect(bx - 1, T - 7, 5, 7);           // 飲みおわった透明なまるいボトル
         x.fillStyle = '#c87a2a'; x.fillRect(bx - 1, T - 1, 5, 1);           // 底にのこったひとしずく
@@ -949,8 +952,8 @@
     var e = st.erii, T = selTask();
     var arms = T && T.menu === 'chacha' ? 'dakko' : (e.joyT > 0.6 ? 'wave' : 'down');
     var ef = e.joyT > 0 ? 'joy' : (t % 3.1 < 0.14 ? 'blink' : 'idle');
-    var eimg = S.eriiSmall(arms, ef, e.walk > 0 ? (Math.floor(e.walk * 5) % 2 ? 1 : -1) : 0);
-    x.drawImage(eimg, Math.round(e.x - eimg.width / 2), V.COUNTER_TOP - 26 - (e.walk > 0 && Math.floor(e.walk * 5) % 2 ? 1 : 0));
+    var eimg = TD.themeArt('hero', S.eriiSmall)(arms, ef, e.walk > 0 ? (Math.floor(e.walk * 5) % 2 ? 1 : -1) : 0);   // 主役（テーマで差しかえ。絵がまだのお店は出さない）
+    if (eimg) x.drawImage(eimg, Math.round(e.x - eimg.width / 2), V.COUNTER_TOP - 26 - (e.walk > 0 && Math.floor(e.walk * 5) % 2 ? 1 : 0));
     x.drawImage(V.counter, 0, 0);
     drawPartyBottles(x, t);
     // スツールとすわっているお客さん
@@ -979,7 +982,7 @@
     });
     // シャルとチャチャ
     st.dogs.forEach(function (d) {
-      var F = d.kind === 'shar' ? S.walkShar : S.walkCha, sitting = d.sitT > 0 && d.sitT < 1.8;
+      var F = TD.themeArt(d.kind === 'shar' ? 'walkA' : 'walkB', d.kind === 'shar' ? S.walkShar : S.walkCha), sitting = d.sitT > 0 && d.sitT < 1.8;
       var arr = sitting ? (d.dir > 0 ? F.sit : F.sitL) : (d.dir > 0 ? F.run : F.runL);
       var img = arr[Math.floor(d.t * (sitting ? 3 : 10)) % arr.length];
       x.drawImage(img, Math.round(d.x - img.width / 2), V.FLOOR + 1 - img.height);
@@ -1005,22 +1008,22 @@
   }
 
   function drawHUD() {
-    ctx.fillStyle = '#1a0e1e'; ctx.fillRect(0, 0, W, HUD_H);
-    ctx.fillStyle = '#ff86b4'; ctx.fillRect(0, HUD_H - 1, W, 1);
-    if (st.mode === 'title') { text(ctx, 'リリロゼてんてこまい', W / 2, 14, 12, '#ffe07a', 'center'); return; }
+    ctx.fillStyle = UI.hud; ctx.fillRect(0, 0, W, HUD_H);
+    ctx.fillStyle = UI.line; ctx.fillRect(0, HUD_H - 1, W, 1);
+    if (st.mode === 'title') { text(ctx, TD.T.title, W / 2, 14, 12, UI.light ? '#1c2a5c' : '#ffe07a', 'center', null, UI.light ? '#ffffff' : null); return; }
     text(ctx, 'スコア ' + st.score, 42, 14, 12, '#ffffff');
     var sec = Math.ceil(st.left), mm = Math.floor(sec / 60), ss = sec % 60;
     text(ctx, 'のこり ' + mm + ':' + (ss < 10 ? '0' : '') + ss, W - 42, 14, 12, st.left <= 20 && Math.floor(st.t * 2) % 2 === 0 ? '#ff7a8a' : '#ffffff', 'right');
   }
 
   function drawCards() {
-    ctx.fillStyle = '#24142e'; ctx.fillRect(0, CARD_Y - 3, W, CARD_H + 6);
+    ctx.fillStyle = UI.cards; ctx.fillRect(0, CARD_Y - 3, W, CARD_H + 6);
     var grpIds = group(selTask()).map(function (m) { return m.id; });
     for (var i = 0; i < CFG.maxTasks; i++) {
       var r = slotRect(i);
       var T = st.tasks[i];
       if (!T) {
-        ctx.setLineDash([3, 3]); rr(ctx, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 6, null, '#5a4a6a', 1.5); ctx.setLineDash([]);
+        ctx.setLineDash([3, 3]); rr(ctx, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 6, null, UI.slot, 1.5); ctx.setLineDash([]);
         continue;
       }
       var on = grpIds.indexOf(T.id) >= 0, lift = on ? -3 : 0;
@@ -1054,11 +1057,11 @@
     var x = c.getContext('2d'); x.scale(k, k);
     var w = B.w, h = B.h;
     // 方眼
-    x.strokeStyle = 'rgba(255,214,228,0.07)'; x.lineWidth = 1;
+    x.strokeStyle = UI.grid; x.lineWidth = 1;
     for (var gx = 9; gx < w; gx += 18) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, h); x.stroke(); }
     for (var gy = 9; gy < h; gy += 18) { x.beginPath(); x.moveTo(0, gy); x.lineTo(w, gy); x.stroke(); }
     // アーチ枠（二重線）
-    var col = 'rgba(232,132,168,0.20)', m = 10, top = 34;
+    var col = UI.arch, m = 10, top = 34;
     function arch(ins) {
       var l = m + ins, r = w - m - ins, b = h - 8 - ins, t = top + ins, rad = (r - l) / 2;
       x.beginPath(); x.moveTo(l, b); x.lineTo(l, t + rad * 0.55);
@@ -1077,15 +1080,30 @@
       x.beginPath(); x.moveTo(10, 14); x.quadraticCurveTo(20, 24, 30, 18); x.quadraticCurveTo(20, 12, 10, 14); x.fill();
       x.restore();
     }
-    x.strokeStyle = col; x.fillStyle = 'rgba(232,132,168,0.14)'; x.lineWidth = 1.6;
+    x.strokeStyle = col; x.fillStyle = UI.leaf; x.lineWidth = 1.6;
     curl(m + 14, top + 26, 0.9, 1, -0.4); curl(w - m - 14, top + 26, 0.9, -1, 0.4);
     curl(m + 12, h - 22, 0.8, 1, 0.6); curl(w - m - 12, h - 22, 0.8, -1, -0.6);
     // てっぺんの小さな飾り
     x.beginPath(); x.moveTo(w / 2, top - 8); x.lineTo(w / 2 + 5, top - 2); x.lineTo(w / 2, top + 4); x.lineTo(w / 2 - 5, top - 2); x.closePath(); x.fill();
+    if (UI.light) dreamyCookDeco(x, w, h);
     return { c: c, w: B.w, h: B.h, k: k };
+  }
+  // どりちゅみの調理画面の飾り：ぼかした水色の棚・下のリボンの線・左右のカーテン（操作や文字にかからない細さ）
+  function dreamyCookDeco(x, w, h) {
+    x.save();
+    x.globalAlpha = 0.16; x.fillStyle = '#8fc8ea';
+    for (var a = 0; a < 4; a++) { var ax = 30 + a * (w - 60) / 3; x.beginPath(); x.moveTo(ax - 18, h - 30); x.lineTo(ax - 18, 70); x.ellipse(ax, 70, 18, 14, 0, Math.PI, 0); x.lineTo(ax + 18, h - 30); x.closePath(); x.fill(); }
+    x.globalAlpha = 0.22; x.fillStyle = '#ffffff';
+    for (var sy = 90; sy < h - 40; sy += 34) x.fillRect(12, sy, w - 24, 2);
+    x.globalAlpha = 0.5; x.strokeStyle = '#8fc8ea'; x.lineWidth = 1;
+    x.beginPath(); x.moveTo(14, h - 14); x.lineTo(w / 2 - 10, h - 14); x.moveTo(w / 2 + 10, h - 14); x.lineTo(w - 14, h - 14); x.stroke();
+    x.beginPath(); x.ellipse(w / 2 - 5, h - 15, 5, 3, -0.3, 0, Math.PI * 2); x.ellipse(w / 2 + 5, h - 15, 5, 3, 0.3, 0, Math.PI * 2); x.stroke();
+    x.globalAlpha = 1;
+    x.restore();
   }
   // 妨害タスクの下画面：毒の沼みたいな紫と緑。あわがぷくぷく、上の枠から毒がたれる
   function drawJamBg(B) {
+    if (UI.light) return drawJamBgPop(B);
     rr(ctx, B.x, B.y, B.w, B.h, 8, '#1e0c26', null, 0);
     ctx.save(); rr(ctx, B.x, B.y, B.w, B.h, 8, null, null, 0); ctx.clip();
     var g = ctx.createLinearGradient(0, B.y, 0, B.y + B.h);
@@ -1105,15 +1123,63 @@
     ctx.restore();
     ctx.setLineDash([7, 4]); rr(ctx, B.x, B.y, B.w, B.h, 8, null, '#7ad83a', 2.5); ctx.setLineDash([]);
   }
+  // どりちゅみの妨害：ピンクとレモン色のポップな背景（ひと目で妨害とわかるように、点線のふちとしましまはそのまま）
+  function drawJamBgPop(B) {
+    rr(ctx, B.x, B.y, B.w, B.h, 8, '#fff6c8', null, 0);
+    ctx.save(); rr(ctx, B.x, B.y, B.w, B.h, 8, null, null, 0); ctx.clip();
+    ctx.globalAlpha = 0.35; ctx.fillStyle = '#ffc2dc';
+    for (var sx = -B.h; sx < B.w; sx += 22) { ctx.beginPath(); ctx.moveTo(B.x + sx, B.y + B.h); ctx.lineTo(B.x + sx + 11, B.y + B.h); ctx.lineTo(B.x + sx + 11 + B.h, B.y); ctx.lineTo(B.x + sx + B.h, B.y); ctx.closePath(); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    for (var i = 0; i < 12; i++) {
+      var bx = B.x + 12 + ((i * 53) % (B.w - 24)), per = 3 + (i % 5) * 0.6, p = ((st.t / per) + i * 0.37) % 1;
+      var by = B.y + B.h - 6 - p * (B.h - 20);
+      ctx.globalAlpha = 0.5 * (1 - p) + 0.15; text(ctx, i % 2 ? '♥' : '★', bx + Math.sin(st.t * 2 + i) * 3, by, 9 + (i % 3) * 3, i % 2 ? '#ff6aa8' : '#ffd21a', 'center', 'middle');
+    }
+    ctx.globalAlpha = 1; ctx.restore();
+    ctx.setLineDash([7, 4]); rr(ctx, B.x, B.y, B.w, B.h, 8, null, '#ff4fa0', 2.5); ctx.setLineDash([]);
+  }
+  // どりちゅみのカーテン：待っているあいだは広く開いて見せ、調理中は操作や文字にかからない細さにたたむ
+  var curtainW = 40;
+  function drawCurtains(B, wide) {
+    curtainW += ((wide ? 40 : 11) - curtainW) * 0.15;
+    var cw = curtainW, h = B.h;
+    ctx.save(); rr(ctx, B.x, B.y, B.w, B.h, 8, null, null, 0); ctx.clip();
+    [0, 1].forEach(function (side) {
+      ctx.save(); ctx.translate(side ? B.x + B.w : B.x, B.y); if (side) ctx.scale(-1, 1);
+      var ty = h * 0.45, tieW = Math.max(5, cw * 0.32);
+      ctx.fillStyle = '#a6d8f0';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(cw + 10, 0);
+      ctx.bezierCurveTo(cw + 2, ty * 0.5, tieW + 4, ty * 0.8, tieW, ty);
+      ctx.bezierCurveTo(tieW + 4, ty + (h - ty) * 0.4, cw, h - 20, cw + 4, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(90,160,210,0.55)'; ctx.lineWidth = 1;   // ひだ
+      for (var f = 1; f <= 3; f++) { var k = f / 4; ctx.beginPath(); ctx.moveTo((cw + 10) * k, 2); ctx.quadraticCurveTo(tieW * k + 2, ty * 0.7, tieW * k, ty); ctx.quadraticCurveTo(tieW * k + 2, ty + 30, (cw + 4) * k, h - 2); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';   // 白い水玉
+      for (var d = 0; d < 16; d++) { var dy = 10 + d * (h - 20) / 16, lim = dy < ty ? tieW + (cw - tieW) * (1 - dy / ty) : tieW + (cw - tieW) * ((dy - ty) / (h - ty)); for (var dx = 3 + (d % 2) * 4; dx < lim - 2; dx += 8) { ctx.beginPath(); ctx.arc(dx, dy, 1.1, 0, Math.PI * 2); ctx.fill(); } }
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.setLineDash([2.5, 1.5]);   // 白いフリル
+      ctx.beginPath(); ctx.moveTo(cw + 10, 0); ctx.bezierCurveTo(cw + 2, ty * 0.5, tieW + 4, ty * 0.8, tieW, ty); ctx.bezierCurveTo(tieW + 4, ty + (h - ty) * 0.4, cw, h - 20, cw + 4, h); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#5aa2d2';   // リボン
+      ctx.beginPath(); ctx.ellipse(tieW + 2, ty - 1, 4, 2.6, -0.5, 0, Math.PI * 2); ctx.ellipse(tieW - 4, ty, 3.6, 2.4, 0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(tieW - 1, ty, 1.6, 8); ctx.fillRect(tieW + 1, ty, 1.6, 6);
+      ctx.restore();
+    });
+    // 上の飾り布（スワッグ）
+    ctx.fillStyle = '#a6d8f0';
+    for (var sx = 0, n = 0; sx < B.w; sx += 44, n++) { ctx.beginPath(); ctx.moveTo(B.x + sx, B.y); ctx.quadraticCurveTo(B.x + sx + 22, B.y + 9, B.x + sx + 44, B.y); ctx.closePath(); ctx.fill(); }
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.setLineDash([2, 1.5]);
+    for (var sx2 = 0; sx2 < B.w; sx2 += 44) { ctx.beginPath(); ctx.moveTo(B.x + sx2, B.y); ctx.quadraticCurveTo(B.x + sx2 + 22, B.y + 9, B.x + sx2 + 44, B.y); ctx.stroke(); }
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
   function drawCook() {
     var B = cookBox();
     var T = selTask(), jamOn = T && T.def.jam;
     if (jamOn) drawJamBg(B);
     else {
-      rr(ctx, B.x, B.y, B.w, B.h, 8, '#2e1c3a', null, 0);
+      rr(ctx, B.x, B.y, B.w, B.h, 8, UI.cook, null, 0);
       if (!cookBg || cookBg.w !== B.w || cookBg.h !== B.h || cookBg.k !== R) { try { cookBg = makeCookBg(B); } catch (e) { cookBg = { c: null, w: B.w, h: B.h, k: R }; } }
       if (cookBg.c) ctx.drawImage(cookBg.c, B.x, B.y, B.w, B.h);
-      rr(ctx, B.x, B.y, B.w, B.h, 8, null, '#ff86b4', 2);
+      if (UI.light) drawCurtains(B, !T || st.mode === 'title');
+      rr(ctx, B.x, B.y, B.w, B.h, 8, null, UI.line, 2);
     }
     if (st.mode === 'title') {
       text(ctx, 'カードをえらんで、注文をつくろう', B.x + B.w / 2, B.y + B.h / 2, 13, '#d8c8e8', 'center', 'middle');
@@ -1158,18 +1224,17 @@
   G.render = function () {
     ctx.setTransform(R, 0, 0, R, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#1a1028'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = UI.bg; ctx.fillRect(0, 0, W, H);
     drawShop();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(shopBuf, 0, SHOP_Y, V.SW, V.SH);
     if (st.mode !== 'title') drawRival();
-    drawHUD();
+    K.uiLight = !!UI.light; drawHUD(); K.uiLight = false;
     var nj = st.mode === 'play' ? st.tasks.filter(function (t) { return t.jam && !t.done; }).length : 0;
     if (nj) { rr(ctx, W - 132, SHOP_Y + 114, 128, 15, 5, 'rgba(60,10,30,0.88)', '#ff8aa8', 1.5); text(ctx, '妨害×' + nj + '：待ち時間が' + Math.round(jamDrainSum(st.tasks) * 100) + '%はやく減る', W - 68, SHOP_Y + 122, 8, '#ffc2d6', 'center', 'middle'); }
     if (st.help > 0 && st.mode === 'play') { rr(ctx, 104, SHOP_Y + 113, st.help > 1 ? 34 : 19, 17, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); ctx.drawImage(S.icon.bell, 106.5, SHOP_Y + 114.5, 14, 14); if (st.help > 1) text(ctx, '×' + st.help, 129, SHOP_Y + 122, 9, '#ffe07a', 'center', 'middle'); }   // 内勤さんのベル
     if (st.mode !== 'title' && st.streak && st.streak.n >= 2) { rr(ctx, 26, SHOP_Y + 114, 74, 15, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); text(ctx, 'てきぱき×' + st.streak.n, 63, SHOP_Y + 122, 10, '#ffe07a', 'center', 'middle'); }
-    drawCards();
-    drawCook();
+    K.uiLight = !!UI.light; drawCards(); drawCook(); K.uiLight = false;
     st.confetti.forEach(function (p) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.min(1, 2.2 - p.t); ctx.fillStyle = p.c; ctx.fillRect(-2.5, -1.2, 5, 2.4); ctx.restore(); });
     st.pops.forEach(function (p) { ctx.globalAlpha = 1 - Math.max(0, p.t - 0.7) / 0.4; text(ctx, p.s, p.x, p.y - p.t * 18, p.size, p.col, 'center', 'middle', '#2a0a1e'); ctx.globalAlpha = 1; });
     if (st.mode === 'count') {
@@ -1190,8 +1255,8 @@
 
   // ================= 結果 =================
   var RANKS = {
-    easy: [[0, '見習いさん'], [700, 'なれてきた店員さん'], [1500, 'たよれる店員さん'], [2300, 'リリロゼの看板店員'], [3200, 'てんてこまいマスター']],
-    busy: [[0, '見習いさん'], [1500, 'なれてきた店員さん'], [3500, 'たよれる店員さん'], [5500, 'リリロゼの看板店員'], [7500, 'てんてこまいマスター']]
+    easy: [[0, '見習いさん'], [700, 'なれてきた店員さん'], [1500, 'たよれる店員さん'], [2300, TD.T.rankTop], [3200, 'てんてこまいマスター']],
+    busy: [[0, '見習いさん'], [1500, 'なれてきた店員さん'], [3500, 'たよれる店員さん'], [5500, TD.T.rankTop], [7500, 'てんてこまいマスター']]
   };
   var BIG_DAY = 10000;   // これを超えたら「リリロゼ大繁盛の日！」
   function rankOf(mode, sc) { var r = RANKS[mode], out = r[0][1]; r.forEach(function (x) { if (sc >= x[0]) out = x[1]; }); return out; }
@@ -1252,7 +1317,7 @@
       hide('hud'); show('result');
       return;
     }
-    $('r-comment').textContent = big ? 'きょうは「リリロゼ大繁盛の日！」 上手すぎます！' : 'きょうのあなたは「' + rankOf(st.modeKey, st.score) + '」';
+    $('r-comment').textContent = big ? 'きょうは「' + TD.T.bigDay + '」 上手すぎます！' : 'きょうのあなたは「' + rankOf(st.modeKey, st.score) + '」';
     $('r-comment').className = big ? 'comment big' : 'comment';
     if (big) setTimeout(function () { A.sfx('applause', 2); }, 400);
     $('r-best').textContent = nb ? 'ベストスコア更新！' : 'ベスト ' + best;
@@ -1347,7 +1412,7 @@
   };
   G.isOnline = function () { return !!(st.M && st.M.online) && st.mode !== 'title'; };
   G.init = function () {
-    S.buildReal(); S.buildErii(); S.buildIcons(); S.buildShop();
+    S.buildReal(); if (S.buildUsagi) S.buildUsagi(); S.buildErii(); S.buildIcons(); S.buildShop(); if (S.buildShopDreamy) S.buildShopDreamy();
     shopBuf = TD.mk(V.SW, V.SH); sx = shopBuf.getContext('2d');
     initCast();
     resize();

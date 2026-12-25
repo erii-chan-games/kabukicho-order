@@ -20,7 +20,10 @@
     if (fill) { x.fillStyle = fill; x.fill(); }
     if (stroke) { x.strokeStyle = stroke; x.lineWidth = lw || 1.5; x.stroke(); }
   }
+  // どりちゅみの水色の画面では、暗い背景むけの明るい文字色を、こい紺などに読みかえる（ふちどりのある文字はそのまま）
+  var LIGHT_MAP = { '#ffffff': '#1c2a5c', '#fff': '#1c2a5c', '#e8dcef': '#2a3a6a', '#d8c8e8': '#2a3a6a', '#ffc2d6': '#2a4a80', '#c8b8d8': '#3a4a7a', '#ffe07a': '#b06a00', '#9ae8ff': '#1a6aa8', '#bfe4f6': '#2a4a80', '#e8d8f0': '#2a3a6a', '#d8c8f0': '#2a3a6a', '#ffd8e8': '#2a4a80' };
   function text(x, s, a, b, size, col, align, base, outline) {
+    if (K.uiLight && !outline && LIGHT_MAP[col]) col = LIGHT_MAP[col];
     x.font = size + 'px ' + FONT;
     x.textAlign = align || 'left'; x.textBaseline = base || 'alphabetic';
     if (outline) { x.lineWidth = Math.max(2, size / 4); x.strokeStyle = outline; x.lineJoin = 'round'; x.strokeText(s, a, b); }
@@ -45,7 +48,9 @@
     var dy = down ? 2 : 0;
     if (on) rr(x, r.x + 2, r.y + 3, r.w, r.h, 7, '#a0105a');
     rr(x, r.x + (down ? 2 : 0), r.y + dy, r.w, r.h, 7, on ? '#ff4fa0' : '#5a4a6a', on ? '#ffffff' : '#8a7a9a', 2);
+    var ul = K.uiLight; K.uiLight = false;
     text(x, label, r.x + r.w / 2 + (down ? 2 : 0), r.y + r.h / 2 + 1 + dy, 15, on ? '#ffffff' : '#b8a8c8', 'center', 'middle');
+    K.uiLight = ul;
   }
   // たてのゲージ（zones: [[from, to, color]]）
   function gauge(x, gx, gy, gw, gh, v, max, zones, label) {
@@ -111,6 +116,7 @@
     for (var i = 0; i < 30; i++) { var mid = (lo + hi) / 2; if (areaBelow(pts, mid) / total < frac) hi = mid; else lo = mid; }
     return (lo + hi) / 2;
   }
+  var TUMBLER = TD.T.ui === 'dreamy';   // どりちゅみ：ビール・割りもの・ソフトドリンクは取っ手のない背の高いタンブラー（注ぎかたと判定は同じ）
   function drawMug(x, mug, f, fo, ang, pouring, srv, t) {
     ang = -ang; // 左へかたむける（左下のかどが軸）
     var ox = mug.x, oy = mug.y + mug.h, iw = mug.w - 8, ih = mug.h - 8;
@@ -134,8 +140,11 @@
     rr(x, 2, -mug.h + 2, mug.w - 4, mug.h - 4, 5, null, 'rgba(220,240,255,0.8)', 2);
     x.lineWidth = 6 * hs; x.strokeStyle = 'rgba(220,240,255,0.85)';
     var T0 = -mug.h, R0 = mug.w;
+    if (TUMBLER) { x.lineWidth = 2; x.strokeStyle = 'rgba(255,255,255,0.7)'; x.beginPath(); x.moveTo(6, -mug.h + 8); x.lineTo(6, -12); x.stroke(); x.restore(); }
+    else {
     x.beginPath(); x.moveTo(R0, T0 + 18 * hs); x.quadraticCurveTo(R0 + 18 * hs, T0 + 22 * hs, R0 + 16 * hs, T0 + 44 * hs); x.quadraticCurveTo(R0 + 14 * hs, T0 + 62 * hs, R0, T0 + 64 * hs); x.stroke();
     x.restore();
+    }
     // 泡があふれる
     if (f + fo > 1.0) {
       var over = Math.min(0.2, f + fo - 1) * ih;
@@ -175,7 +184,7 @@
       var a = areas(B), M = a.M, cx = a.cx;
       n = n || 1;
       var srv = n > 1 ? { x: cx + 42, y: M.y + 16, w: 54, h: M.h - 20 } : { x: cx + 32, y: M.y + 16, w: 62, h: M.h - 20 };
-      var mw = [60, 38, 26][n - 1], mh = [88, 66, 52][n - 1], step = [0, 76, 52][n - 1];
+      var mw = (TUMBLER ? [46, 32, 22] : [60, 38, 26])[n - 1], mh = (TUMBLER ? [92, 70, 56] : [88, 66, 52])[n - 1], step = [0, 76, 52][n - 1];
       var left = n > 1 ? B.x + (n === 2 ? 54 : 42) : cx - 50;
       var mugs = [];
       for (var i = 0; i < n; i++) mugs.push({ x: left + i * step, y: M.y + M.h - mh - 6, w: mw, h: mh });
@@ -254,7 +263,7 @@
         var gh = Math.min(104, M.h - 60);
         return {
           a: a, A: { x: cx - 100, y: M.y + 2, w: 78, h: 42 }, B: { x: cx + 22, y: M.y + 2, w: 78, h: 42 },
-          glass: { cx: cx, top: M.y + M.h - 4 - gh, bot: M.y + M.h - 4, tw: 70, bw: 56 }
+          glass: { cx: cx, top: M.y + M.h - 4 - gh, bot: M.y + M.h - 4, tw: TUMBLER ? 54 : 70, bw: TUMBLER ? 46 : 56 }
         };
       },
       draw: function (x, T, B, t) {
@@ -383,6 +392,66 @@
     },
     up: function () {}
   };
+  // どりちゅみのフード（お通しの枠。仕組み・点数・出かたはお通しと同じで、見た目と言葉だけちがう）：大皿のからあげかポテトを、トングで小皿に5こずつ
+  function karaage(x, cx, cy, sc, k) {
+    var r = 5.2 * sc;
+    ellp(x, cx, cy, r * 1.1, r * 0.85, '#b8661e', INK, 1);
+    ellp(x, cx - r * 0.3, cy - r * 0.25, r * 0.55, r * 0.4, '#e09a3a');
+    ellp(x, cx + r * 0.35, cy + r * 0.1, r * 0.35, r * 0.28, '#d0842c');
+    if (k % 3 === 0) ellp(x, cx + r * 0.1, cy - r * 0.45, r * 0.2, r * 0.15, '#f2c070');
+  }
+  function potato(x, cx, cy, sc, k) {
+    for (var i = 0; i < 3; i++) {
+      x.save(); x.translate(cx + (i - 1) * 3 * sc, cy); x.rotate(((k * 7 + i * 5) % 9 - 4) * 0.12);
+      x.fillStyle = '#f2c64a'; x.strokeStyle = INK; x.lineWidth = 0.9;
+      x.fillRect(-1.3 * sc, -5.5 * sc, 2.6 * sc, 11 * sc); x.strokeRect(-1.3 * sc, -5.5 * sc, 2.6 * sc, 11 * sc);
+      x.fillStyle = '#ffe08a'; x.fillRect(-0.6 * sc, -5 * sc, 0.8 * sc, 9 * sc);
+      x.restore();
+    }
+  }
+  if (TD.T.food) {
+    var otoshiInit = D.otoshi.init;
+    D.otoshi.name = TD.T.otoshiName;
+    D.otoshi.how = function (T, grp) { return grp && grp.length > 1 ? ['大皿をタップするとトングで' + grp.length + 'まいいっしょに盛れる', '5こずつ盛ったら「提供する」'] : ['大皿をタップするとトングで1こ移せます', '5こ盛ったら「提供する」']; };
+    D.otoshi.init = function (T) { otoshiInit.call(this, T); T.s.fv = Math.random() < 0.5 ? 'karaage' : 'potato'; };
+    D.otoshi.draw = function (x, T, B, t, grp) {
+      grp = grp || [T];
+      var g = this.geo(B, grp.length), s = T.s, J = g.jar, item = s.fv === 'potato' ? potato : karaage;
+      var spots = [[0, -4], [-22, 2], [22, 2], [-11, -12], [11, -12], [0, -22], [-32, -8], [32, -8], [-18, -26], [18, -26], [0, 8], [0, -34]];
+      var ps = [0.6, 0.75, 0.8][grp.length - 1];   // 小皿は大皿より小さく見せる（タップの範囲と判定はお通しと同じ）
+      grp.forEach(function (m, pi) {
+        var P = g.plates[pi], rx = P.rx * ps, k = rx / 40;
+        ellp(x, P.cx, P.cy + 5 * k + 2, rx + 2, 10 * k, 'rgba(0,0,0,0.18)');
+        ellp(x, P.cx, P.cy, rx, 12 * k, '#ffffff', INK, 2);
+        ellp(x, P.cx, P.cy - 1.5, rx * 0.72, 7.5 * k, '#eef6fc', '#a6d8f0', 1.2);
+        var landed = m.s.n - s.fly.filter(function (f) { return f.p === pi; }).length;
+        for (var i = 0; i < Math.min(landed, spots.length); i++) item(x, P.cx + spots[i][0] * k * 0.62, P.cy + spots[i][1] * k * 0.42 - 2, Math.max(0.7, k * 0.95), i + pi * 5);
+      });
+      // 大皿（レンジであたためた山もり）
+      var cx = J.x + J.w / 2 + 4, cy = J.y + J.h - 26;
+      ellp(x, cx, cy + 9, 44, 22, 'rgba(0,0,0,0.15)');
+      ellp(x, cx, cy, 42, 22, '#ffffff', INK, 2.5);
+      ellp(x, cx, cy - 2, 31, 15, '#eef6fc', '#8fd3f4', 1.5);
+      for (var q = 0; q < 16; q++) item(x, cx - 24 + (q * 10) % 50, cy - 2 - Math.floor(q / 6) * 9, 1.35, q);
+      // ゆげ
+      x.strokeStyle = 'rgba(160,190,220,0.6)'; x.lineWidth = 1.5;
+      for (var w = 0; w < 3; w++) { var sx = cx - 14 + w * 14, ph = Math.sin(t * 3 + w); x.beginPath(); x.moveTo(sx, cy - 30); x.quadraticCurveTo(sx + 5 * ph, cy - 40, sx, cy - 50); x.stroke(); }
+      // トング
+      x.save(); x.translate(J.x + J.w - 6, J.y + 30); x.rotate(0.55);
+      rr(x, -4, -40, 3, 44, 1.5, '#c8d0dc', INK, 1.2); rr(x, 1, -40, 3, 44, 1.5, '#c8d0dc', INK, 1.2);
+      x.restore();
+      s.fly.forEach(function (f) {
+        var P = g.plates[f.p]; if (!P) return;
+        var p = f.t / 0.35, sx2 = cx, sy = cy - 14, ex = P.cx + (f.k % 3 - 1) * 6, ey = P.cy - 10;
+        var fx = sx2 + (ex - sx2) * p, fy = sy + (ey - sy) * p - Math.sin(p * PI) * 40;
+        rr(x, fx - 6, fy - 22, 3, 18, 1.5, '#c8d0dc', INK, 1); rr(x, fx + 3, fy - 22, 3, 18, 1.5, '#c8d0dc', INK, 1);
+        item(x, fx, fy, 0.9, f.k);
+      });
+      if (grp.every(function (m) { return m.s.n === 0; })) text(x, 'タップ！', cx, J.y + 8, 12, '#ff4fa0', 'center');
+      button(x, g.a.btn, '提供する', grp.some(function (m) { return m.s.n > 0; }), T.btnDown);
+    };
+  }
+
   // お絵描きオムライス（リリロゼ・どりちゅみの両方。出るのはまれ）：うすい下絵の上を指でなぞってケチャップで描く。線の長さの合計が決まった量になったら成功（形の正確さは見ない）
   function omuSketch(x, cx, cy, r, kind) {
     x.save(); x.strokeStyle = 'rgba(176,64,40,0.75)'; x.lineWidth = 2.2; x.setLineDash([5, 4]); x.lineCap = 'round';
@@ -475,13 +544,13 @@
 
   // ④ チャチャだっこ（レア）
   D.chacha = {
-    name: 'チャチャだっこ', icon: 'chacha', rare: true,
-    how: ['チャチャを指でなでなでしてあげよう', '（パソコンはクリックでもOK）'],
+    name: TD.T.menuHug, icon: 'chacha', rare: true,
+    how: TD.T.hugHow,
     init: function (T) { T.s = { prog: 0, anger: 0, joyT: 0, last: null, on: null, hearts: [], punT: 0, blink: 0 }; },
     update: function (T, dt, api) {
       var s = T.s;
-      if (s.prog >= 1) { api.finish(T, 'great', 'チャチャ、うれしそう！'); return; }
-      if (s.anger >= 1) { api.finish(T, 'fail', 'えりいちゃん、おこっちゃった！'); return; }
+      if (s.prog >= 1) { api.finish(T, 'great', TD.T.hugOk); return; }
+      if (s.anger >= 1) { api.finish(T, 'fail', TD.T.hero.angry); return; }
       s.anger = Math.max(0, s.anger - C.chacha.angerDecay * dt);
       s.joyT = Math.max(0, s.joyT - dt);
       s.punT = Math.max(0, s.punT - dt);
@@ -523,7 +592,7 @@
         rr(x, B.x + 60, by + 23, 96, 8, 3, '#2a1a3a', '#8a7a9a', 1);
         rr(x, B.x + 60, by + 23, 96 * (1 - Math.min(1, s.anger)), 8, 3, s.anger > 0.6 ? '#ff5a5a' : '#8ad87a');
       }
-      if (s.prog === 0) text(x, 'チャチャをなでて！', g.cha.x + g.cha.w / 2, g.cha.y + g.cha.h + 16, 12, '#ff4fa0', 'center', 'middle', '#1a1028');
+      if (s.prog === 0) text(x, TD.T.hugPrompt, g.cha.x + g.cha.w / 2, g.cha.y + g.cha.h + 16, 12, '#ff4fa0', 'center', 'middle', '#1a1028');
     },
     touch: function (T, px, py, api, B, click) {
       var g = this.geo(B), s = T.s;
@@ -570,7 +639,7 @@
 
   // ⑤ シャルえさ（レア）
   D.shar = {
-    name: 'シャルえさ', icon: 'shar', rare: true,
+    name: TD.T.menuFeed, icon: 'shar', rare: true,
     how: ['えさマシンを長おしすると、ごはんが出ます', '2びょうくらいがちょうどいい。はなすとあげるよ'],
     init: function (T) { T.s = { food: 0, hold: false, bits: [] }; },
     update: function (T, dt, api) {
@@ -610,7 +679,7 @@
       ellp(x, bw.cx, bw.cy, 30, 9, '#e0507e', INK, 2);
       x.fillStyle = '#e0507e'; x.beginPath(); x.moveTo(bw.cx - 30, bw.cy); x.lineTo(bw.cx - 24, bw.cy + 12); x.lineTo(bw.cx + 24, bw.cy + 12); x.lineTo(bw.cx + 30, bw.cy); x.fill();
       x.strokeStyle = INK; x.lineWidth = 2; x.stroke();
-      text(x, 'シャル', bw.cx, bw.cy + 9, 9, '#ffffff', 'center', 'middle');
+      text(x, TD.T.dogA.name, bw.cx, bw.cy + 9, 9, '#ffffff', 'center', 'middle');
       // シャル
       var img = S.shar.sit[Math.floor(t * (s.hold ? 6 : 2)) % 2];
       sprite(x, img, g.dog.x, g.dog.y, g.k);
@@ -621,7 +690,7 @@
     // 指をはなしたら、そのままシャルにあげて判定
     judge: function (T, api) {
       var f = T.s.food, c = C.shar;
-      if (f >= c.great[0] && f <= c.great[1]) { api.sfx('wan'); api.finish(T, 'great', 'シャル、大よろこび！'); }
+      if (f >= c.great[0] && f <= c.great[1]) { api.sfx(TD.T.petSfx || 'wan'); api.finish(T, 'great', TD.T.feedOk); }
       else if (f >= c.good[0] && f <= c.good[1]) api.finish(T, 'good', f < c.great[0] ? 'ちょっと少なめ' : 'ちょっと多め');
       else api.finish(T, 'fail', f < c.good[0] ? 'たりない…' : '多すぎ…');
     },
@@ -638,6 +707,42 @@
     }
   };
 
+  // どりちゅみのオリシャン（雰囲気だけ合わせた自作の絵柄。注文ごとに3種類から）：白にリボン・ターコイズに星・白と水色のストライプ
+  function dreamyBottle(x, s, b, t) {
+    if (s.dv == null) s.dv = Math.floor(Math.random() * 3);
+    x.save(); x.translate(b.x + b.w / 2, b.y + b.h);
+    var bw = b.w, bh2 = b.h, v = s.dv;
+    function bottlePath() { x.beginPath(); x.moveTo(-bw / 2, 0); x.lineTo(-bw / 2, -bh2 * 0.55); x.quadraticCurveTo(-bw / 2, -bh2 * 0.72, -7, -bh2 * 0.78); x.lineTo(-7, -bh2 + 12); x.lineTo(7, -bh2 + 12); x.lineTo(7, -bh2 * 0.78); x.quadraticCurveTo(bw / 2, -bh2 * 0.72, bw / 2, -bh2 * 0.55); x.lineTo(bw / 2, 0); x.closePath(); }
+    x.fillStyle = v === 1 ? '#3ec8e0' : '#f4f8fc'; bottlePath(); x.fill();
+    x.save(); bottlePath(); x.clip();
+    if (v === 1) { for (var k = 0; k < 16; k++) star4(x, -bw / 2 + ((k * 37) % bw), -bh2 * 0.1 - ((k * 53) % (bh2 * 0.7)), 2 + (k % 3), 'rgba(255,255,255,0.9)'); }
+    if (v === 2) { for (var st2 = -bw / 2; st2 < bw / 2; st2 += 8) { x.fillStyle = '#a6d8f0'; x.fillRect(st2, -bh2, 4, bh2); } }
+    if (v === 0) { x.fillStyle = 'rgba(166,216,240,0.35)'; x.fillRect(-bw / 2, -bh2 * 0.3, bw, bh2 * 0.3); }
+    x.fillStyle = v === 1 ? '#c8f2fa' : '#c8d4e0'; x.fillRect(-10, -bh2, 20, bh2 * 0.2);   // 銀の首
+    x.fillStyle = 'rgba(255,255,255,0.35)'; x.fillRect(-bw / 2 + 4, -bh2 * 0.7, 4, bh2 * 0.66);
+    x.restore();
+    x.strokeStyle = INK; x.lineWidth = 2.5; bottlePath(); x.stroke();
+    if (v === 1) {   // 白いハートの紋章
+      var hy = -bh2 * 0.38; x.fillStyle = '#ffffff';
+      x.beginPath(); x.arc(-4, hy - 2, 5, 0, PI * 2); x.arc(4, hy - 2, 5, 0, PI * 2); x.fill();
+      x.beginPath(); x.moveTo(-9, hy); x.lineTo(9, hy); x.lineTo(0, hy + 10); x.closePath(); x.fill();
+      text(x, 'Star', 0, hy + 1, 7, '#2a9ab8', 'center', 'middle');
+    } else {   // 大きなリボン
+      var ry = -bh2 * 0.66, rc = v === 2 ? '#ffffff' : '#8fd3f4';
+      x.fillStyle = rc; x.strokeStyle = INK; x.lineWidth = 1.2;
+      x.beginPath(); x.moveTo(0, ry); x.quadraticCurveTo(-16, ry - 12, -15, ry + 4); x.closePath(); x.fill(); x.stroke();
+      x.beginPath(); x.moveTo(0, ry); x.quadraticCurveTo(16, ry - 12, 15, ry + 4); x.closePath(); x.fill(); x.stroke();
+      x.beginPath(); x.moveTo(-2, ry); x.lineTo(-7, ry + 16); x.lineTo(-3, ry + 14); x.closePath(); x.fill(); x.stroke();
+      x.beginPath(); x.moveTo(2, ry); x.lineTo(7, ry + 16); x.lineTo(3, ry + 14); x.closePath(); x.fill(); x.stroke();
+      ellp(x, 0, ry, 3, 3, v === 2 ? '#8fd3f4' : '#ffffff', INK, 1);
+      if (v === 0) text(x, 'Sky', 0, -bh2 * 0.3, 7, '#5aa2d2', 'center', 'middle');
+    }
+    if (s.phase === 'cork') {
+      rr(x, -6, -bh2 + 2, 12, 12, 3, '#e8f2fa', INK, 1.5);
+      if (s.cork > 0) { x.strokeStyle = '#5aa2d2'; x.lineWidth = 3; x.beginPath(); x.arc(0, -bh2 + 8, 13, -PI / 2, -PI / 2 + PI * 2 * Math.min(1, s.cork / C.champ.corkHold)); x.stroke(); }
+    }
+    x.restore();
+  }
   // ⑥ シャンパン（レア）
   D.champ = {
     name: 'シャンパン', icon: 'champ', rare: true,
@@ -693,6 +798,7 @@
         if (s.phase === 'pour' && i === s.cur) text(x, '▼', G.cx, top - 6, 12, '#ff4fa0', 'center');
           },
     drawBottle: function (x, s, b, t) {
+      if (TD.T.ui === 'dreamy') return dreamyBottle(x, s, b, t);
       var tilt = 0;
       x.save(); x.translate(b.x + b.w / 2, b.y + b.h); x.rotate(tilt);
       var bw = b.w, bh2 = b.h;
@@ -719,7 +825,7 @@
       rr(x, -bw / 2 + 4, ly, bw - 8, lh, 3, '#7a2a3e', '#f2e6ea', 1.2);
       x.fillStyle = '#a8343a'; x.fillRect(-bw / 2 + 7, ly + 3, bw - 14, lh * 0.4);
       for (var ck = 0; ck < 4; ck++) { x.fillStyle = 'rgba(40,10,20,0.35)'; x.fillRect(-bw / 2 + 7 + ck * 7, ly + 3, 3, lh * 0.4); }
-      text(x, 'Lilly*', 0, ly + lh * 0.25 + 2, 7, '#ffffff', 'center', 'middle');
+      text(x, TD.T.champLabel, 0, ly + lh * 0.25 + 2, 7, '#ffffff', 'center', 'middle');
       text(x, 'Roserium', 0, ly + lh * 0.5 + 2, 6, '#ffffff', 'center', 'middle');
       [[-bw / 2 + 7, ly + 3], [bw / 2 - 7, ly + 4], [bw / 2 - 8, ly + lh - 5], [-bw / 2 + 7, ly + lh - 4]].forEach(function (rp) { ellp(x, rp[0], rp[1], 3.2, 3, '#ffffff', '#c8b0b8', 0.8); ellp(x, rp[0], rp[1], 1.2, 1.2, '#e8d8dc'); });
       x.strokeStyle = '#f2e6ea'; x.lineWidth = 1.2;
@@ -765,7 +871,7 @@
       });
       // ステップ表示
       var labels = ['①せん', '②氷', '③注ぐ'], ph = { cork: 0, ice: 1, pour: 2 }[s.phase];
-      labels.forEach(function (l, i) { rr(x, B.x + 6 + i * 58, g.a.btn.y + 6, 54, 24, 6, i === ph ? '#ff4fa0' : (i < ph ? '#5a8a5a' : '#3a2a5a'), '#ffffff', 1.5); text(x, l, B.x + 33 + i * 58, g.a.btn.y + 18, 12, '#ffffff', 'center', 'middle'); });
+      labels.forEach(function (l, i) { rr(x, B.x + 6 + i * 58, g.a.btn.y + 6, 54, 24, 6, i === ph ? '#ff4fa0' : (i < ph ? '#5a8a5a' : '#3a2a5a'), '#ffffff', 1.5); var ul = K.uiLight; K.uiLight = false; text(x, l, B.x + 33 + i * 58, g.a.btn.y + 18, 12, '#ffffff', 'center', 'middle'); K.uiLight = ul; });   // 色のついたボタンの上の文字は白のまま
       text(x, 'グラス ' + s.n + 'こ', B.x + B.w - 8, g.a.btn.y + 22, 12, '#ffe07a', 'right', 'middle');
     },
     down: function (T, px, py, api, B) {
@@ -1069,8 +1175,9 @@
     face: function (s) { return s.tau >= C.cheki.period - C.cheki.blink ? 'blink' : 'idle'; },
     draw: function (x, T, B, t) {
       var g = this.geo(B), s = T.s, F = g.frame;
-      rr(x, F.x, F.y, F.w, F.h, 8, '#ffd8e8', INK, 2);
-      for (var k = 0; k < 8; k++) star4(x, F.x + 14 + (k * 47) % (F.w - 20), F.y + 16 + (k * 31) % (F.h - 24), 3 + (Math.floor(t * 4) + k) % 3, 'rgba(255,255,255,0.9)');
+      if (S.chekiBg) { S.chekiBg(x, F.x, F.y, F.w, F.h, t); x.strokeStyle = INK; x.lineWidth = 2; x.strokeRect(F.x, F.y, F.w, F.h); }   // お店のチェキスポット（テーマ）
+      else rr(x, F.x, F.y, F.w, F.h, 8, '#ffd8e8', INK, 2);
+      if (!S.chekiBg) for (var k = 0; k < 8; k++) star4(x, F.x + 14 + (k * 47) % (F.w - 20), F.y + 16 + (k * 31) % (F.h - 24), 3 + (Math.floor(t * 4) + k) % 3, 'rgba(255,255,255,0.9)');
       var img = S.pose(POSES[s.cur].id, this.face(s));
       var k3 = 3, iw = img.width * k3, ih = img.height * k3;
       x.save(); x.beginPath(); x.rect(F.x + 2, F.y + 2, F.w - 4, F.h - 4); x.clip();
@@ -1121,7 +1228,7 @@
       },
       geo: function (B) {
         var a = areas(B), M = a.M, cx = a.cx, gh = Math.min(104, M.h - 60);
-        return { a: a, B: { x: cx + 22, y: M.y + 2, w: 78, h: 42 }, glass: { cx: cx, top: M.y + M.h - 4 - gh, bot: M.y + M.h - 4, tw: 70, bw: 56 } };
+        return { a: a, B: { x: cx + 22, y: M.y + 2, w: 78, h: 42 }, glass: { cx: cx, top: M.y + M.h - 4 - gh, bot: M.y + M.h - 4, tw: TUMBLER ? 54 : 70, bw: TUMBLER ? 46 : 56 } };
       },
       draw: function (x, T, B, t) {
         var g = this.geo(B), s = T.s, G = g.glass, r = g.B;
@@ -1329,6 +1436,63 @@
     name: '妨害：皿洗い', icon: 'dish', jam: true, staff: true, scoreKey: 'jam', plates: 20,
     how: ['妨害！お皿が20まいもたまった', '画面をなでて1まいずつ。クリアするまで消えないよ']
   });
+  // どりちゅみ（お通しなし）：皿洗いのかわりにグラスみがき。なでかた・数・点数・時間は皿洗いと同じ（中身の種類も dish のまま）
+  if (TD.T.dishName === 'グラスみがき') {
+    D.dish.name = 'グラスみがき';
+    D.dish.how = ['くもったグラスを布できゅっきゅっ（ひとなでで1こ）', '10こみがいたら完了！（パソコンはクリックでもOK）'];
+    D.jamdish.name = '妨害：グラスみがき';
+    D.jamdish.how = ['妨害！くもったグラスが20こもたまった', '画面をなでて1こずつ。クリアするまで消えないよ'];
+    var dishUpdate = D.dish.update;
+    D.dish.update = function (T, dt, api) {
+      var s = T.s;
+      if (s.washed >= s.n && !s.fin) { s.fin = true; api.finish(T, 'great', T.def.jam ? '妨害クリア！' : 'グラス、きらきら！'); return; }
+      dishUpdate.call(this, T, dt, api);
+    };
+    var glass = function (x, cx, by, sc, cloud) {   // 取っ手のない背の高いタンブラー（お客さん用は大きく、キャスト用はかなり小さい）
+      var tw = 10 * sc, bw = 8 * sc, h = 30 * sc;
+      x.save();
+      x.beginPath(); x.moveTo(cx - tw, by - h); x.lineTo(cx + tw, by - h); x.lineTo(cx + bw, by); x.lineTo(cx - bw, by); x.closePath();
+      x.fillStyle = 'rgba(230,246,255,0.6)'; x.fill();
+      x.save(); x.clip();
+      if (cloud > 0) { x.globalAlpha = cloud * 0.85; x.fillStyle = '#c4c8d2'; x.fillRect(cx - tw, by - h, tw * 2, h); x.fillStyle = '#e4e8ee'; x.fillRect(cx - tw * 0.6, by - h * 0.85, tw * 0.5, h * 0.3); }
+      else { x.fillStyle = 'rgba(255,255,255,0.95)'; x.fillRect(cx - tw * 0.65, by - h * 0.88, Math.max(1.2, tw * 0.18), h * 0.6); }
+      x.restore();
+      x.fillStyle = 'rgba(200,225,245,0.9)'; x.fillRect(cx - bw, by - 3 * sc, bw * 2, 3 * sc);   // あつい底
+      x.strokeStyle = INK; x.lineWidth = 1.3; x.stroke();
+      x.restore();
+    };
+    var gsz = function (i) { return i % 3 === 2 ? 0.55 : 1; };   // 3こに1こはキャスト用の小さいグラス
+    D.dish.draw = function (x, T, B, t) {
+      var g = this.geo(B), s = T.s, k = g.sink, n = s.n, left = n - s.washed, cx = k.x + k.w / 2;
+      // 水色のトレイ（くもったグラスがならぶ）
+      rr(x, k.x - 6, k.y - 6, k.w + 12, k.h + 12, 10, '#dff1fb', INK, 2.5);
+      rr(x, k.x, k.y + k.h - 18, k.w, 14, 5, '#a6d8f0', INK, 1.5);
+      var cols = Math.min(5, left), back = Math.max(0, left - cols);
+      if (back > 0) text(x, 'うしろにも ' + back + ' こ', k.x + 10, k.y + 12, 10, '#5a7aa8', 'left', 'middle');
+      for (var j = 0; j < cols; j++) {
+        var gx = cols === 1 ? cx : k.x + 20 + j * ((k.w - 40) / Math.max(1, cols - 1)), cur = j === cols - 1;
+        glass(x, gx, k.y + k.h - 12, 1.05 * gsz(left - cols + j), cur ? 1 - s.prog : 1);
+      }
+      s.bubbles.forEach(function (b) { var p = b.t / 0.8; x.globalAlpha = 1 - p; star4(x, b.x, b.y - p * 12, 2 + b.r * 0.6, '#ffffff'); x.globalAlpha = 1; });
+      // みがいたグラス（右の棚）
+      var r = g.rack;
+      rr(x, r.x, r.y + r.h - 30, r.w, 30, 4, 'rgba(255,255,255,0.92)', INK, 2);
+      var rs = Math.min(5.4, (r.w - 12) / Math.max(1, n));
+      for (var q2 = 0; q2 < s.washed; q2++) glass(x, r.x + 7 + q2 * rs, r.y + r.h - 32, 0.4 * gsz(q2), 0);
+      s.done.forEach(function (d) { var p = d.t / 0.6; x.globalAlpha = 1 - p; text(x, 'キュッ', r.x + r.w / 2, r.y + r.h - 70 - p * 12, 11, '#9ae8ff', 'center', 'middle'); x.globalAlpha = 1; });
+      text(x, 'あと ' + left + ' こ', k.x + k.w + 6, k.y - 14, 12, '#ffe07a', 'right', 'middle');
+      // 白い布を持った手
+      var sp = s.sp || { x: cx + 30, y: k.y + 30 };
+      ellp(x, sp.x + 14, sp.y + 14, 13, 9, '#f8d8c0', INK, 1.5);
+      rr(x, sp.x - 16, sp.y - 10, 30, 18, 6, '#ffffff', INK, 1.5);
+      rr(x, sp.x - 16, sp.y + 2, 30, 4, 2, '#a6d8f0');
+      if (s.washed === 0 && s.prog === 0) text(x, 'きゅっきゅっ！', cx, k.y + 30, 13, '#5aa2d2', 'center', 'middle', '#ffffff');
+      var by = g.a.btn.y + 8;
+      text(x, 'みがいたグラス', B.x + 8, by + 10, 11, '#bfe4f6');
+      var qs = Math.min(13, (B.w - 104) / n);
+      for (var q = 0; q < n; q++) ellp(x, B.x + 92 + q * qs, by + 6, Math.min(5, qs * 0.42), 3, q < s.washed ? '#ffffff' : '#2a3a6a', '#7aa0c8', 1);
+    };
+  }
 
 
   // ---------------- ボードゲーム：犬さがし ----------------
@@ -1338,8 +1502,8 @@
   // シャル・チャチャ（ほんものの2ひき）は、すわった正面の絵で
   var DOG_LOOKALIKE = [1, 2, 5];   // 白いプードル・白いたれ耳・茶色のプードル：シャルとチャチャに見えるので、2ひきが正解の回だけ出さない
   function drawDog(x, cx, cy, sz, kind) {
-    if (kind === 'shar' || kind === 'chacha') {
-      var img = (kind === 'shar' ? S.sharFront : S.chaFront).sit[0], hh = sz * 1.05, ww = hh * img.width / img.height;
+    if (kind === 'shar' || kind === 'chacha' || (typeof kind === 'string' && kind.indexOf('usaD') === 0)) {
+      var img = (kind === 'shar' ? S.sharFront : (kind === 'chacha' ? S.chaFront : S.usaDecoy[+kind.slice(4)])).sit[0], hh = sz * 1.05, ww = hh * img.width / img.height;
       x.drawImage(img, cx - ww / 2, cy - hh / 2, ww, hh);
       return;
     }
@@ -1365,12 +1529,19 @@
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   D.dogfind = {
     name: '犬さがし', icon: 'dogfind',
-    how: ['左と右、どちらにもいるワンちゃんが1ぴきだけ', 'そのワンちゃんをタップ！ちがう子だと失敗'], per: 5,
+    how: [TD.T.pets === 'usagi' ? '左と右、どちらにもいる子が1ぴきだけ' : '左と右、どちらにもいるワンちゃんが1ぴきだけ', TD.T.pets === 'usagi' ? 'その子をタップ！ちがう子だと失敗' : 'そのワンちゃんをタップ！ちがう子だと失敗'], per: 5,
     init: function (T) {
       // たまに（1割）両方にいる子がシャルかチャチャ。見つけるとボーナス。ハズレの子には2ひきは出さず、その回だけ見まちがえそうな子もはずす
       var star = Math.random() < C.dogStar.chance;
-      var kinds = shuffle(Array.from({ length: DOG_SHAPES.length * DOG_COLS.length }, function (_, i) { return i; }).filter(function (k) { return !star || DOG_LOOKALIKE.indexOf(k) < 0; })).slice(0, this.per * 2 - 1);
+      var usa = TD.T.pets === 'usagi';
+      var kinds = shuffle(Array.from({ length: DOG_SHAPES.length * DOG_COLS.length }, function (_, i) { return i; }).filter(function (k) { return !star || usa || DOG_LOOKALIKE.indexOf(k) < 0; })).slice(0, this.per * 2 - 1);
       if (star) kinds[0] = Math.random() < 0.5 ? 'shar' : 'chacha';
+      // うさぎのお店：どの回にも色ちがいのうさぎを左右に1〜2ひきずつまぜる（うさぎがいるだけで答えがわからないように）。出る割合と点数はリリロゼと同じ
+      if (usa) {
+        var ud = shuffle(['usaD0', 'usaD1', 'usaD2', 'usaD3']), nl = 1 + Math.floor(Math.random() * 2), nr = 1 + Math.floor(Math.random() * 2), q = 0, ii;
+        for (ii = 0; ii < nl; ii++) kinds[1 + ii] = ud[q++];
+        for (ii = 0; ii < nr; ii++) kinds[this.per + ii] = ud[q++];
+      }
       var common = kinds[0], csz = 0.82 + Math.random() * 0.3, n = this.per;
       function side(list) {
         var slots = shuffle(Array.from({ length: n }, function (_, i) { return i; })), rot = Math.random() * PI * 2;
@@ -1403,7 +1574,7 @@
         s[pr[0]].forEach(function (d) { var p = self.pos(pr[1], g.rad, d), dd = Math.hypot(px - p.x, py - p.y); if (dd < base * d.sz * 0.62 && dd < bd) { bd = dd; best = d; } });
       });
       if (!best) return;
-      if (best.kind === s.common) { if (typeof s.common === 'string') { T.plus = { v: C.dogStar.bonus, label: (s.common === 'shar' ? 'シャル' : 'チャチャ') + 'みつけたボーナス' }; api.sfx('bonus'); } api.finish(T, 'great', typeof s.common === 'string' ? (s.common === 'shar' ? 'シャルみーつけた！' : 'チャチャみーつけた！') : 'みつけた！'); }
+      if (best.kind === s.common) { if (typeof s.common === 'string') { T.plus = { v: C.dogStar.bonus, label: (s.common === 'shar' ? TD.T.dogA.name : TD.T.dogB.name) + 'みつけたボーナス' }; api.sfx('bonus'); } api.finish(T, 'great', typeof s.common === 'string' ? (s.common === 'shar' ? TD.T.dogA.name : TD.T.dogB.name) + 'みーつけた！' : 'みつけた！'); }
       else api.finish(T, 'fail', 'ちがうワンちゃん…');
     },
     up: function () {}
@@ -1420,7 +1591,7 @@
         s[pr[0]].forEach(function (d) { var p = self.pos(pr[1], g.rad, d), dd = Math.hypot(px - p.x, py - p.y); if (dd < base * d.sz * 0.62 && dd < bd) { bd = dd; best = d; } });
       });
       if (!best) return;
-      if (best.kind === s.common) { if (typeof s.common === 'string') { T.jamScore = C.score.jam.great + C.dogStar.bonus; api.sfx('bonus'); } api.finish(T, 'great', typeof s.common === 'string' ? (s.common === 'shar' ? 'シャルみーつけた！妨害クリア' : 'チャチャみーつけた！妨害クリア') : '妨害クリア！'); }
+      if (best.kind === s.common) { if (typeof s.common === 'string') { T.jamScore = C.score.jam.great + C.dogStar.bonus; api.sfx('bonus'); } api.finish(T, 'great', typeof s.common === 'string' ? (s.common === 'shar' ? TD.T.dogA.name : TD.T.dogB.name) + 'みーつけた！妨害クリア' : '妨害クリア！'); }
       else { api.sfx('fail'); api.hint('ちがう子！配りなおし'); this.init(T); }
     }
   });
@@ -1819,12 +1990,12 @@
     x.translate(cx, cy); x.rotate((ph.grade === 'fail' ? 0.18 : -0.08) * p); x.scale(0.6 + 0.4 * p, 0.6 + 0.4 * p);
     rr(x, -w / 2 + 3, -h / 2 + 4, w, h, 3, 'rgba(0,0,0,0.35)');
     rr(x, -w / 2, -h / 2, w, h, 3, '#ffffff', '#d8d0d8', 1);
-    x.fillStyle = '#ffd8e8'; x.fillRect(-w / 2 + 8, -h / 2 + 8, w - 16, h - 40);
+    if (S.chekiBg) S.chekiBg(x, -w / 2 + 8, -h / 2 + 8, w - 16, h - 40, 0); else { x.fillStyle = '#ffd8e8'; x.fillRect(-w / 2 + 8, -h / 2 + 8, w - 16, h - 40); }
     var img = S.pose(ph.pose, ph.face), k = 2;
     x.save(); x.beginPath(); x.rect(-w / 2 + 8, -h / 2 + 8, w - 16, h - 40); x.clip();
     sprite(x, img, -img.width * k / 2, -h / 2 + 8 + (h - 40) - img.height * k + 18, k);
     x.restore();
-    text(x, ph.grade === 'great' ? 'えりい ♡' : (ph.grade === 'good' ? 'ぱちっ…？' : 'あれ？'), 0, h / 2 - 14, 13, '#e0507e', 'center', 'middle');
+    text(x, ph.grade === 'great' ? TD.T.hero.sign : (ph.grade === 'good' ? 'ぱちっ…？' : 'あれ？'), 0, h / 2 - 14, 13, '#e0507e', 'center', 'middle');
     x.restore();
   };
 })();

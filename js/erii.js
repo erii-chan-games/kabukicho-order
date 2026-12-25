@@ -1,16 +1,26 @@
 // erii.js : チャチャをだっこしているえりいちゃん（ツインテール・少し細かいドット絵）
 (function () {
   'use strict';
-  var TD = window.TD, S = TD.S;
+  var TD = window.TD;
+  function build(S, T) {
   var ell = TD.ell, rect = TD.rect, poly = TD.poly;
   var SKIN = '#fbe0d0', SKIN2 = '#f0c2ae', SKIN3 = '#e4a894';
   var HAIR = '#221a1e', HAIR2 = '#3a2c32', HAIR3 = '#4e3c44';
   var RIB = '#8fd07a', RIB2 = '#5aa44a';
   var OY = 0;
+  // お店のテーマが どりちゅみ のときは、同じ画風・同じ頭身ではるなさんを描く（こい茶色のゆるふわロング・うすい前髪・水色の制服）
+  var HL = !!(T && T.hero && T.hero.look === 'haruna');
+  if (HL) { HAIR = '#4a2e24'; HAIR2 = '#6a4434'; HAIR3 = '#7e5442'; RIB = '#a6d8f0'; RIB2 = '#5aa2d2'; }
+  var DB = '#a6d8f0', DB2 = '#82c2e6', DB3 = '#5aa2d2', DG = '#b8c4d0', DW = '#ffffff';
   // ドクロで顔色が悪くなる（0: ふつう 1: ちょっと青い 2: まっさお）
   var FACES = [['#fbe0d0', '#f0c2ae', '#ff9fb0'], ['#ece0ee', '#dcc8de', '#f0a8c0'], ['#d6dcf4', '#bcc4e4', '#c8b8e8']]; // 頭と体を下へずらす量（上にトランポリンを持つぶん）
 
   function plaid(x, ox, oy, w, h) {
+    if (HL) {   // 水色と白のストライプ
+      rect(x, ox, oy, w, h, DB);
+      for (var si = 0; si < w; si += 4) rect(x, ox + si, oy, 2, h, DW);
+      return;
+    }
     rect(x, ox, oy, w, h, '#a8343a');
     for (var i = 0; i < w; i += 4) rect(x, ox + i, oy, 1, h, '#6e2626');
     for (var j = 0; j < h; j += 4) rect(x, ox, oy + j, w, 1, '#6e2626');
@@ -26,8 +36,14 @@
   function arm(x, sx, sy, hx, hy) {
     var dx = hx - sx, dy = hy - sy, L = Math.sqrt(dx * dx + dy * dy), a = Math.atan2(dy, dx);
     x.save(); x.translate(sx, sy); x.rotate(a);
+    if (HL) {   // 白いパフスリーブ・はだの腕・手首の白いフリル
+      clip(x, [0, -3, L - 3, -2.5, L - 3, 2.5, 0, 3], function () { rect(x, -2, -4, L + 2, 8, SKIN); });
+      ell(x, 2.5, 0, 4.2, 4, DW); ell(x, 2.5, 1.5, 3.6, 1.6, '#dfeaf2');
+      rect(x, L - 4.5, -3, 2, 6, DW);
+    } else {
     clip(x, [0, -3.5, L - 3, -3, L - 3, 3, 0, 3.5], function () { x.save(); x.rotate(-a); plaid(x, -30, -30, 60, 60); x.restore(); });
     rect(x, L - 4, -3, 1.5, 6, '#7a8a2e');
+    }
     ell(x, L - 0.5, 0, 2.6, 2.4, SKIN);
     x.restore();
   }
@@ -38,6 +54,18 @@
     var lv = o.lv || 0, FC = FACES[lv];
     var hy = o.push ? -1 : 0; // 押し上げたとき手が上へ
     x.save(); x.translate(0, OY + (o.oy || 0));
+    // ---- うしろ髪（はるなさん：ゆるふわのロング）----
+    if (HL) {
+      poly(x, [cx - 13, 16, cx + 13, 16, cx + 15, 46, cx - 15, 46], HAIR);
+      [-1, 1].forEach(function (s) {
+        for (var k = 0; k <= 12; k++) {
+          var t = k / 12, px = cx + s * (12.5 + t * 3.5 + Math.sin(t * 7) * 1.4) + sw * t * 2;
+          ell(x, px, 14 + t * 36, 4.4 - t * 1.4, 3.6, HAIR);
+        }
+        for (var q = 2; q < 10; q++) rect(x, Math.round(cx + s * (12.5 + q * 0.35 + Math.sin(q * 0.58) * 1.4) + sw * q * 0.2) - (s > 0 ? 1 : 0), 14 + q * 3.8, 1, 2, HAIR3);
+        ell(x, cx + s * 14 + sw * 2, 50, 2.6, 2, HAIR2);
+      });
+    } else
     // ---- ツインテール（うしろ）----
     [-1, 1].forEach(function (s) {
       for (var k = 0; k <= 10; k++) {
@@ -62,27 +90,51 @@
     });
     // ---- スカート ----
     var sk = [cx - 11, 41, cx + 11, 41, cx + 17, 55, cx - 17, 55];
+    if (HL) {   // 何段ものフリル（水色と灰色）と白いエプロン
+      clip(x, sk, function () { rect(x, cx - 20, 40, 40, 16, DB); rect(x, cx - 20, 45, 40, 1.5, DW); rect(x, cx - 20, 49, 40, 1.5, DG); rect(x, cx - 20, 53, 40, 1.5, DW); });
+      poly(x, [cx - 6, 41, cx + 6, 41, cx + 8, 53, cx - 8, 53], DW); rect(x, cx - 8, 52, 16, 1, '#dfeaf2');
+      for (var fr = -16; fr <= 16; fr += 3) ell(x, cx + fr, 55, 1.6, 1.2, fr % 2 ? DW : DG);
+    } else {
     clip(x, sk, function () { plaid(x, cx - 20, 40, 40, 16); });
     for (var p = -12; p <= 12; p += 6) { x.fillStyle = '#5e1e22'; x.beginPath(); x.moveTo(cx + p * 0.6, 42); x.lineTo(cx + p, 55); x.lineTo(cx + p + 1, 55); x.lineTo(cx + p * 0.6 + 1, 42); x.fill(); }
     rect(x, cx - 17, 54, 34, 2, '#7a8a2e');
+    }
     // ---- 胴 ----
     clip(x, [cx - 9, 28, cx + 9, 28, cx + 11, 43, cx - 11, 43], function () { plaid(x, cx - 14, 27, 28, 17); });
+    if (HL) {   // 胸の編み上げ
+      rect(x, cx - 2.5, 32, 5, 10, DB2);
+      for (var lc = 33; lc < 42; lc += 2.5) { rect(x, cx - 2, lc, 4, 0.8, DW); }
+    } else {
     rect(x, cx - 0.5, 34, 1, 9, '#6e2626');
     rect(x, cx - 3, 36, 2, 2, '#f2c14e'); rect(x, cx + 2, 36, 2, 2, '#f2c14e');
     rect(x, cx - 3, 40, 2, 2, '#f2c14e'); rect(x, cx + 2, 40, 2, 2, '#f2c14e');
     rect(x, cx - 9, 40, 4, 1, '#c8a050'); rect(x, cx + 5, 40, 4, 1, '#c8a050');
+    }
     // ---- 首・えり・リボン ----
     rect(x, cx - 2.5, 26, 5, 3, FC[1]);
     poly(x, [cx - 6, 27, cx, 33, cx, 29], '#ffffff');
     poly(x, [cx + 6, 27, cx, 33, cx, 29], '#ffffff');
-    poly(x, [cx - 5.5, 28.5, cx, 31, cx - 5.5, 33.5], '#e0242c');
-    poly(x, [cx + 5.5, 28.5, cx, 31, cx + 5.5, 33.5], '#e0242c');
+    poly(x, [cx - 5.5, 28.5, cx, 31, cx - 5.5, 33.5], HL ? DB3 : '#e0242c');
+    poly(x, [cx + 5.5, 28.5, cx, 31, cx + 5.5, 33.5], HL ? DB3 : '#e0242c');
+    if (HL) ell(x, cx, 31, 1.8, 1.8, DW);   // 白いポンポン
+    else {
     poly(x, [cx - 1, 31, cx - 3, 36, cx - 1, 35.5], '#c01820');
     poly(x, [cx + 1, 31, cx + 3, 36, cx + 1, 35.5], '#c01820');
     rect(x, cx - 1, 30, 2, 2, '#a8141c');
+    }
     // ---- 顔 ----
     ell(x, cx, 17.5, 12.5, 12, FC[0]);
     ell(x, cx, 24, 8, 4, FC[0]);
+    if (HL) {
+      // うすく下ろした前髪（すき間からおでこが少し見える）
+      x.fillStyle = HAIR; x.beginPath();
+      x.moveTo(cx - 13, 22); x.quadraticCurveTo(cx - 14, 4, cx, 4); x.quadraticCurveTo(cx + 14, 4, cx + 13, 22);
+      x.lineTo(cx + 11, 22); x.lineTo(cx + 10, 10.5); x.lineTo(cx - 10, 10.5); x.lineTo(cx - 11, 22); x.closePath(); x.fill();
+      [-9, -6, -3, 0, 3, 6].forEach(function (d, i) { poly(x, [cx + d, 10, cx + d + 2.6, 10, cx + d + 1.8, 15.5 + (i % 2) * 0.8, cx + d + 0.8, 15.5 + (i % 2) * 0.8], HAIR); });
+      poly(x, [cx - 13, 14, cx - 10, 14, cx - 10, 30, cx - 12, 36, cx - 14, 30], HAIR);
+      poly(x, [cx + 13, 14, cx + 10, 14, cx + 10, 30, cx + 12, 36, cx + 14, 30], HAIR);
+      rect(x, cx - 7, 7, 4, 1, HAIR3); rect(x, cx - 3, 6, 5, 1, HAIR3); rect(x, cx + 3, 7, 3, 1, HAIR2);
+    } else {
     x.fillStyle = HAIR;
     x.beginPath();
     x.moveTo(cx - 13, 22);
@@ -96,6 +148,7 @@
     poly(x, [cx - 13, 14, cx - 10, 14, cx - 10.5, 26, cx - 12, 30, cx - 13.5, 26], HAIR);
     poly(x, [cx + 13, 14, cx + 10, 14, cx + 10.5, 26, cx + 12, 30, cx + 13.5, 26], HAIR);
     rect(x, cx - 7, 7, 4, 1, HAIR3); rect(x, cx - 3, 6, 5, 1, HAIR3); rect(x, cx + 3, 7, 3, 1, HAIR2);
+    }
     var ey = 17;
     if (!o.native) {
     // ---- 目 ----
@@ -132,6 +185,11 @@
       rect(x, cx - 2, ey + 8, 1, 1, '#b8384a'); rect(x, cx - 1, ey + 9, 2, 1, '#b8384a'); rect(x, cx + 1, ey + 8, 1, 1, '#b8384a');
     }
     }
+    // ---- 髪かざり（はるなさん：白いもこもこと水色のリボン）----
+    if (HL) {
+      [-1, 1].forEach(function (s) { ell(x, cx + s * 11.5, 7.5, 3.4, 3, DW); ell(x, cx + s * 12.5, 6.5, 2, 1.8, '#f2f6fa'); });
+      poly(x, [cx + 9, 4, cx + 13, 1.5, cx + 13, 6.5], RIB); poly(x, [cx + 17, 4, cx + 13, 1.5, cx + 13, 6.5], RIB); rect(x, cx + 12, 3, 2, 2, RIB2);
+    } else
     // ---- 緑のリボン ----
     [-1, 1].forEach(function (s) {
       var rx = cx + s * 13.5, ry = 9;
@@ -197,6 +255,7 @@
 
   var PAL = ['#a8343a', '#6e2626', '#c88a5a', '#5e1e22', '#7a8a2e', '#ffffff', '#e4dce8', '#2a1e22', '#5a4a50', SKIN, SKIN2, SKIN3, HAIR, HAIR2, HAIR3, RIB, RIB2,
     '#e0242c', '#c01820', '#a8141c', '#f2c14e', '#c8a050', '#3a2228', '#2a1a1e', '#4a2a26', '#9a5a3a', '#ff9fb0', '#b8384a', '#ff7a8a', '#ffb0c0'];
+  if (HL) PAL = ['#a6d8f0', '#82c2e6', '#5aa2d2', '#b8c4d0', '#dfeaf2', '#f2f6fa'].concat(PAL.filter(function (c) { return ['#7a8a2e', '#8fd07a', '#5aa44a', '#a8343a', '#6e2626', '#5e1e22'].indexOf(c) < 0; }));   // はるなさんは水色の制服の色を足し、緑や赤のドットがまじらないように
 
   // 小さい絵では、目・口・ほっぺを1ドット単位で描く（縮めると目が大きく見えるので）
   function face(x, o) {
@@ -301,5 +360,15 @@
   };
   S.buildErii = function () {
     ['idle', 'joy', 'blink', 'annoy', 'pout'].forEach(function (f) { S.dakko(f, f === 'joy' ? 1 : 0, 0); });
+  };
+  }
+  build(TD.S, TD.T);
+  // トップのお店えらび用：ほかのお店の主役（その店の動物をだっこ）の絵を作る
+  TD.heroPortrait = function (id) {
+    var T = TD.THEMES && TD.THEMES[id]; if (!T) return null;
+    var s2 = Object.create(TD.S), hug = T.pets === 'usagi' ? TD.S.usagiHug() : (TD.S.dogHug || { draw: TD.S.drawChaFront, pal: TD.S.CHA_PAL_F });
+    s2.drawChaFront = hug.draw; s2.CHA_PAL_F = hug.pal;
+    build(s2, T);
+    return s2.dakko('joy', 1, 0);
   };
 })();

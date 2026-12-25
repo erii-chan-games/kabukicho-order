@@ -117,6 +117,6 @@
   };
   S.icon = {};
   S.buildIcons = function () {
-    Object.keys(DRAW).forEach(function (k) { S.icon[k] = TD.pix(14, 14, DRAW[k], { outline: '#2a1418', threshold: 90 }); });
+    Object.keys(DRAW).forEach(function (k) { S.icon[k] = TD.pix(14, 14, (S.iconOverride && S.iconOverride[k]) || DRAW[k], { outline: '#2a1418', threshold: 90 }); });
   };
 })();

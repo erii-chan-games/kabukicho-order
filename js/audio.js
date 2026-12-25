@@ -307,9 +307,143 @@
     }
   }
 
+  // ======== どりちゅみの4曲（このゲームのためのオリジナル曲。お店のテーマが どりちゅみ のときだけ） ========
+  // どりちゅみの曲は、曲ごとに音量をそろえる小さな出口を通す
+  var DO = null, dNode = null;
+  function dOut(v) { if (!dNode) { dNode = ac.createGain(); dNode.connect(bgmGain); } dNode.gain.value = v; DO = dNode; }
+  // オルゴール（すぐ消えるやわらかい音）
+  function mbox(t, n, vol) {
+    osc('sine', t, n, 0.06, vol, DO, { at: 0.003, rel: 0.9, sus: 0.7 });
+    osc('sine', t, n + 12, 0.04, vol * 0.3, DO, { at: 0.002, rel: 0.4, sus: 0.6 });
+  }
+  // ベル
+  function bell(t, n, vol) {
+    osc('triangle', t, n, 0.05, vol, DO, { at: 0.003, rel: 0.6, sus: 0.7 });
+    osc('sine', t, n + 24, 0.03, vol * 0.25, DO, { at: 0.002, rel: 0.3, sus: 0.5 });
+  }
+  // やわらかいパッド（ゆっくり立ちあがる三角波の和音）
+  function pad(t, notes, dur, vol) { notes.forEach(function (n) { osc('triangle', t, n, dur, vol, DO, { at: Math.min(0.25, dur * 0.3), rel: 0.25, sus: 0.9 }); }); }
+  function shaker(t, vol) { nz(t, 0.04, vol, 'highpass', 8500, DO); }
+  function softKick(t, vol) { kick(t, vol, DO); }
+  function mel(m, t0, e8, fn) { var tt = t0; for (var i = 0; i < m.length; i += 2) { if (m[i]) fn(tt, m[i], m[i + 1]); tt += m[i + 1] * e8; } }
+
+  // 1曲目「ゆめみるカウンター」：ヘ長調。オルゴールとパッドでのんびり
+  var D1_CH = { F: [53, 57, 60], Dm: [50, 53, 57], Bb: [50, 53, 58], C: [52, 55, 60], Am: [52, 57, 60], Gm: [50, 55, 58] };
+  var D1_RT = { F: 41, Dm: 38, Bb: 46, C: 36, Am: 45, Gm: 43 };
+  var D1_PR = [['F'], ['Dm'], ['Bb'], ['C'], ['F'], ['Am'], ['Bb'], ['C'], ['Dm'], ['Am'], ['Bb'], ['F'], ['Gm'], ['C'], ['F'], ['Bb', 'C']];
+  var D1_MEL = [
+    [77, 2, 76, 1, 77, 1, 81, 2, 79, 2], [77, 2, 74, 2, 76, 1, 77, 1, 74, 2], [74, 2, 72, 1, 74, 1, 77, 2, 70, 2], [72, 3, 79, 1, 76, 4],
+    [77, 2, 76, 1, 77, 1, 84, 2, 81, 2], [81, 2, 79, 1, 77, 1, 76, 2, 72, 2], [74, 1, 77, 1, 82, 2, 81, 1, 79, 1, 77, 2], [79, 4, 0, 4],
+    [74, 1, 77, 1, 81, 2, 79, 2, 77, 2], [76, 1, 72, 1, 76, 2, 79, 2, 76, 2], [74, 2, 77, 2, 82, 3, 81, 1], [81, 2, 77, 2, 72, 4],
+    [79, 2, 82, 1, 79, 1, 77, 2, 74, 2], [76, 2, 79, 2, 84, 2, 82, 2], [81, 1, 79, 1, 77, 1, 76, 1, 77, 2, 72, 2], [74, 2, 76, 2, 77, 4]
+  ];
+  function dbar1(bar, t0, loop) {
+    dOut(1.75);
+    var e8 = bgm.e8, pr = D1_PR[bar];
+    pr.forEach(function (cn, i) { var half = pr.length > 1, st = t0 + i * 4 * e8; pad(st, D1_CH[cn], (half ? 4 : 8) * e8 * 0.98, 0.022); osc('triangle', st, D1_RT[cn], 2 * e8, 0.12, DO, { rel: 0.08 }); osc('triangle', st + 4 * e8 * (half ? 0.5 : 1), D1_RT[cn] + 7, 2 * e8, 0.09, DO, { rel: 0.08 }); });
+    softKick(t0, 0.18); softKick(t0 + 4 * e8, 0.15);
+    for (var k = 1; k < 8; k += 2) shaker(t0 + k * e8, 0.03);
+    mel(D1_MEL[bar], t0, e8, function (tt, n, d) { mbox(tt, n, 0.075); if (loop % 2 === 1) bell(tt, n + 12, 0.018); });
+    if (loop % 2 === 1 && bar % 2 === 1) [0, 2, 4, 6].forEach(function (k, i) { mbox(t0 + k * e8 + e8, D1_CH[pr[0]][i % 3] + 24, 0.025); });   // 2周目はきらきらの合いの手
+  }
+
+  // 2曲目「ふわふわリボン」：ト長調。ベルとピチカートで軽くはねる
+  var D2_CH = { G: [55, 59, 62], Em: [52, 55, 59], C: [52, 55, 60], D: [54, 57, 62], Bm: [54, 59, 62], Am: [52, 57, 60] };
+  var D2_RT = { G: 43, Em: 40, C: 36, D: 38, Bm: 35, Am: 45 };
+  var D2_PR = [['G'], ['Em'], ['C'], ['D'], ['G'], ['Bm'], ['C'], ['D'], ['Em'], ['Bm'], ['C'], ['G'], ['Am'], ['D'], ['G'], ['C', 'D']];
+  var D2_MEL = [
+    [79, 1, 81, 1, 83, 2, 86, 2, 83, 2], [81, 2, 79, 1, 76, 1, 79, 4], [76, 1, 79, 1, 84, 2, 83, 1, 81, 1, 79, 2], [78, 2, 81, 2, 86, 4],
+    [83, 1, 86, 1, 91, 2, 88, 2, 86, 2], [86, 2, 83, 1, 81, 1, 78, 2, 83, 2], [84, 1, 83, 1, 81, 1, 79, 1, 76, 2, 79, 2], [81, 4, 0, 2, 74, 2],
+    [76, 1, 79, 1, 83, 2, 81, 2, 79, 2], [78, 1, 81, 1, 86, 2, 83, 2, 78, 2], [79, 2, 84, 2, 88, 2, 86, 2], [86, 2, 83, 2, 79, 4],
+    [84, 1, 83, 1, 81, 2, 76, 2, 81, 2], [78, 2, 81, 1, 84, 1, 86, 2, 90, 2], [91, 1, 88, 1, 86, 1, 83, 1, 86, 2, 79, 2], [81, 2, 83, 2, 79, 4]
+  ];
+  function dbar2(bar, t0, loop) {
+    dOut(2.4);
+    var e8 = bgm.e8, pr = D2_PR[bar], sw = e8 * 0.16;
+    for (var k = 0; k < 8; k++) {
+      var cn = pr[pr.length > 1 && k >= 4 ? 1 : 0], t = t0 + k * e8 + (k % 2 ? sw : 0);
+      if (k % 2 === 0) pluck(t, D2_RT[cn] + (k === 4 ? 7 : 0) + 12, 0.11, DO);                    // ピチカートふうのベース
+      else D2_CH[cn].forEach(function (n) { pluck(t, n + 12, 0.016, DO); });                       // うらでぽろん
+      shaker(t, k % 2 ? 0.028 : 0.018);
+    }
+    softKick(t0, 0.21); softKick(t0 + 4 * e8, 0.18);
+    nz(t0 + 2 * e8, 0.09, 0.07, 'bandpass', 1800, DO); nz(t0 + 6 * e8, 0.09, 0.07, 'bandpass', 1800, DO);   // やわらかいクラップ
+    mel(D2_MEL[bar], t0, e8, function (tt, n, d) { bell(tt, n, 0.06); if (d >= 2) osc('sine', tt, n, d * e8 * 0.7, 0.022, DO, { at: 0.04, rel: 0.1 }); if (loop % 2 === 1) mbox(tt, n - 12, 0.03); });
+  }
+
+  // 3曲目「きらきら☆スリープ」：ニ長調。16分のきらきらアルペジオで少し速め
+  var D3_CH = { D: [57, 62, 66], A: [57, 61, 64], Bm: [54, 59, 62], G: [55, 59, 62], 'F#m': [54, 57, 61], Em: [52, 55, 59] };
+  var D3_RT = { D: 38, A: 45, Bm: 35, G: 43, 'F#m': 42, Em: 40 };
+  var D3_PR = [['D'], ['A'], ['Bm'], ['G'], ['D'], ['A'], ['G'], ['A'], ['Bm'], ['F#m'], ['G'], ['D'], ['Em'], ['A'], ['D'], ['G', 'A']];
+  var D3_MEL = [
+    [78, 2, 81, 2, 86, 2, 85, 1, 83, 1], [81, 3, 76, 1, 81, 2, 83, 2], [86, 2, 83, 1, 81, 1, 78, 2, 83, 2], [79, 1, 81, 1, 83, 2, 86, 4],
+    [90, 2, 88, 1, 86, 1, 85, 2, 86, 2], [88, 2, 85, 1, 81, 1, 76, 2, 81, 2], [83, 1, 86, 1, 91, 2, 90, 2, 88, 2], [88, 4, 0, 4],
+    [83, 1, 86, 1, 90, 2, 88, 2, 86, 2], [85, 2, 81, 1, 85, 1, 88, 4], [86, 1, 83, 1, 79, 2, 83, 2, 86, 2], [90, 4, 86, 4],
+    [88, 2, 86, 1, 83, 1, 79, 2, 83, 2], [85, 2, 88, 2, 93, 4], [90, 1, 88, 1, 86, 1, 85, 1, 86, 2, 81, 2], [83, 2, 85, 2, 86, 4]
+  ];
+  function dbar3(bar, t0, loop) {
+    dOut(1.2);
+    var e8 = bgm.e8, e16 = e8 / 2, pr = D3_PR[bar];
+    for (var q = 0; q < 16; q++) {
+      var cn = pr[pr.length > 1 && q >= 8 ? 1 : 0], ch = D3_CH[cn];
+      pluck(t0 + q * e16, ch[[0, 1, 2, 1][q % 4]] + 24, q % 4 === 0 ? 0.024 : 0.015, DO);          // きらきらアルペジオ
+      if (q % 4 === 0) { softKick(t0 + q * e16, 0.24); osc('triangle', t0 + q * e16, D3_RT[cn] + (q === 8 ? 12 : 0), 3 * e16, 0.12, DO, { rel: 0.05 }); }
+      if (q % 4 === 2) shaker(t0 + q * e16, 0.04);
+    }
+    pr.forEach(function (cn, i) { pad(t0 + i * 4 * e8, D3_CH[cn], (pr.length > 1 ? 4 : 8) * e8 * 0.98, 0.016); });
+    nz(t0 + 2 * e8, 0.1, 0.08, 'bandpass', 2000, DO); nz(t0 + 6 * e8, 0.1, 0.08, 'bandpass', 2000, DO);
+    mel(D3_MEL[bar], t0, e8, function (tt, n, d) { osc('sine', tt, n, d * e8 * 0.8, 0.055, DO, { rel: 0.08, vib: d >= 4 }); bell(tt, n + 12, 0.022); if (loop % 2 === 1) osc('square', tt, n - 12, d * e8 * 0.6, 0.012, DO, { lp: 2000 }); });
+  }
+
+  // 4曲目「ドリーム・アンセム」：イ短調・BPM200。アンセム×トランス（24小節：駆けだし8→ブレイク4→ビルドアップ4→ドロップ8）
+  var D4_CH = { Am: [57, 60, 64], F: [57, 60, 65], C: [55, 60, 64], G: [55, 59, 62] };
+  var D4_RT = { Am: 33, F: 41, C: 36, G: 43 };
+  var D4_PR = ['Am', 'F', 'C', 'G'];
+  var D4_MEL = [
+    [76, 2, 76, 1, 79, 1, 81, 2, 84, 2], [83, 2, 81, 1, 79, 1, 81, 4], [79, 2, 79, 1, 81, 1, 84, 2, 88, 2], [86, 3, 84, 1, 83, 4],
+    [76, 2, 76, 1, 79, 1, 81, 2, 84, 2], [88, 2, 86, 1, 84, 1, 86, 4], [84, 2, 83, 1, 84, 1, 88, 2, 91, 2], [91, 3, 88, 1, 86, 2, 83, 2]
+  ];
+  function dbar4(bar, t0, loop) {
+    dOut(1.0);
+    var e8 = bgm.e8, e16 = e8 / 2, cn = D4_PR[bar % 4], ch = D4_CH[cn], rt = D4_RT[cn], k;
+    var drive = bar < 8, brk = bar >= 8 && bar < 12, build = bar >= 12 && bar < 16, drop = bar >= 16;
+    // キック（ブレイクではお休み。ビルドアップの後半でもどってくる）
+    if (drive || drop) for (k = 0; k < 4; k++) hardKick(t0 + k * 2 * e8, drop ? 0.62 : 0.55, DO);
+    if (build && bar >= 14) for (k = 0; k < 4; k++) kick(t0 + k * 2 * e8, 0.25 + (bar - 14) * 0.12 + k * 0.03, DO);
+    // 裏打ちのベース
+    if (drive || drop) for (k = 0; k < 4; k++) { osc('sawtooth', t0 + (k * 2 + 1) * e8, rt + 12, e8 * 0.85, 0.09, DO, { lp: drop ? 900 : 700, rel: 0.02 }); osc('sine', t0 + (k * 2 + 1) * e8, rt, e8 * 0.8, 0.12, DO, { rel: 0.02 }); }
+    // ハイハット・クラップ
+    if (drive || drop) { for (k = 0; k < 4; k++) nz(t0 + (k * 2 + 1) * e8, 0.06, drop ? 0.07 : 0.05, 'highpass', 7000, DO); snare(t0 + 2 * e8, 0.14, DO); snare(t0 + 6 * e8, 0.14, DO); }
+    if (drop && (bar === 16 || bar === 20)) nz(t0, 1.0, 0.1, 'highpass', 4500, DO);   // クラッシュ
+    // 駆けだし：8分のアルペジオ（後半4小節はリードの予告）
+    if (drive) for (k = 0; k < 8; k++) pluck(t0 + k * e8, ch[k % 3] + 12 + (k >= 4 && bar >= 4 ? 12 : 0), 0.035, DO);
+    if (drive && bar >= 4) mel(D4_MEL[bar % 4], t0, e8, function (tt, n, d) { osc('square', tt, n - 12, d * e8 * 0.7, 0.025, DO, { lp: 1800, rel: 0.04 }); });
+    // ブレイク：スーパーソウのパッドと、歌うメロディ
+    if (brk || build) ch.forEach(function (n) { saw3(t0, n, 8 * e8 * 0.98, brk ? 0.014 : 0.014 + (bar - 12) * 0.002, DO, brk ? 1500 : 1500 + (bar - 12) * 700, 0.2); });
+    if (brk) mel(D4_MEL[bar - 8], t0, e8, function (tt, n, d) { osc('sine', tt, n, d * e8 * 0.9, 0.1, DO, { vib: d >= 3, rel: 0.12 }); osc('triangle', tt, n + 12, d * e8 * 0.6, 0.025, DO, { rel: 0.1 }); });
+    // ビルドアップ：スネアロールがこまかくなり、ノイズがのぼっていく
+    if (build) {
+      var step = bar === 12 ? 2 * e8 : (bar === 13 ? e8 : e16), n2 = Math.round(8 * e8 / step);
+      for (k = 0; k < n2; k++) snare(t0 + k * step, 0.05 + ((bar - 12) * n2 + k) / (4 * n2) * 0.14, DO);
+      nz(t0, 8 * e8, 0.04 + (bar - 12) * 0.015, 'bandpass', 1200 + (bar - 12) * 1500, DO);
+      mel(D4_MEL[bar - 8], t0, e8, function (tt, n, d) { saw3(tt, n, d * e8 * 0.85, 0.022 + (bar - 12) * 0.003, DO, 2000 + (bar - 12) * 600); });
+    }
+    // ドロップ：裏で刻むスーパーソウの和音と、大きく歌うアンセムのリード
+    if (drop) {
+      for (k = 0; k < 4; k++) ch.forEach(function (n) { saw3(t0 + (k * 2 + 1) * e8, n + 12, e8 * 0.9, 0.009, DO, 3000, 0.004); });
+      mel(D4_MEL[bar - 16], t0, e8, function (tt, n, d) { saw3(tt, n, d * e8 * 0.9, 0.03, DO, 4500); saw3(tt, n - 12, d * e8 * 0.9, 0.012, DO, 2500); osc('sine', tt, n + 12, d * e8 * 0.7, 0.03, DO, { rel: 0.06 }); });
+    }
+  }
+  var DREAMY_TRACKS = [
+    { name: 'ゆめみるカウンター', base: 112, max: 150, play: dbar1 },
+    { name: 'ふわふわリボン', base: 150, max: 186, play: dbar2 },
+    { name: 'きらきら☆スリープ', base: 176, max: 208, play: dbar3 },
+    { name: 'ドリーム・アンセム', base: 200, max: 224, play: dbar4, bars: 24 }   // 華金だけ
+  ];
+
   // ---- 曲えらび（モードごとに使う曲の中から毎回ランダム） ----
   // base は曲本来のテンポ。モードやラスト20秒の「いそぎ」は、1曲目のテンポにあわせた倍率でみんなに効く
-  var TRACKS = [
+  var TRACKS = TD.T && TD.T.ui === 'dreamy' ? DREAMY_TRACKS : [
     { name: 'リリロゼ・オーダー', base: 136, max: 170, play: bar1 },
     { name: 'きらきら☆カウンター', base: 172, max: 200, play: bar2 },
     { name: 'ローズ・オーバードライブ', base: 192, max: 216, play: bar3 },
@@ -354,6 +488,7 @@
   A.bgmTempo = function (bpm) { bgm.factor = bpm / BASE_BPM; setE8(); };
   A.bgmName = function () { return TRACKS[bgm.track].name; };
   A._tracks = TRACKS; A._bgm = bgm; // テスト用
+  A._bgmGainSet = function (v) { if (bgmGain) bgmGain.gain.value = v; };   // テスト用（曲の書き出し）
 
 
   // ---- 天和のジングル（いわゆる「オリエンタル・リフ」をメロディに。ニ調・BPM168・4小節。銅鑼・木魚・琴ふうの合いの手つき） ----
@@ -493,6 +628,9 @@
         break;
       case 'shutter': // カシャッ
         nz(t, 0.05, 0.25, 'highpass', 2500, sfxGain); nz(t + 0.07, 0.08, 0.2, 'bandpass', 1800, sfxGain);
+        break;
+      case 'pyon': // ぴょん（うさぎのお店のえさ）
+        sweep('sine', 520, 1180, t, 0.12, 0.09); sweep('sine', 700, 1500, t + 0.13, 0.1, 0.07);
         break;
       case 'wan': // わん！
         sweep('sawtooth', 760, 400, t, 0.09, 0.08); nz(t, 0.05, 0.1, 'bandpass', 1500, sfxGain);

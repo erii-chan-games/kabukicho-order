@@ -49,7 +49,8 @@
     rect(x, 241, 37, 12, 4, '#f2ece4');
     rect(x, 254, 56, 2, 3, '#f2c14e');
     // 看板
-    if (S.lillySign) x.drawImage(S.lillySign, 26, 4);
+    var sign = TD.themeArt('sign', S.lillySign);   // 看板（テーマで差しかえ）
+    if (sign) x.drawImage(sign, 26, 4);
     // あたたかい照明
     var g = x.createLinearGradient(0, 0, 0, V.COUNTER_TOP);
     g.addColorStop(0, 'rgba(255,190,110,0.18)'); g.addColorStop(1, 'rgba(60,20,10,0.25)');
