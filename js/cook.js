@@ -86,7 +86,7 @@
   function beerGrade(L) {
     var c = C.beer;
     if (L > c.great[1]) return ['fail', 'あふれた…', 1.12 - L];
-    if (L >= c.great[0]) return ['great', '泡もばっちり！', 1 - L];
+    if (L >= c.great[0]) return ['great', HB ? 'シュワシュワばっちり！' : '泡もばっちり！', 1 - L];
     if (L >= c.good[0]) return ['good', 'すくなすぎ！', 0.2];
     return ['fail', '少なすぎ…', 0.16];
   }
@@ -116,6 +116,8 @@
     for (var i = 0; i < 30; i++) { var mid = (lo + hi) / 2; if (areaBelow(pts, mid) / total < frac) hi = mid; else lo = mid; }
     return (lo + hi) / 2;
   }
+  var HB = !!(TD.T.drinks && TD.T.drinks.beer === 'ハイボール');   // どりちゅみ：ビールのかわりにハイボール（琥珀色・氷・炭酸。注ぎかたと判定はビールと同じ）
+  var BEER_COL = HB ? '#e2a242' : '#f4b632';
   var TUMBLER = TD.T.ui === 'dreamy';   // どりちゅみ：ビール・割りもの・ソフトドリンクは取っ手のない背の高いタンブラー（注ぎかたと判定は同じ）
   function drawMug(x, mug, f, fo, ang, pouring, srv, t) {
     ang = -ang; // 左へかたむける（左下のかどが軸）
@@ -129,9 +131,16 @@
     x.beginPath(); x.rect(L, Tp, iw, ih); x.clip();
     x.rotate(-ang); x.translate(-ox, -oy);
     x.fillStyle = 'rgba(230,246,255,0.12)'; x.fillRect(ox - 120, oy - 200, 260, 220);
-    if (f > 0) { x.fillStyle = '#f4b632'; x.fillRect(ox - 120, wy, 260, oy - wy + 20); }
+    if (f > 0) { x.fillStyle = BEER_COL; x.fillRect(ox - 120, wy, 260, oy - wy + 20); }
+    if (HB) {
+      // 氷（中身がたまると浮かぶ）と、炭酸のシュワシュワ
+      if (f > 0.25) { var iy = Math.max(mug.y + 6, wy - 4), isz = Math.max(8, mug.w * 0.32); rr(x, cx0 - isz - 1, iy, isz, isz, 2, 'rgba(255,255,255,0.45)', 'rgba(255,255,255,0.9)', 1); rr(x, cx0 + 2, iy + isz * 0.55, isz, isz, 2, 'rgba(255,255,255,0.4)', 'rgba(255,255,255,0.9)', 1); }
+      if (fo > 0) { x.fillStyle = 'rgba(255,250,236,0.55)'; x.fillRect(ox - 120, fy, 260, wy - fy + 1.5); for (var q = 0; q < 10; q++) ellp(x, cx0 - mug.w / 2 + 4 + ((q * 7) % (mug.w - 6)), wy - 1 - ((q * 5 + t * 40) % Math.max(2, wy - fy + 2)), 1.3, 1.3, '#ffffff'); }
+      if (f > 0.03) for (var k = 0; k < 9; k++) { var by = oy - ((t * 42 + k * 19) % Math.max(1, oy - wy)); ellp(x, cx0 - mug.w / 2 + 6 + ((k * 11) % Math.max(4, mug.w - 10)), by, 1.1, 1.1, 'rgba(255,255,255,0.85)'); }
+    } else {
     if (fo > 0) { x.fillStyle = '#fffaf0'; x.fillRect(ox - 120, fy, 260, wy - fy + 1.5); for (var q = 0; q < 6; q++) ellp(x, ox - 30 + q * 20, wy + 1, 9, 2, '#f2e6c8'); }
     if (f > 0.03) for (var k = 0; k < 6; k++) { var by = oy - ((t * 30 + k * 23) % Math.max(1, oy - wy)); ellp(x, cx0 - 20 + k * 8, by, 1.2, 1.2, '#ffe27a'); }
+    }
     x.restore();
     // ジョッキ
     x.save(); x.translate(ox, oy); x.rotate(ang);
@@ -146,7 +155,9 @@
     x.restore();
     }
     // 泡があふれる
-    if (f + fo > 1.0) {
+    if (f + fo > 1.0 && HB) {   // 炭酸があふれる（小さなつぶ）
+      for (var oq = 0; oq < 8; oq++) ellp(x, mug.x + 4 + oq * (mug.w - 8) / 7, mug.y + 1 - ((oq * 3) % 5), 2, 2, 'rgba(255,255,255,0.9)', INK, 0.8);
+    } else if (f + fo > 1.0) {
       var over = Math.min(0.2, f + fo - 1) * ih;
       ellp(x, cx0, mug.y + 2, mug.w / 2 + 2, 4 + over * 0.6, '#fffaf0', INK, 1.5);
       rr(x, mug.x + 3, mug.y + 2, 6, 8 + over * 1.6, 3, '#fffaf0'); rr(x, mug.x + mug.w - 12, mug.y + 2, 6, 6 + over * 2, 3, '#fffaf0');
@@ -155,13 +166,13 @@
     if (pouring) {
       var A = pts[0], Bq = pts[1], tt = (cx0 - A[0]) / ((Bq[0] - A[0]) || 1), bottom = A[1] + (Bq[1] - A[1]) * Math.max(0, Math.min(1, tt));
       var endY = f > 0.005 ? Math.min(wy, bottom) : bottom;
-      x.fillStyle = '#f4b632'; x.fillRect(cx0 - 2, srv.y + 46, 4, Math.max(0, endY - (srv.y + 46)));
+      x.fillStyle = BEER_COL; x.fillRect(cx0 - 2, srv.y + 46, 4, Math.max(0, endY - (srv.y + 46)));
     }
   }
 
   D.beer = {
-    name: 'ビール', icon: 'beer', batch: 3,
-    how: function (T, grp) { return [grp && grp.length > 1 ? 'サーバー長おしで' + grp.length + 'はいいっしょに注げる' : 'サーバーを長おしするとビールが出ます', 'はなすと泡があがってそのまま提供']; },
+    name: HB ? 'ハイボール' : 'ビール', icon: 'beer', batch: 3,
+    how: function (T, grp) { return [grp && grp.length > 1 ? 'サーバー長おしで' + grp.length + 'はいいっしょに注げる' : (HB ? 'サーバーを長おしするとハイボールが出ます' : 'サーバーを長おしするとビールが出ます'), HB ? 'はなすと炭酸がシュワッとあがってそのまま提供' : 'はなすと泡があがってそのまま提供']; },
     init: function (T) { T.s = { fill: 0, foam: 0, hold: false, serve: null, ang: null }; },
     update: function (T, dt, api, grp) {
       var s = T.s;
@@ -196,13 +207,18 @@
       // サーバー
       rr(x, srv.x, srv.y + 18, srv.w, srv.h - 18, 8, '#c8d0dc', INK, 2);
       rr(x, srv.x + 8, srv.y + 30, srv.w - 16, srv.h - 50, 5, '#e4eaf2');
-      text(x, 'BEER', srv.x + srv.w / 2, srv.y + srv.h - 10, 11, '#6a7488', 'center');
+      text(x, HB ? 'SODA' : 'BEER', srv.x + srv.w / 2, srv.y + srv.h - 10, 11, '#6a7488', 'center');
       // ビールの樽（ホースでサーバーにつながっている）
       var kg = { x: srv.x + srv.w + 4, y: srv.y + srv.h - 46, w: 28, h: 44 };
       x.strokeStyle = '#3a3036'; x.lineWidth = 3;
       x.beginPath(); x.moveTo(kg.x + kg.w / 2, kg.y - 2); x.quadraticCurveTo(kg.x + kg.w / 2, kg.y - 30, srv.x + srv.w - 2, kg.y - 34); x.stroke();
+      if (HB) {   // ハイボール：樽のかわりに炭酸ガスのボンベ（水色）
+        rr(x, kg.x + 3, kg.y, kg.w - 6, kg.h, 9, '#9ed0ea', INK, 2);
+        text(x, 'CO2', kg.x + kg.w / 2, kg.y + kg.h / 2 + 4, 8, '#3a6a8a', 'center');
+      } else {
       rr(x, kg.x, kg.y, kg.w, kg.h, 6, '#c8d0dc', INK, 2);
       x.fillStyle = '#a8b0bc'; x.fillRect(kg.x + 2, kg.y + 9, kg.w - 4, 3); x.fillRect(kg.x + 2, kg.y + kg.h - 12, kg.w - 4, 3);
+      }
       x.fillStyle = 'rgba(255,255,255,0.6)'; x.fillRect(kg.x + 5, kg.y + 14, 3, kg.h - 28);
       rr(x, kg.x + kg.w / 2 - 5, kg.y - 3, 10, 6, 2, '#8a92a0', INK, 1.5);
       // そそぎ口（グラスの数だけ）
@@ -322,8 +338,10 @@
     };
   }
   D.lemon = sour('lemon', 'レモンサワー', 'lemon', ['レモン', 'サワーの素'], ['炭酸水'], '#f2dc4a', '#dff2ff');
-  D.midori = sour('midori', '緑ハイ', 'midori', ['しょうちゅう'], ['緑茶'], '#f2eedc', '#8cc04a');
-  D.oolong = sour('oolong', 'ウーロンハイ', 'oolong', ['しょうちゅう'], ['ウーロン', '茶'], '#f2eedc', '#b0602a');
+  var DRK = TD.T.drinks || {};
+  // どりちゅみ：緑ハイ → ピーチ緑茶（ピーチのお酒と緑茶）、ウーロンハイ → カシスウーロン（カシスのお酒とウーロン茶）。わりあい・判定・点数は同じ
+  D.midori = DRK.midori ? sour('midori', DRK.midori, 'midori', ['ピーチ'], ['緑茶'], '#f6b4c4', '#8cc04a') : sour('midori', '緑ハイ', 'midori', ['しょうちゅう'], ['緑茶'], '#f2eedc', '#8cc04a');
+  D.oolong = DRK.oolong ? sour('oolong', DRK.oolong, 'oolong', ['カシス'], ['ウーロン', '茶'], '#8a2450', '#b0602a') : sour('oolong', 'ウーロンハイ', 'oolong', ['しょうちゅう'], ['ウーロン', '茶'], '#f2eedc', '#b0602a');
   D.lemon.how = function (T) { return ['素と炭酸水を ' + (T.kosa ? '1:2（濃いめ）' : '1:3') + ' で注ぐ', '9わり以上で手をはなすと提供。なみなみは入れすぎ']; };
 
   // ③ お通し（ならんでいるお通しはまとめて盛れる）

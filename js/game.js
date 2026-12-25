@@ -85,7 +85,7 @@
   G.CFG = CFG;
   K.setConfig(CFG);
 
-  var SHORT = { omurice: 'オムライス', chuka: '中華', jamdish: TD.T.dishName === 'グラスみがき' ? 'グラス20' : '皿洗い20', jamdog: '犬さがし', mahjong: '麻雀', greentea: '緑茶', cola: 'コーラ', oolongtea: 'ウーロン茶', shot: 'ショット', dish: TD.T.dishName, dogfind: '犬さがし', beer: 'ビール', lemon: 'レモン', otoshi: TD.T.otoshiName, midori: '緑ハイ', oolong: 'ウーロンハイ', cheki: 'チェキ', chacha: TD.T.dogB.name, shar: TD.T.dogA.name, champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
+  var SHORT = { omurice: 'オムライス', chuka: '中華', jamdish: TD.T.dishName === 'グラスみがき' ? 'グラス20' : '皿洗い20', jamdog: '犬さがし', mahjong: '麻雀', greentea: '緑茶', cola: 'コーラ', oolongtea: 'ウーロン茶', shot: 'ショット', dish: TD.T.dishName, dogfind: '犬さがし', beer: (TD.T.drinks && TD.T.drinks.beer) || 'ビール', lemon: 'レモン', otoshi: TD.T.otoshiName, midori: (TD.T.drinks && TD.T.drinks.midori) || '緑ハイ', oolong: (TD.T.drinks && TD.T.drinks.oolong) || 'ウーロンハイ', cheki: 'チェキ', chacha: TD.T.dogB.name, shar: TD.T.dogA.name, champ: 'シャンパン', brandy: 'ブランデー', cardgame: 'カード', hilo: 'ハイロー' };
   var SOURS = { lemon: 1, midori: 1, oolong: 1 };
   var STREAK_GROUP = { oolongtea: 'oolong', greentea: 'midori' };
   var CAT = { cardgame: 'game', hilo: 'game', dogfind: 'game', dish: 'work', shot: 'bonus', jamdog: 'jam', jamdish: 'jam', mahjong: 'jam', chuka: 'jam' };
@@ -1032,7 +1032,7 @@
       var cat = T.def.rare ? 'rare' : (CAT[T.menu] || 'normal'), cc = CARD_COL[cat];
       rr(ctx, r.x, r.y + lift, r.w, r.h, 6, cc[0], on ? '#ff4fa0' : cc[1], on ? 3 : 1.5);
       K.sprite(ctx, S.icon[T.def.icon], r.x + r.w / 2 - 15, r.y + 2 + lift, 2);
-      text(ctx, SHORT[T.menu], r.x + r.w / 2, r.y + 38 + lift, SHORT[T.menu].length >= 5 ? (SHORT[T.menu].length >= 6 ? 7.5 : 8.5) : 9, '#2a1418', 'center');
+      text(ctx, SHORT[T.menu], r.x + r.w / 2, r.y + 38 + lift, SHORT[T.menu].length >= 5 ? (SHORT[T.menu].length >= 7 ? 6.6 : (SHORT[T.menu].length >= 6 ? 7.5 : 8.5)) : 9, '#2a1418', 'center');
       if (T.def.rare) text(ctx, '★', r.x + 7, r.y + 10 + lift, 10, '#c8902a', 'center');
       if (cat === 'jam') {
         // 毒のしずくがたれる枠

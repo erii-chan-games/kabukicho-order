@@ -33,6 +33,8 @@
       pets: 'usagi', petSfx: 'pyon', shop: 'dreamy', maxCast: 4,
       noMahjongDefault: true, keySuffix: '_d', ui: 'dreamy', otoshiName: 'フード', food: true,
       dishName: 'グラスみがき',
+      // お店のメニューにあわせて言葉と絵だけ替える（注文の種類・遊びかた・点数は同じ）
+      drinks: { beer: 'ハイボール', midori: 'ピーチ緑茶', oolong: 'カシスウーロン' },
       dogA: { key: 'shar', name: 'ましゅ' }, dogB: { key: 'chacha', name: 'みるく' },
       menuHug: 'みるくだっこ', menuFeed: 'ましゅえさ',
       hugHow: ['みるくを指でなでなでしてあげよう', '（パソコンはクリックでもOK）'], hugPrompt: 'みるくをなでて！', hugOk: 'みるく、うれしそう！',
@@ -78,6 +80,10 @@
     if (T.ui === 'dreamy' && document.documentElement && document.documentElement.classList) document.documentElement.classList.add('th-dreamy');
     document.title = T.title;
     var h = document.querySelector('#title h1'); if (h) h.textContent = T.title;
+    var DR = T.drinks || {}, WORDS = [['ビール', DR.beer], ['ウーロンハイ', DR.oolong], ['緑ハイ', DR.midori], ['お通し', T.otoshiName], ['皿洗い', T.dishName]].filter(function (w) { return w[1] && w[1] !== w[0]; });
+    function swapWords(s) { WORDS.forEach(function (w) { s = s.split(w[0]).join(w[1]); }); return s; }
+    document.querySelectorAll('#title .how li').forEach(function (e) { e.innerHTML = swapWords(e.innerHTML); });   // 遊びかたの説明
+    document.querySelectorAll('#title .menu span').forEach(function (e) { if (/^(ビール|緑ハイ|ウーロンハイ)$/.test(e.textContent)) e.textContent = swapWords(e.textContent); });
     if (T.food) document.querySelectorAll('#title span').forEach(function (e) { if (e.textContent === 'お通し') e.textContent = T.otoshiName; if (e.textContent === '皿洗い') e.textContent = T.dishName; if (e.textContent === '妨(中) 皿洗い20まい') e.textContent = '妨(中) ' + T.dishName + '20こ'; });
     document.querySelectorAll('#title .rare').forEach(function (e) { if (e.textContent === '★チャチャだっこ') e.textContent = '★' + T.menuHug; if (e.textContent === '★シャルえさ') e.textContent = '★' + T.menuFeed; });
     document.querySelectorAll('#title .sub2').forEach(function (e) { if (e.textContent === 'のリリロゼ') e.textContent = T.modeSub; });
