@@ -131,7 +131,7 @@
     ['lilly', 'haruna'].forEach(function (k, i) {
       var S = SHOP[k], bx = 10 + i * 130, by = 418, on = picked === k;
       rr(x, bx, by + (on ? 2 : 0), 120, 40, 8, S.btn, S.btnEdge);
-      text(x, S.label, bx + 60, by + 21 + (on ? 2 : 0), 14, '#ffffff');
+      text(x, S.label, bx + 60, by + 21 + (on ? 2 : 0), 12, '#ffffff');   // 2つとも同じ大きさ。8文字でも左右に余白
     });
     if (open && p < 1) window.requestAnimationFrame(draw);
   }
