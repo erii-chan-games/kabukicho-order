@@ -60,6 +60,7 @@
     <button id="reset-best" class="reset-best" type="button" style="display:none">ベストスコアを消す</button>
     <p class="credit">BGM はオリジナル曲（4曲。平日・華金でそれぞれ3曲から毎回ランダム）です</p>
     <button id="btn-sound" class="reset-best" type="button">サウンドテスト</button>
+    <button id="btn-rank" class="reset-best" type="button" style="display:none">ランキング</button>
   </div>
 </div>
 
@@ -78,6 +79,11 @@
     </table>
     <p id="r-comment" class="comment"></p>
     <p id="r-best" class="small"></p>
+    <div id="rank-reg" class="rank-reg" style="display:none">
+      <p id="rank-reg-msg" class="rank-reg-msg"></p>
+      <div class="rank-reg-row"><input id="rank-name" class="rank-name" type="text" maxlength="6" autocomplete="off" spellcheck="false"><button id="rank-send" class="rank-send" type="button">登録</button></div>
+      <button id="rank-see" class="reset-best" type="button" style="display:none">ランキングを見る</button>
+    </div>
     <div class="row">
       <button id="again" type="button">もういちど</button>
       <button id="to-title" type="button" class="sub">タイトルへ</button>
@@ -97,6 +103,7 @@
 <script src="js/audio.js"></script>
 <script src="js/cook.js"></script>
 <script src="js/game.js"></script>
+<script src="js/rankview.js"></script>
 <script>
   window.TD.G.init();
   (function () {
@@ -125,6 +132,17 @@
     <button id="net-back" class="reset-best" type="button">もどる</button>
   </div>
 </div>
+<div id="rank" class="panel" style="display:none;z-index:50">
+  <div class="box rank-box">
+    <p class="vs-title">ランキング <span id="rank-season" class="rank-season"></span></p>
+    <div id="rank-shops" class="rank-tabs"></div>
+    <div id="rank-modes" class="rank-tabs"></div>
+    <canvas id="rank-cv" class="rank-cv" width="250" height="174"></canvas>
+    <p id="rank-msg" class="rank-msg"></p>
+    <canvas id="rank-slip" class="rank-slip" width="230" height="300" style="display:none"></canvas>
+    <div class="row"><button id="rank-prev" type="button" class="sub" style="display:none">前シーズン</button><button id="rank-close" type="button">閉じる</button></div>
+  </div>
+</div>
 <div id="sound" class="panel" style="display:none;z-index:50">
   <div class="box net-box">
     <p class="vs-title">サウンドテスト</p>
@@ -137,5 +155,6 @@
 </div>
 <script src="js/sound.js"></script>
 <script type="module" src="js/net.js"></script>
+<script type="module" src="js/rank.js"></script>
 </body>
 </html>

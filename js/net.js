@@ -37,7 +37,7 @@ async function load() {
     import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`),
     import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`)
   ]);
-  const a = app.initializeApp(firebaseConfig);
+  const a = app.getApps().length ? app.getApp() : app.initializeApp(firebaseConfig);   // ランキングと同じアプリを使う
   fb = { auth: auth.getAuth(a), A: auth, db: db.getDatabase(a), D: db };
   return fb;
 }

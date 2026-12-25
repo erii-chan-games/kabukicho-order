@@ -115,3 +115,25 @@ html.th-dreamy, html.th-dreamy body { background: #121c3e; }
 .th-dreamy .diff { background: #5aa2d2; box-shadow: 3px 3px 0 #1c3a6a; }
 .th-dreamy #btn-busy { background: #7a86d8; box-shadow: 3px 3px 0 #2a3070; }
 .th-dreamy .row button { background: #5aa2d2; box-shadow: 3px 3px 0 #1c3a6a; }
+
+/* スコアランキング */
+.rank-reg { margin: 8px 0 2px; padding: 8px; border: 2px dashed #ffe07a; border-radius: 6px; }
+.rank-reg-msg { margin: 0 0 6px; font-size: 13px; color: #ffe07a; }
+.rank-reg-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
+.rank-reg-row .rank-name, .rank-reg-row .rank-send { flex: none; box-sizing: border-box; height: 34px; }
+.rank-name { font-family: inherit; font-size: 16px; width: 8em; padding: 4px 6px; border-radius: 4px; border: 2px solid #ff86b4; background: #fff; color: #2a1418; -webkit-user-select: text; user-select: text; }
+.rank-send { font-family: inherit; font-size: 15px; padding: 4px 14px; border-radius: 4px; border: 2px solid #ffe07a; background: #a0105a; color: #fff; cursor: pointer; }
+.rank-send:disabled { opacity: 0.5; }
+.rank-box { max-width: 300px; }
+.rank-season { font-size: 12px; color: #c8b8d8; }
+.rank-tabs { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin: 4px 0; }
+.rank-tab { font-family: inherit; font-size: 12px; padding: 3px 7px; border-radius: 4px; border: 1px solid #5a4a6a; background: none; color: #c8b8d8; cursor: pointer; }
+.rank-tab.sel { border-color: #ffe07a; color: #ffe07a; background: rgba(255, 224, 122, 0.12); }
+.rank-cv, .rank-slip { display: block; margin: 6px auto 0; }
+.rank-msg { margin: 4px 0; font-size: 11px; color: #c8b8d8; }
+.th-dreamy .rank-reg { border-color: #8fd3f4; }
+.th-dreamy .rank-name { border-color: #8fd3f4; }
+.th-dreamy .rank-send { background: #3a7ab8; border-color: #ffffff; }
+.th-dreamy .rank-tab { color: #bfe4f6; border-color: #3a5a8a; }
+.th-dreamy .rank-season, .th-dreamy .rank-msg { color: #bfe4f6; }
+.th-dreamy .rank-tab.sel { color: #ffe07a; border-color: #ffe07a; background: rgba(255, 224, 122, 0.12); }

@@ -158,7 +158,7 @@
     resize();   // 始めるときにも画面の大きさを測りなおす
     reset(mode);
     st.mode = 'count'; st.cd = 3.0; st.lastCd = 4;
-    hide('title'); hide('result'); show('hud');
+    hide('title'); hide('result'); show('hud'); if (TD.Rank) TD.Rank.hideReg();
     A.bgmTempo(st.M.bpm);
     if (!A.muted()) A.bgmStart(true, st.M.music);
   };
@@ -166,7 +166,7 @@
     if (G.net && G.net.leave) G.net.leave();   // あいことば対戦の部屋から出て、あいことばも表示もまっさらに（どのモードから戻っても）
     endHold();
     st.mode = 'title'; st.cust = []; st.tasks = []; st.sel = null; st.seats = []; st.flash = null; st.photo = null;
-    hide('result'); hide('hud'); show('title');
+    hide('result'); hide('hud'); show('title'); if (TD.Rank) TD.Rank.hideReg();
     refreshBest();
     A.bgmTempo(CFG.modes.easy.bpm);
   };
@@ -1264,6 +1264,13 @@
   };
   var BIG_DAY = 10000;   // これを超えたら「リリロゼ大繁盛の日！」
   function rankOf(mode, sc) { var r = RANKS[mode], out = r[0][1]; r.forEach(function (x) { if (sc >= x[0]) out = x[1]; }); return out; }
+  // ランキングの伝票に残す数（大成功・成功・失敗・時間切れ・てきぱき最高・シャンパン・ブランデー・対決では妨害クリアとライバル店の点）
+  function rankStats() {
+    var p = st.party || [], o = { g: st.stats.great || 0, o: st.stats.good || 0, f: st.stats.fail || 0, x: st.stats.expire || 0, k: st.maxStreak || 0,
+      c: p.filter(function (b) { return b.menu !== 'brandy'; }).length, b: p.filter(function (b) { return b.menu === 'brandy'; }).length };
+    if (st.M.vs) { var rs = st.rv ? st.rv.score : 0; o.j = st.stats.jam || 0; o.r = Math.max(0, rs); o.w = st.score > rs ? 1 : (st.score < rs ? -1 : 0); }
+    return o;
+  }
   function showResult() {
     A.sfx('result');
     var vs = !!st.M.vs || !!st.M.online;
@@ -1290,6 +1297,7 @@
       if (list.length > 20) { var more = document.createElement('span'); more.textContent = ' ×' + list.length; pc.appendChild(more); }
     }
     $('r-score').textContent = st.score;
+    if (TD.Rank && !st.M.online) setTimeout(function () { TD.Rank.offer(st.modeKey, st.score, rankStats()); }, 0);   // みんなのランキング（5位以内なら名前の登録。待たせない）
     var big = !vs && st.score >= BIG_DAY;
     if (st.M.online && st.multi && st.peers.length > 1) {   // 3〜6人：順位とスコア（2人のときは今までどおりの勝ち負け）
       var rows = [{ me: true, label: 'あなた', sc: st.score }].concat(st.peers.map(function (p) { return { label: 'ライバル店' + p.label + (p.left ? '（退出）' : ''), sc: p.sc, left: p.left }; }));
