@@ -60,11 +60,11 @@ for (const m of G.PRACTICE) {
       T.def.start(T, 1, { sfx() {} }); run(0.6); T.def.up ? T.def.up(T, { sfx() {}, finish: G._finish }) : 0;
       T.def.drop(T, { sfx() {} }); run(6);
     }
-    if (st.tasks.indexOf(T) >= 0 && !T.done) G._finish(T, 'great');
+    st.tasks.filter((t) => !t.done).forEach((t) => G._finish(t, 'great'));   // まとめ出しは全部いっしょに
     run(3);
     ok(st.tasks.length === 0 && st.pr && st.pr.menu === m && st.sel == null, m + ' (' + T.def.name + '): finished, result shown (' + st.pr.grade + ')');
     btn(m); run(0.2); const T2 = st.tasks[0];
-    ok(T2 && T2 !== T && T2.menu === m && !T2.done && st.pr == null && st.tasks.length === 1, m + ': same button restarts from the beginning');
+    ok(T2 && T2 !== T && st.tasks.every((t) => t.menu === m && !t.done) && st.pr == null && st.tasks.length >= 1 && st.tasks.length <= 3, m + ': same button restarts from the beginning');
   } catch (e) { errs++; ok(false, m + ': error ' + e.message); }
 }
 ok(errs === 0, 'no errors');
@@ -82,6 +82,20 @@ btn('mahjong'); run(0.2); ok(st.tasks[0] && !st.tasks[0].done && st.pr == null, 
 // 妨害の「即座に終わらせる」
 btn('jamdog'); run(0.3); { const r = { x: B.x + B.w - 112, y: B.y + 5, w: 106, h: 20 }; G.input('down', r.x + 50, r.y + 10); G.input('up', r.x + 50, r.y + 10); } run(0.2);
 ok(st.pr && st.pr.grade === 'skip' && st.score === 0, 'jam skip: no points taken in practice');
+// まとめ出し：開くごとに1・2・3個同時
+for (const m of ['otoshi', 'beer']) {
+  const cnt = { 1: 0, 2: 0, 3: 0 };
+  for (let i = 0; i < 60; i++) { btn(m); run(0.02); cnt[st.tasks.length] = (cnt[st.tasks.length] || 0) + 1; if (st.tasks.some((t) => t.menu !== m || t.done)) cnt.bad = 1; }
+  ok(cnt[1] > 8 && cnt[2] > 8 && cnt[3] > 8 && !cnt.bad, m + ': 1/2/3 at once ' + JSON.stringify(cnt));
+  do { btn(m); run(0.02); } while (st.tasks.length !== 3);
+  const grp = st.tasks.slice(); grp.forEach((t) => G._finish(t, 'great')); run(0.3);
+  ok(st.tasks.length === 0 && st.pr && st.pr.n === 3 && /まとめて/.test(st.pr.note) && st.pr.grade === 'great', m + ': batch of 3 finishes once with one result (' + (st.pr && st.pr.note) + ')');
+  do { btn(m); run(0.02); } while (st.tasks.length !== 3);
+  btn(m); run(0.02); ok(st.tasks.length >= 1 && st.tasks.length <= 3 && st.tasks.every((t) => !t.done) && st.pr == null, m + ': restart does not keep the old cards');
+}
+// ショット：練習でも本番と同じく3割くらいが色つき
+{ let col = 0; for (let i = 0; i < 300; i++) { btn('shot'); run(0.02); if (st.tasks[0].s.liq > 0) col++; } ok(col > 60 && col < 120, 'shot: colored ' + col + '/300 in practice (about 30%)'); }
+ok(/60 \/ 190 \/ 2/.test(require('fs').readFileSync(require('path').join(ROOT, 'js/audio.js'), 'utf8')), '天和 jingle at BPM190');
 // 練習を抜けて、ほかのモードがふつうに動く
 els.quit.fire('click'); ok(st.mode === 'title', 'quit → title');
 G.start('easy'); run(14); ok(st.mode === 'play' && !st.M.practice && st.cust.length > 0 && st.left < 150, 'solo 平日 runs as before after practice');

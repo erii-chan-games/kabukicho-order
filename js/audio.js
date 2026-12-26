@@ -795,7 +795,7 @@
   A._bgmGainSet = function (v) { if (bgmGain) bgmGain.gain.value = v; };   // テスト用（曲の書き出し）
 
 
-  // ---- 天和のジングル（いわゆる「オリエンタル・リフ」をメロディに。ニ調・BPM168・4小節。銅鑼・木魚・琴ふうの合いの手つき） ----
+  // ---- 天和のジングル（いわゆる「オリエンタル・リフ」をメロディに。ニ調・BPM190（2026-12-26 168→190）・4小節。銅鑼・木魚・琴ふうの合いの手つき） ----
   function gong(t, vol) {
     [[38, 1], [38.6, 0.5], [45.3, 0.45], [50.9, 0.3], [57.2, 0.22], [61.7, 0.12]].forEach(function (p, i) {
       var o = ac.createOscillator(), g = ac.createGain();
@@ -812,7 +812,7 @@
   A.tenhoJingle = function () {
     if (!ac || muted) return 0;
     if (!jgGain) { jgGain = ac.createGain(); jgGain.gain.value = 0.75; jgGain.connect(master); }
-    var e8 = 60 / 168 / 2, t0 = ac.currentTime + 0.05, bar = 8 * e8, D5 = 74, C5 = 72, A4 = 69, E5 = 76, G5 = 79, A5 = 81, C6 = 84, D6 = 86;
+    var e8 = 60 / 190 / 2, t0 = ac.currentTime + 0.05, bar = 8 * e8, D5 = 74, C5 = 72, A4 = 69, E5 = 76, G5 = 79, A5 = 81, C6 = 84, D6 = 86;
     // メロディ（8分を1として長さ）
     var mel = [
       [D5, 1, D5, 1, D5, 1, D5, 1, C5, 2, C5, 2],

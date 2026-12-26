@@ -18,7 +18,7 @@
       onEasy: { name: 'あいことば対戦（平日）', short: '対戦平日', gap: [6.5, 9.5], next: [5, 9.5], want: [2, 3], bpm: 128, time: 150, online: true, shotN: 2, life: 1.35 },   // 2026-12-25 夜：ひとりの平日とそろえた
       // コンカフェ戦国時代（2026-12-26）：CPUの5店（お城）と6店で競う。待ち時間は華金（0.9）より少し短い。ベストスコアは保存しない（ランキングだけ）
       sengoku: { name: 'コンカフェ戦国時代', short: '戦国時代', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 150, time: 180, life: 0.82, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'sengoku', maxTasks: 6, music: 'sengoku' },
-      practice: { name: '注文練習', short: '注文練習', gap: [999, 999], next: [5, 9], want: [1, 1], bpm: 128, time: 99999, life: 1, practice: true, music: 'easy' },   // 注文練習：時間も得点もなし。お店の絵の場所が注文の一覧になる
+      practice: { name: '注文練習', short: '注文練習', gap: [999, 999], next: [5, 9], want: [1, 1], bpm: 115, time: 99999, life: 1, practice: true, music: 'easy' },   // 注文練習：時間も得点もなし。お店の絵の場所が注文の一覧になる
       onBusy: { name: 'あいことば対戦（華金）', short: '対戦華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, online: true, maxTasks: 6, music: 'busy' }
     },
     // ライバル店（CPU）：arrive=注文が来る間かく、work=1品にかかる秒数、odds=[大成功, 成功]の確率（のこりは失敗）
@@ -542,9 +542,16 @@
       if (def.jam) T.jam = true;
       if (def.gift) T.gift = true;
     } else {
-      var c = { id: uid++, look: S.randomLook(), seat: 0, x: 0, state: 'sit', t: 0, mood: 'idle', want: 1, done: 0, strikes: 0, orderT: 999, orders: 1, task: null, fx: null };
-      T = { id: uid++, menu: menu, def: def, seat: 0, cust: c, life: 1, max: 1, kosa: !!SOURS[menu] && Math.random() < 0.5, born: st.elapsed };   // 濃いめは開くごとに半々
-      c.task = T;
+      // まとめて出せる注文（お通し・ビール／フード・ハイボール）は、開くごとに1・2・3個同時のどれか
+      var n = def.batch ? 1 + Math.floor(Math.random() * Math.min(3, def.batch)) : 1, first = null;
+      for (var k = 0; k < n; k++) {
+        var c = { id: uid++, look: S.randomLook(), seat: k, x: 0, state: 'sit', t: 0, mood: 'idle', want: 1, done: 0, strikes: 0, orderT: 999, orders: 1, task: null, fx: null };
+        var Tk = { id: uid++, menu: menu, def: def, seat: k, cust: c, life: 1, max: 1, kosa: !!SOURS[menu] && Math.random() < 0.5, born: st.elapsed };   // 濃いめは開くごとに半々
+        c.task = Tk; def.init(Tk);
+        st.tasks.push(Tk); if (!first) first = Tk;
+      }
+      st.prMenu = menu; select(first);
+      return;
     }
     def.init(T);
     st.tasks.push(T); st.prMenu = menu;
@@ -553,10 +560,17 @@
   G._practiceOpen = practiceOpen;   // テスト用
   function practiceFinish(T, grade, note) {   // 点も時間もなし。結果だけ見せて、次のボタンを待つ
     T.done = true; A.pour(false);
+    var P0 = st.pr;
+    if (P0 && P0.t === 0 && P0.at === st.t && P0.menu === T.menu) {   // まとめて出したぶん：結果は1つにまとめる（いちばん悪い判定）
+      var ord = { great: 3, good: 2, miss: 1.5, fail: 1 }; P0.n++;
+      if (ord[grade] < ord[P0.grade]) P0.grade = grade;
+      P0.note = P0.grade === 'fail' ? 'うまくいかないのもあった…（' + P0.n + 'こ）' : 'まとめて提供！（' + P0.n + 'こ）';
+      removeTask(T); return;
+    }
     A.sfx(grade === 'great' ? 'great' : (grade === 'good' ? 'good' : (grade === 'miss' ? 'tap' : 'fail')));
     if (T.def.party && grade === 'great') for (var q = 0; q < 46; q++) st.confetti.push({ x: rnd(10, W - 10), y: COOK_Y + rnd(-10, 30), vx: rnd(-30, 30), vy: rnd(-90, -20), r: rnd(0, 6.28), c: ['#ff4fa0', '#ffe07a', '#5ad8ff', '#8ad87a', '#ffffff'][q % 5], t: 0 });
     if (T.gift) { grade = 'great'; note = '差し入れを開けた！（本番は内勤さんのベルなどが入っています）'; }
-    st.pr = { menu: T.menu, name: T.def.name, grade: grade, note: note || '', t: 0 };
+    st.pr = { menu: T.menu, name: T.def.name, grade: grade, note: note || '', t: 0, at: st.t, n: 1 };
     if (T.menu === 'crane' && (grade === 'great' || grade === 'good')) { T.show = { grade: grade }; st.craneShow = T.id; return; }   // クレーンは取り出し口まで見せる
     removeTask(T);
   }
