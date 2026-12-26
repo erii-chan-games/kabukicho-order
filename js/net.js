@@ -81,6 +81,10 @@ function startSync() {
   }, SYNC_MS);
 }
 function stopSync() { if (timer) { clearInterval(timer); timer = null; } }
+// 再戦：前の試合に出ていて、まだ結果画面にいる人（「もういちど」を押していない人）。前の版のページの人（v がない）と、あとから入った人（m がない）は待たない
+function waitingFor(order) {
+  return order.filter((k) => k !== me && players[k] && players[k].v >= 2 && players[k].m && players[k].ag !== players[k].m);
+}
 function refreshLobbyMulti() {
   const ids = Object.keys(players);
   const order = ids.slice().sort((a, b) => ((players[a].at || 0) - (players[b].at || 0)) || (a < b ? -1 : 1));
@@ -103,19 +107,20 @@ function refreshLobbyMulti() {
     const g = G(); if (g && g.netPeers) g.netPeers(map);
     if (parts.every((k) => k === me || gone.has(k)) && !inGame()) { match = null; parts = null; }
   }
-  const room4 = order.slice(0, MAX), n = room4.length, enough = n >= 2;
+  const room4 = order.slice(0, MAX), n = room4.length, enough = n >= 2, waitN = waitingFor(room4).length;
   if (others.length && !match) log(oldMsg);   // 前の版で待っている人の知らせだけは残す
   $('net-host').style.display = host && enough ? '' : 'none';
   $('net-start').style.display = host ? '' : 'none';
-  $('net-start').disabled = !(host && enough);
+  $('net-start').disabled = !(host && enough && !waitN);   // 結果画面を見ている人がいるあいだは押せない
   if (!enough) { status('入りました。ほかの人を待っています…（2〜6人で遊べます）'); $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-mj').style.display = 'none'; return; }
   status('つながった！');
   $('net-peer').textContent = 'いま部屋に ' + n + '人（6人まで）';
   $('net-mj').style.display = host ? '' : 'none';
   $('net-mj').textContent = '麻雀大好きモード：' + (mjLove ? 'オン' : 'オフ');
   $('net-mj').classList[mjLove ? 'add' : 'remove']('sel');
-  if (host) $('net-mode').textContent = n + '人・' + (mode === 'onEasy' ? '平日（2分半）' : '華金（3分）') + (mjLove ? '・麻雀大好きモード' : '') + 'で「はじめる」を押してください';
-  else $('net-mode').textContent = '部屋を作った人が「はじめる」を押すのを待っています' + (players[order[0]] && players[order[0]].mj ? '（麻雀大好きモード）' : '');
+  if (host && waitN) $('net-mode').textContent = 'あと' + waitN + '人が結果画面を見ています。みんなが「もういちど」を押すと「はじめる」を押せます';
+  else if (host) $('net-mode').textContent = n + '人・' + (mode === 'onEasy' ? '平日（2分半）' : '華金（3分）') + (mjLove ? '・麻雀大好きモード' : '') + 'で「はじめる」を押してください';
+  else $('net-mode').textContent = (waitN ? '結果画面を見ている人を待っています（' + waitN + '人）' : '部屋を作った人が「はじめる」を押すのを待っています') + (players[order[0]] && players[order[0]].mj ? '（麻雀大好きモード）' : '');
 }
 function refreshLobby() {
   if (MULTI) return refreshLobbyMulti();
@@ -221,7 +226,7 @@ async function join() {
     await D.onDisconnect(myRef).remove();
     if (gen !== joinGen) return;
     freshJoin = MULTI;
-    await D.set(myRef, { on: true, at: D.serverTimestamp() });
+    await D.set(myRef, { on: true, at: D.serverTimestamp(), v: 2 });   // v：再戦で「もういちど」を待つ版（前の版のページの人は待たない）
     if (gen !== joinGen) { D.remove(myRef).catch(() => {}); return; }   // 入ったとたんに「もどる」：すぐ抜ける
     status('入りました。相手を待っています…');
     if (MULTI) peekOld4(word, gen);
@@ -236,7 +241,10 @@ function hook() {
   g.net = {
     send: (ev) => send(Object.assign({ m: match }, ev)),
     ended: () => {},   // 終わったあとも点数は書きつづける（相手の結果画面のため）
-    again: () => { $('net').style.display = 'flex'; refreshLobby(); },   // 結果画面の「もういちど」：部屋の画面へ
+    again: () => {   // 結果画面の「もういちど」：部屋の画面へ。終わった試合を見終えたしるし（ag）を書く
+      if (fb && room && me && match) { if (players[me]) players[me].ag = match; fb.D.update(R(`players/${me}`), { ag: match }).catch(() => {}); }
+      $('net').style.display = 'flex'; refreshLobby();
+    },
     leave: () => { resetAll(); }
   };
   return true;
@@ -260,7 +268,7 @@ $('net-start').addEventListener('click', () => {
   if (MULTI) {
     if (!host) return;
     const ids = Object.keys(players).sort((a, b) => ((players[a].at || 0) - (players[b].at || 0)) || (a < b ? -1 : 1)).slice(0, MAX);
-    if (ids.length < 2) return;
+    if (ids.length < 2 || waitingFor(ids).length) return;   // 結果画面を見ている人がいたら始めない
     send({ type: 'start', mode: mode, mj: mjLove, id: Math.random().toString(36).slice(2, 10), ps: ids });
     return;
   }
