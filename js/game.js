@@ -45,7 +45,7 @@
     jamDrain: 0.15,   // 対戦：居座っている妨害タスク1つにつき、ほかの注文の待ち時間がこれだけ速く減る（0.15 = 15%）
     rival: {
       easy: { arrive: [2.9, 4.8], work: [3.7, 5.3], /* 2026-12-25 夜：対決やさしめの来店をひとりの平日にそろえたので、勝率が前と同じくらいになるよう arrive 3.6-6.0→2.9-4.8、work 3.8-5.5→3.7-5.3（sim） */ odds: [0.65, 0.25], jamWork: { jamdog: [5, 8], jamdish: [8, 12], mahjong: [6, 10], chuka: [6, 10] } },
-      hard: { arrive: [2.1, 3.8], work: [2.4, 3.6], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], jamdish: [6, 9], mahjong: [4, 7], chuka: [4, 7] }, aim: true, safeLife: 9, losingWork: 0.92, losingGreat: 0.04 },   // 負けているあいだだけ（画面には出さない）：losingWork 1品にかかる時間の倍率、losingGreat 大成功の確率の上乗せ。aim: ショット（＝7ひき犬さがしを送る）を狙う
+      hard: { arrive: [2.04, 3.69], work: [2.4, 3.6], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], jamdish: [6, 9], mahjong: [4, 7], chuka: [4, 7] }, aim: true, safeLife: 9, losingWork: 0.92, losingGreat: 0.04 },   // 負けているあいだだけ（画面には出さない）：losingWork 1品にかかる時間の倍率、losingGreat 大成功の確率の上乗せ。aim: ショット（＝7ひき犬さがしを送る）を狙う   // arrive はシーズン4で3%みじかく（カード6枚になったこちらとの勝ちやすさを、シーズン3と同じくらいにもどす）
       // 戦国時代のCPU（5店）：むずかしめをもとに、店ごとに来店（arr）・手ぎわ（work の倍率）・大成功の確率を少しずつ変える。どの名前がどの強さかはプレイごとにまぜる
       // jamCap：こちらのカードに居座る妨害（届く前の分もふくむ）はここまで。jamGap：お城からの妨害がこちらに届く間かく（秒）。どちらかにかかる妨害は、ほかの城に行く
       sengoku: { arrive: [2.1, 3.8], work: [2.4, 3.6], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], jamdish: [6, 9], mahjong: [4, 7], chuka: [4, 7] }, aim: true, safeLife: 9, jamCap: 2, jamGap: 8,
