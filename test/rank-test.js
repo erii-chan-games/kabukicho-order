@@ -202,7 +202,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms || 5));
     const c2 = calls[1];
     ok(calls.length === 2 && c2[0] === 'sengoku' && c2[2].p >= 1 && c2[2].p <= 6 && typeof c2[2].r === 'number', 'sengoku result calls offer with rank p: ' + JSON.stringify(c2 && c2[2])); }
   ok(denied.every((d) => tries.length), 'denied list: ' + denied.length);
-  ok(REAL_SEASON === 3, 'js/rank.js is season 3');
+  ok(REAL_SEASON === 4, 'js/rank.js is season 4');
   console.log(fails ? 'FAILED ' + fails : 'ALL OK');
   process.exit(fails ? 1 : 0);
 })();

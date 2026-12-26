@@ -10,15 +10,15 @@
     // gap=来店の間かく、next=出してから次の注文まで、want=ひとりが頼む数（秒・品）
     modes: {
       easy: { name: TD.T.modeEasy, short: 'ゆったり平日', gap: [6.5, 9.5], next: [5, 9.5], want: [2, 3], bpm: 128, shotN: 2, life: 1.35 },   // 2026-12-25：来店を多く（gap 9-13→6.5-9.5、next 7-12→5-9.5）するかわりに待ち時間1.35倍（30→40.5秒）。5枚うまる時が1プレイに数回、時間切れは増えない（sim）   // 平日はショットがゆるい：2れんぞく目から毎回・ビール2杯からショット
-      busy: { name: TD.T.modeBusy, short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9 , music: 'busy' },
+      busy: { name: TD.T.modeBusy, short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, maxTasks: 6, music: 'busy' },   // シーズン4：華金は注文カード6枚
       // ライバル店との対決（ひとり営業の記録とは別。ベストスコアは保存しない）
       vsEasy: { name: 'ライバル店と対決（やさしめ）', short: '対決やさしめ', gap: [6.5, 9.5], next: [5, 9.5], want: [2, 3], bpm: 128, time: 150, vs: 'easy', shotN: 2, life: 1.35 },   // 2026-12-25 夜：ひとりの平日とそろえた
-      vsHard: { name: 'ライバル店と対決（むずかしめ）', short: '対決むずかしめ', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'hard' , music: 'busy' },
+      vsHard: { name: 'ライバル店と対決（むずかしめ）', short: '対決むずかしめ', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'hard', maxTasks: 6, music: 'busy' },
       // あいことば対戦（相手はもう1台の人。ベストスコアは保存しない）
       onEasy: { name: 'あいことば対戦（平日）', short: '対戦平日', gap: [6.5, 9.5], next: [5, 9.5], want: [2, 3], bpm: 128, time: 150, online: true, shotN: 2, life: 1.35 },   // 2026-12-25 夜：ひとりの平日とそろえた
       // コンカフェ戦国時代（2026-12-26）：CPUの5店（お城）と6店で競う。待ち時間は華金（0.9）より少し短い。ベストスコアは保存しない（ランキングだけ）
-      sengoku: { name: 'コンカフェ戦国時代', short: '戦国時代', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 150, time: 180, life: 0.82, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'sengoku', music: 'sengoku' },
-      onBusy: { name: 'あいことば対戦（華金）', short: '対戦華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, online: true , music: 'busy' }
+      sengoku: { name: 'コンカフェ戦国時代', short: '戦国時代', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 150, time: 180, life: 0.82, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'sengoku', maxTasks: 6, music: 'sengoku' },
+      onBusy: { name: 'あいことば対戦（華金）', short: '対戦華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, online: true, maxTasks: 6, music: 'busy' }
     },
     // ライバル店（CPU）：arrive=注文が来る間かく、work=1品にかかる秒数、odds=[大成功, 成功]の確率（のこりは失敗）
     mahjongShow: 0.8,   // （2026-12-25 1.5→0.8：テンポ改善）   // スピード麻雀：あがった手牌を見せる秒数
@@ -49,7 +49,7 @@
       // 戦国時代のCPU（5店）：むずかしめをもとに、店ごとに来店（arr）・手ぎわ（work の倍率）・大成功の確率を少しずつ変える。どの名前がどの強さかはプレイごとにまぜる
       // jamCap：こちらのカードに居座る妨害（届く前の分もふくむ）はここまで。jamGap：お城からの妨害がこちらに届く間かく（秒）。どちらかにかかる妨害は、ほかの城に行く
       sengoku: { arrive: [2.1, 3.8], work: [2.4, 3.6], odds: [0.85, 0.11], jamWork: { jamdog: [3, 5], jamdish: [6, 9], mahjong: [4, 7], chuka: [4, 7] }, aim: true, safeLife: 9, jamCap: 2, jamGap: 8,
-        skill: [{ work: 0.944, great: 0.89, arr: 0.8 }, { work: 1.038, great: 0.87, arr: 0.87 }, { work: 1.18, great: 0.82, arr: 0.96 }, { work: 1.322, great: 0.78, arr: 1.06 }, { work: 1.463, great: 0.74, arr: 1.16 }], jitter: 0.05 }   // arr：注文が来る間かくの倍率（小さいほどお客さんが多い）。強い店2つ・ふつう1つ・弱め2つ。2026-12-26 朝：手ぎわを1.18倍遅くした（いちばんの城の点が約12%下がる）
+        skill: [{ work: 0.906, great: 0.89, arr: 0.8 }, { work: 0.996, great: 0.87, arr: 0.87 }, { work: 1.133, great: 0.82, arr: 0.96 }, { work: 1.269, great: 0.78, arr: 1.06 }, { work: 1.404, great: 0.74, arr: 1.16 }], jitter: 0.05 }   // arr：注文が来る間かくの倍率（小さいほどお客さんが多い）。強い店2つ・ふつう1つ・弱め2つ。シーズン4：こちらが6枚になった分だけ、手ぎわを4%はやく（シーズン3の終わりと同じ手ごたえ）
     },
     // ★差し入れ（プレゼントボックス）：対戦で2位以下のときだけ。1秒あたり rate2×rateMul^(順位−2) の確率で来る（2位0.004〜6位0.03）。
     //   順位は「margin 点より多く上にいる店」だけで数える（開店すぐの小さい差では来ない）。前のが来てから gap 秒は来ない。開始 from 秒より前・のこり endGap 秒より後は来ない。life 秒で下げられる（マイナスなし・時間切れに数えない）
@@ -57,7 +57,11 @@
     //   開けると持ち込み料 fee 点（中身に関係なく）
     gift: { rate2: 0.004, rateMul: 1.655, margin: 300, gap: 30, from: 30, endGap: 12, life: 20, fee: 30, odds: { bell: 0.85, bell3: 0.13, mahjong: 0.01, demae: 0.01 } },
     sengokuNames: ['いちご城', 'メロン城', 'ぷりん城', 'もなか城', 'だんご城'],   // 戦国時代の CPU のお店（つくった名前）
-    seats: 8, maxTasks: 5,                  // 席の数・注文カードのさいだい枚数
+    seats: 8, maxTasks: 5,                  // 席の数・注文カードのさいだい枚数（モードに maxTasks があればそちら。シーズン4から華金・戦国時代は6枚。妨害の専用枠はなく、同じ枠に入る）
+    // ブランデーのごほうび（シーズン4）：ブランデーを出したあとの5タスクの点を上乗せ。[普通, レア, 超レア] の割合。大成功と成功で別。失敗も5つに数える（マイナスは増やさない）。
+    //   妨害・皿洗い（グラスみがき）・差し入れは数えない。ショットは数える。5つ目がまとめて出すお通し・ビールなら、そのまとめ全部に。効果中にまたブランデーを出したら、のこり5にもどす
+    brandyBuff: { n: 5, great: [0.5, 0.4, 0.3], good: [0.25, 0.2, 0.15] },
+    failBell: 3,                            // 失敗この回数ごとに内勤さんのベル +1（時間切れ3回ごとの +1 とは別に数える。シーズン4）
     firstOrder: [0.4, 1.4],                 // すわってから最初の注文まで（秒）
     noOtoshi: 0.1,
     otoshiFirst: 3,                         // 開店から最初のこの人数は、お通しを断らない（対戦で差が出ないように）                          // お通しを断るお客さんの割合（最初からドリンクを頼む）
@@ -120,7 +124,8 @@
   var FONT = K.FONT, text = K.text, rr = K.rr;
 
   function cookBox() { return { x: 4, y: COOK_Y, w: W - 8, h: H - COOK_Y - 6 }; }
-  function slotRect(i) { return { x: 5 + i * 52, y: CARD_Y, w: 48, h: CARD_H }; }
+  function maxT() { return (st.M && st.M.maxTasks) || CFG.maxTasks; }   // このモードの注文カードのさいだい枚数
+  function slotRect(i) { var n = maxT(), w = n > 5 ? 40 : 48, g = n > 5 ? 4 : 4; return { x: 5 + i * (w + g), y: CARD_Y, w: w, h: CARD_H }; }
 
   var view = { x: 0, y: 0, s: 1 }, lastIW = 0, lastIH = 0;
   function resize() {
@@ -164,7 +169,7 @@
   function reset(mode) {
     st.modeKey = mode; st.M = CFG.modes[mode];
     st.cust = []; st.tasks = []; st.pops = []; st.sel = null; st.seats = [];
-    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0; st.partyN = 0; st.help = 0; st.oppLeft = false; st.custN = 0; st.giftAt = null; st.giftN = 0; st.giftOpened = 0; st.jamInAt = null; st.badgeRank = null; st.badgeT = null;
+    st.lastChampAt = -999; st.lastCount = null; st.queue = []; st.otoshiN = 0; st.party = []; st.lastShotT = -1; st.streakCust = []; st.forceChamp = false; st.rescueIdx = 0; st.partyN = 0; st.help = 0; st.oppLeft = false; st.custN = 0; st.giftAt = null; st.giftN = 0; st.giftOpened = 0; st.jamInAt = null; st.badgeRank = null; st.badgeT = null; st.bb = null;
     st.mjLove = !!(st.M.online && G.mjLove);   // あいことば対戦の「麻雀大好きモード」：送りあう妨害がぜんぶスピード麻雀
     st.score = 0; st.left = st.M.time || CFG.time; st.elapsed = 0; st.spawnT = CFG.firstCustomer;
     st.streak = { menu: null, n: 0 }; st.maxStreak = 0;
@@ -300,7 +305,7 @@
   }
   // 割りこみの注文（皿洗い・ショット）：カードに空きができたらすぐ入れる
   function processQueue() {
-    for (var i = 0; i < st.queue.length && st.tasks.length < CFG.maxTasks; i++) {
+    for (var i = 0; i < st.queue.length && st.tasks.length < maxT(); i++) {
       var q = st.queue[i];
       if (q.menu === 'gift') {
         makeStaffTask('gift');
@@ -384,7 +389,7 @@
       st.cust.filter(function (c) { return c.state === 'sit' && !c.task && c.orderT <= 0; })
         .sort(function (a, b) { return (b.firstDrink ? 1 : 0) - (a.firstDrink ? 1 : 0); })
         .forEach(function (c) {
-          if (st.tasks.length < CFG.maxTasks) { makeTask(c); c.firstDrink = false; }
+          if (st.tasks.length < maxT()) { makeTask(c); c.firstDrink = false; }
           else if (!c.firstDrink) c.orderT = 0.6;
         });
     }
@@ -514,6 +519,18 @@
     vs: function () { return !!st.rv; }   // 天和：上限や同じしゅんかんのしばりなしでショットを1つ追加（対戦中は相手に妨害も飛ぶ）   // ハイローのジョーカー：ふだんのショットと同じ（対戦中は相手に妨害も飛ぶ）
   };
 
+  // ---- ブランデーのごほうび（シーズン4） ----
+  function tierOf(def) { return def.scoreKey === 'superRare' ? 2 : (def.rare ? 1 : 0); }   // 0 普通・1 レア・2 超レア
+  // 1タスク分を数えて、上乗せの割合を返す（効果がなければ 0）。5つ目と同じしゅんかんに出したもの（まとめて出したお通し・ビール）も同じ扱い
+  function buffTake(B, def) {
+    if (!B) return 0;
+    if (B.left > 0) { B.left--; if (B.left === 0) B.endT = st.t; return B.rate[tierOf(def)]; }
+    return B.endT === st.t ? B.rate[tierOf(def)] : 0;
+  }
+  function buffStart(grade) { var c = CFG.brandyBuff; return { left: c.n, rate: grade === 'great' ? c.great : c.good, great: grade === 'great', endT: -1 }; }
+  function buffOn() { return !!(st.bb && st.bb.left > 0); }
+  G.buffOn = buffOn;
+
   function finish(T, grade, note) {
     if (T.done) return;
     if (T.gift) { giftOpen(T, note); return; }
@@ -541,10 +558,13 @@
       st.maxStreak = Math.max(st.maxStreak, st.streak.n);
     } else st.streak = { menu: null, n: 0 };
     var minus = (grade === 'great' || grade === 'good') && T.minus ? T.minus.v : 0;
-    var gain = base + bonus + teki - minus;
+    var gain = base + bonus + teki - minus, bbr = 0, bbAdd = 0;
+    if (!T.staff) { bbr = buffTake(st.bb, T.def); if (bbr && gain > 0) { bbAdd = Math.round(gain * bbr); gain += bbAdd; } if (st.bb && st.bb.left <= 0 && st.bb.endT !== st.t) st.bb = null; }   // ブランデーのごほうび（マイナスは増やさない）
     st.score = Math.max(0, st.score + gain);
     if (T.def.jam) st.stats.jam = (st.stats.jam || 0) + 1;
     else { st.stats[grade] = (st.stats[grade] || 0) + 1; st.stats.served++; }
+    if (T.menu === 'brandy' && (grade === 'great' || grade === 'good')) st.bb = buffStart(grade);   // 効果中ならのこり5にもどす
+    if (grade === 'fail' && !T.def.jam && st.stats.fail % CFG.failBell === 0) { st.help++; addPop(W / 2, CARD_Y + 40, '失敗' + CFG.failBell + '回：内勤さんのベル +1', '#ffe07a', 12); }
     A.sfx(grade === 'great' ? 'great' : (grade === 'good' ? 'good' : (grade === 'miss' ? 'tap' : 'fail')));
     if (teki) setTimeout(function () { A.sfx('bonus'); }, 180);
     var lines = [];
@@ -554,6 +574,8 @@
     if (pb) lines.push(T.plus.label + ' +' + pb);
     if (teki) lines.push('てきぱき×' + st.streak.n + ' +' + teki);
     if (minus) lines.push(T.minus.label);
+    if (bbAdd) lines.push('ブランデーのごほうび +' + Math.round(bbr * 100) + '%（+' + bbAdd + '）');
+    if (T.menu === 'brandy' && st.bb && st.bb.left === CFG.brandyBuff.n) lines.push('つぎの' + CFG.brandyBuff.n + 'つの点が' + (st.bb.great ? '30〜50' : '15〜25') + '%アップ！');
     if (st.flash && st.flash.t === 0 && st.flash.batch === st.t) {
       var F = st.flash; F.grades.push(grade); F.gain += gain; F.lines = F.lines.concat(lines); F.custs.push(T.cust);
       // 3こ同時に出せたらショット
@@ -658,7 +680,7 @@
     closeOrder(T, T.show.grade);
   }
   G._finish = function (T, g) { finish(T, g || 'great', ''); }; // テスト用
-  G._sendJamTest = function (m) { sendJam(m); }; G._rivalJamTest = function (rv, m) { rivalJam(rv, m); }; G._jamAllTest = function (m) { return jamAll(m); };   // テスト用
+  G._sendJamTest = function (m) { sendJam(m); }; G._rivalJamTest = function (rv, m) { rivalJam(rv, m); }; G._jamAllTest = function (m) { return jamAll(m); }; G._rivalScoreTest = function (rv, o, g) { rivalScore(rv, o, g); };   // テスト用
   function expire(T) {
     if (T.done) return;
     if (T.gift) { T.done = true; addPop(W / 2, CARD_Y + 24, '差し入れは下げられちゃった', '#c8b8d8', 11); removeTask(T); return; }   // 開けなかった差し入れ：マイナスなし・時間切れに数えない・ベルも使わない
@@ -828,6 +850,7 @@
       rv.score += gain; return;
     }
     rv.stats[grade]++;
+    if (grade === 'fail' && rv.stats.fail % CFG.failBell === 0) rv.help = (rv.help || 0) + 1;   // CPUにも同じ：失敗3回でベル
     if (grade !== 'fail') {
       var sk = STREAK_GROUP[o.menu] || o.menu;
       if (rv.streak.menu === sk) rv.streak.n++; else rv.streak = { menu: sk, n: 1 };
@@ -835,6 +858,9 @@
       if (o.menu !== 'shot' && o.menu !== 'otoshi' && streakShot(rv.streak.n)) rivalShot(rv);
       if (def.party) { rv.party++; rv.sent.mahjong++; rivalJam(rv, partyJam()); rivalPop((rv.name ? rv.name + 'が' : '') + (o.menu === 'brandy' ? 'ブランデー' : 'シャンパン') + '成功', '#ffe07a'); }
     } else rv.streak = { menu: null, n: 0 };
+    var br = buffTake(rv.bb, def); if (br && gain > 0) gain += Math.round(gain * br);   // CPUにも同じブランデーのごほうび
+    if (rv.bb && rv.bb.left <= 0 && rv.bb.endT !== st.t) rv.bb = null;
+    if (o.menu === 'brandy' && grade !== 'fail') rv.bb = buffStart(grade);
     rv.score = Math.max(0, rv.score + gain);
   }
   function rivalShot(rv) {
@@ -908,8 +934,9 @@
       o.life -= dt * rDrain;
       if (o.life <= 0) {
         rv.orders = rv.orders.filter(function (x) { return x !== o; });
-        if (rv.help > 0) { rv.help--; rivalScore(rv, o, 'good'); return; }   // 差し入れのベル：内勤さんが「成功」で出す
+        if (rv.help > 0) { rv.help--; rivalScore(rv, o, 'good'); return; }   // 差し入れ・失敗3回・時間切れ3回のベル：内勤さんが「成功」で出す
         rv.stats.expire++; rv.streak = { menu: null, n: 0 };
+        if (rv.stats.expire % CFG.online.helpEvery === 0) rv.help = (rv.help || 0) + 1;   // こちらと同じ：時間切れ3回でベル
         rv.score = Math.max(0, rv.score + CFG.score.expire[o.menu === 'otoshi' ? 'otoshi' : (K.defs[o.menu].rare || K.defs[o.menu].star ? 'rare' : 'normal')]);
       }
     });
@@ -977,7 +1004,7 @@
     ctx.fillStyle = '#9ae8ff'; ctx.fillRect(sx + 1.5, sy + 8, 3, 3); ctx.fillRect(sx + 11.5, sy + 8, 3, 3);
     text(ctx, 'ライバル店', 26, y + 9, 8, '#9ae8ff');   // あいことば対戦でも、相手はライバル店（ゴツ犬）の見た目
     text(ctx, String(rv.score), 26, y + 19, 11, '#ffffff');
-    // 注文（さいだい5つ）
+    // 注文（さいだい5つ。華金・戦国時代は6つ）
     var busyIds = rv.work ? rv.work.list.map(function (o) { return o.id; }) : [];
     var shown = rv.orders.slice(0, 6);
     shown.forEach(function (o, k) {
@@ -1015,7 +1042,7 @@
         if (best) select(best);
         ptr.target = null;
       } else if (y >= CARD_Y - 2 && y < CARD_Y + CARD_H + 2) {
-        for (var i = 0; i < 5; i++) {
+        for (var i = 0; i < maxT(); i++) {
           var r = slotRect(i);
           if (x >= r.x - 2 && x <= r.x + r.w + 2) {
             if (st.tasks[i]) select(st.tasks[i]);
@@ -1258,7 +1285,7 @@
   function drawCards() {
     ctx.fillStyle = UI.cards; ctx.fillRect(0, CARD_Y - 3, W, CARD_H + 6);
     var grpIds = group(selTask()).map(function (m) { return m.id; });
-    for (var i = 0; i < CFG.maxTasks; i++) {
+    for (var i = 0; i < maxT(); i++) {
       var r = slotRect(i);
       var T = st.tasks[i];
       if (!T) {
@@ -1269,9 +1296,13 @@
       rr(ctx, r.x + 1, r.y + 3, r.w, r.h, 6, 'rgba(0,0,0,0.35)');
       // カードの色：ふつう（ドリンク・フード）はうすピンク、レアは黄色、ゲームはうす水色、作業（皿洗い）はうす緑、ボーナス（ショット）はオレンジ
       var cat = T.def.rare || T.def.star ? 'rare' : (CAT[T.menu] || 'normal'), cc = CARD_COL[cat];
-      rr(ctx, r.x, r.y + lift, r.w, r.h, 6, cc[0], on ? '#ff4fa0' : cc[1], on ? 3 : 1.5);
+      var gold = buffOn() && !T.staff;   // ブランデーのごほうび中：数える注文は金色のふち
+      if (gold) { rr(ctx, r.x - 2, r.y - 2 + lift, r.w + 4, r.h + 4, 8, 'rgba(255,200,40,' + (0.45 + 0.25 * Math.sin(st.t * 6)) + ')'); }
+      rr(ctx, r.x, r.y + lift, r.w, r.h, 6, gold ? '#fff2b8' : cc[0], on ? '#ff4fa0' : (gold ? '#d89a10' : cc[1]), on ? 3 : (gold ? 2.2 : 1.5));
       K.sprite(ctx, S.icon[T.def.icon], r.x + r.w / 2 - 15, r.y + 2 + lift, 2);
-      text(ctx, SHORT[T.menu], r.x + r.w / 2, r.y + 38 + lift, SHORT[T.menu].length >= 5 ? (SHORT[T.menu].length >= 7 ? 6.6 : (SHORT[T.menu].length >= 6 ? 7.5 : 8.5)) : 9, '#2a1418', 'center');
+      var nl = SHORT[T.menu].length, fs = nl >= 5 ? (nl >= 7 ? 6.6 : (nl >= 6 ? 7.5 : 8.5)) : 9;
+      if (r.w < 48) fs = Math.min(fs, (r.w - 3) / Math.max(1, nl));   // 6枚のときは細いカードに入る大きさに
+      text(ctx, SHORT[T.menu], r.x + r.w / 2, r.y + 38 + lift, fs, '#2a1418', 'center');
       if (T.def.rare || T.def.star) text(ctx, '★', r.x + 7, r.y + 10 + lift, 10, '#c8902a', 'center');
       var heating = T.s && T.s.heat > 0 && !T.done;
       if (heating) {   // レンチン中：小さな電子レンジの印。扉が開いていたら「あいてる！」
@@ -1281,7 +1312,7 @@
       if (cat === 'jam') {
         // 毒のしずくがたれる枠
         ctx.fillStyle = '#5aa82a';
-        [[10, 4], [22, 6], [33, 3], [41, 5]].forEach(function (d, k) { var dl = d[1] + Math.sin(st.t * 3 + k) * 1.5; ctx.fillRect(r.x + d[0], r.y + lift, 2.5, dl); ctx.beginPath(); ctx.arc(r.x + d[0] + 1.25, r.y + lift + dl, 2, 0, Math.PI * 2); ctx.fill(); });
+        [[10, 4], [22, 6], [33, 3], [41, 5]].forEach(function (d, k) { var dl = d[1] + Math.sin(st.t * 3 + k) * 1.5, dx = d[0] * r.w / 48; ctx.fillRect(r.x + dx, r.y + lift, 2.5, dl); ctx.beginPath(); ctx.arc(r.x + dx + 1.25, r.y + lift + dl, 2, 0, Math.PI * 2); ctx.fill(); });
         rr(ctx, r.x + 1, r.y + 1 + lift, 13, 11, 3, '#6a2a8a'); text(ctx, '妨', r.x + 7.5, r.y + 10 + lift, 8, '#b8f070', 'center');
       }
       if (cat === 'bonus') { rr(ctx, r.x + 1, r.y + 1 + lift, 13, 11, 3, '#e8642a'); text(ctx, '＋', r.x + 7.5, r.y + 10 + lift, 9, '#ffffff', 'center'); }
@@ -1483,6 +1514,7 @@
     var nj = st.mode === 'play' ? st.tasks.filter(function (t) { return t.jam && !t.done; }).length : 0;
     if (nj) { rr(ctx, W - 132, SHOP_Y + 114, 128, 15, 5, 'rgba(60,10,30,0.88)', '#ff8aa8', 1.5); text(ctx, '妨害×' + nj + '：待ち時間が' + Math.round(jamDrainSum(st.tasks) * 100) + '%はやく減る', W - 68, SHOP_Y + 122, 8, '#ffc2d6', 'center', 'middle'); }
     if (st.help > 0 && st.mode === 'play') { rr(ctx, 104, SHOP_Y + 113, st.help > 1 ? 34 : 19, 17, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); ctx.drawImage(S.icon.bell, 106.5, SHOP_Y + 114.5, 14, 14); if (st.help > 1) text(ctx, '×' + st.help, 129, SHOP_Y + 122, 9, '#ffe07a', 'center', 'middle'); }   // 内勤さんのベル
+    if (st.mode === 'play' && buffOn()) { rr(ctx, 84, SHOP_Y + 96, 102, 16, 6, 'rgba(60,36,0,0.9)', '#ffc83a', 1.8); text(ctx, 'ブランデー効果 あと' + st.bb.left, 135, SHOP_Y + 104.5, 10, '#ffe07a', 'center', 'middle'); }   // ブランデーのごほうびの残り
     if (st.mode !== 'title' && st.streak && st.streak.n >= 2) { rr(ctx, 26, SHOP_Y + 114, 74, 15, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); text(ctx, 'てきぱき×' + st.streak.n, 63, SHOP_Y + 122, 10, '#ffe07a', 'center', 'middle'); }
     K.uiLight = !!UI.light; drawCards(); K.uiLight = false; drawCook();   // 調理画面はどりちゅみも暗い背景なので、文字はリリロゼと同じ明るい色
     st.confetti.forEach(function (p) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.min(1, 2.2 - p.t); ctx.fillStyle = p.c; ctx.fillRect(-2.5, -1.2, 5, 2.4); ctx.restore(); });
