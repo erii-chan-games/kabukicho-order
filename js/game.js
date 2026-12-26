@@ -683,6 +683,7 @@
   }
   G._finish = function (T, g) { finish(T, g || 'great', ''); }; // テスト用
   G._select = function (T) { select(T); };   // テスト用
+  G._cookBox = function () { return cookBox(); };   // テスト用
   G._sendJamTest = function (m) { sendJam(m); }; G._rivalJamTest = function (rv, m) { rivalJam(rv, m); }; G._jamAllTest = function (m) { return jamAll(m); }; G._rivalScoreTest = function (rv, o, g) { rivalScore(rv, o, g); };   // テスト用
   function expire(T) {
     if (T.done) return;

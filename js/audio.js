@@ -895,6 +895,9 @@
       case 'pop': // ポン！
         sweep('sine', 900, 160, t, 0.12, 0.22); nz(t, 0.25, 0.14, 'highpass', 3000, sfxGain);
         break;
+      case 'buchu': // ケチャップのぶちゅ（小さく、低めのしぼり出す音）
+        sweep('sine', 320 + (arg || 0) * 12, 110, t, 0.07, 0.08); nz(t, 0.06, 0.05, 'lowpass', 900, sfxGain);
+        break;
       case 'ice': osc('sine', t, 96, 0.06, 0.07, sfxGain, { rel: 0.15 }); osc('sine', t + 0.05, 103, 0.05, 0.05, sfxGain, { rel: 0.15 }); break;
       case 'heart': pluck(t, 88 + (arg || 0), 0.05, sfxGain); break;
       case 'pun': // ぷんぷん

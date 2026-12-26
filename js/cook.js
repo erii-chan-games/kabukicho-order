@@ -520,7 +520,20 @@
     s.pts.push(q); if (hit) s.ov++;
   }
   function omuNeed() { return TD.T && TD.T.pets === 'usagi' ? C.omurice.needUsagi : C.omurice.need; }   // うさぎの下絵は短いので、そのぶん少なめ
-  var G_omuRatio = function (s) { return s.pts.length ? s.ov / s.pts.length : 0; };
+  // 短いタップの「ぶちゅ」（2026-12-26）：1回でゲージが need の1/10のびる。ほかのかたまりや線に近いと「重なり」。
+  // かたまり1つは、線の点 BLOB_W こぶんとして重なりの割合に入れる（線と同じ大成功の線引き great で判定）
+  var TAP_R = 6, BLOB_R = 5, BLOB_NEAR = 13, BLOB_LINE = 7, BLOB_W = 14;
+  function omuBlob(s, x, y) {
+    var hit = false, n;
+    for (n = 0; n < s.blobs.length && !hit; n++) { var b = s.blobs[n]; if ((b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < BLOB_NEAR * BLOB_NEAR) hit = true; }
+    for (n = 0; n < s.pts.length && !hit; n++) { var o = s.pts[n]; if ((o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) < BLOB_LINE * BLOB_LINE) hit = true; }
+    s.blobs.push({ x: x, y: y, t: s.tt || 0, hit: hit }); if (hit) s.bov++;
+    s.len += omuNeed() / 10;
+  }
+  var G_omuRatio = function (s) {
+    var nb = (s.blobs || []).length, tot = s.pts.length + nb * BLOB_W, ov = s.ov + (s.bov || 0) * BLOB_W;
+    return tot ? ov / tot : 0;
+  };
   // 電子レンジ（レンチン中の画面）。open=扉が開いている
   function microwave(x, cx, cy, w, h, t, open, heat, full) {
     var bx = cx - w / 2, by = cy - h / 2, win = { x: bx + 10, y: by + 10, w: w * 0.66, h: h - 20 };
@@ -560,10 +573,11 @@
   }
   D.omurice = {
     name: 'お絵描きオムライス', icon: 'omurice', scoreKey: 'superRare', star: true,
-    how: ['レンジで5秒あたためたら、ケチャップでお絵描き', '下絵をなぞるように、重ねずに描くと大成功！'],
-    init: function (T) { T.s = { len: 0, lines: [], cur: null, pet: Math.random() < 0.5 ? 'shar' : 'chacha', fin: false, heat: C.omurice.heat, door: false, selT: 0, chinT: 0, pts: [], ov: 0, stroke: 0, walk: 0 }; },
+    how: ['レンジで5秒あたためたら、ケチャップでお絵描き', 'なぞる・タップでぶちゅ。重ねずに描くと大成功！'],
+    init: function (T) { T.s = { len: 0, lines: [], cur: null, pet: Math.random() < 0.5 ? 'shar' : 'chacha', fin: false, heat: C.omurice.heat, door: false, selT: 0, chinT: 0, pts: [], ov: 0, stroke: 0, walk: 0, blobs: [], bov: 0, tt: 0, p0: null }; },
     update: function (T, dt, api, grp) {
       var s = T.s;
+      s.tt = (s.tt || 0) + dt;
       s.selT = grp ? s.selT + dt : 0;   // このカードを開いてからの秒数（開いたときのタップが扉に化けないように）
       if (s.chinT > 0) s.chinT -= dt;
       if (s.heat > 0) {
@@ -603,7 +617,14 @@
       x.save(); x.strokeStyle = '#d8202a'; x.lineWidth = 4; x.lineCap = 'round'; x.lineJoin = 'round';
       s.lines.concat(s.cur ? [s.cur] : []).forEach(function (L) { if (L.length < 2) return; x.beginPath(); x.moveTo(L[0][0], L[0][1]); for (var i = 1; i < L.length; i++) x.lineTo(L[i][0], L[i][1]); x.stroke(); });
       x.restore();
-      if (s.len === 0) text(x, 'なぞって描いてね（重ねずに描くと大成功）', P.cx, P.cy + oy + 22, 11, '#ff4fa0', 'center', 'middle', '#ffffff');
+      // タップのケチャップ（丸いかたまり）
+      (s.blobs || []).forEach(function (b) {
+        var age = (s.tt || 0) - b.t, k = age < 0.12 ? 0.6 + age / 0.12 * 0.5 : (age < 0.22 ? 1.1 - (age - 0.12) : 1);
+        ellp(x, b.x, b.y, BLOB_R * k, BLOB_R * 0.85 * k, '#d8202a', '#8a1016', 1);
+        ellp(x, b.x - 1.5, b.y - 1.5, 1.4 * k, 1.1 * k, 'rgba(255,220,220,0.85)');
+        if (age < 0.5) text(x, 'ぶちゅ', b.x, b.y - 10 - age * 14, 10, '#ff4f6a', 'center', 'middle', '#ffffff');
+      });
+      if (s.len === 0) text(x, 'なぞるか、タップでぶちゅ（重ねずに描くと大成功）', P.cx, P.cy + oy + 22, 11, '#ff4fa0', 'center', 'middle', '#ffffff');
       // ケチャップの残り（線がたまるメーター）
       var by = g.a.btn.y + 8, p = Math.min(1, s.len / omuNeed());
       text(x, 'ケチャップ', B.x + 8, by + 12, 11, '#ffc2d6');
@@ -632,10 +653,22 @@
         return;
       }
       var P = g.plate; if (Math.abs(px - P.cx) > P.rx + 10 || Math.abs(py - P.cy) > P.ry + 10) return;
-      s.cur = null; s.stroke++; this.add(T, px, py); s.on = true;
+      if (s.fin) return;
+      s.cur = null; s.on = true; s.p0 = [px, py];   // まだ描かない：TAP_R ドット以上動いたら線、動かずにはなしたら「ぶちゅ」
     },
-    move: function (T, px, py, api, B) { if (T.s.on && !(T.s.heat > 0)) this.add(T, px, py); },
-    up: function (T) { var s = T.s; s.on = false; if (s.cur && s.cur.length > 1) s.lines.push(s.cur); s.cur = null; if (s.lines.length > 40) s.lines.splice(0, s.lines.length - 40); }
+    move: function (T, px, py, api, B) {
+      var s = T.s; if (!s.on || s.heat > 0 || s.fin) return;
+      if (s.p0) {
+        if (Math.hypot(px - s.p0[0], py - s.p0[1]) < TAP_R) return;   // クリックやタップの小さなぶれは線にしない
+        s.stroke++; this.add(T, s.p0[0], s.p0[1]); s.p0 = null;   // ここからなぞる線（押したところから）
+      }
+      this.add(T, px, py);
+    },
+    up: function (T, api) {
+      var s = T.s; if (!s.on) return; s.on = false;
+      if (s.p0) { var p = s.p0; s.p0 = null; if (!s.fin) { omuBlob(s, p[0], p[1]); if (api && api.sfx) api.sfx('buchu', Math.random() * 4 - 2); } return; }   // 短いタップ：ぶちゅ
+      if (s.cur && s.cur.length > 1) s.lines.push(s.cur); s.cur = null; if (s.lines.length > 40) s.lines.splice(0, s.lines.length - 40);
+    }
   };
 
   // パスタスナック（くるくるのフジッリ）
