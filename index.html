@@ -54,10 +54,10 @@
     </div>
     <p class="vs-title">ライバル店と対決！</p>
     <div class="diffs">
-      <button id="btn-vs-easy" class="diff vs" type="button">やさしめ<span class="sub2">平日くらい・2分半</span></button>
-      <button id="btn-vs-hard" class="diff vs" type="button">むずかしめ<span class="sub2">華金くらい・3分</span></button>
+      <button id="btn-vs-easy" class="diff vs" type="button">やさしめ<span class="sub2">平日くらい・2分半</span><span id="best-vsEasy" class="best"></span></button>
+      <button id="btn-vs-hard" class="diff vs" type="button">むずかしめ<span class="sub2">華金くらい・3分</span><span id="best-vsHard" class="best"></span></button>
     </div>
-    <button id="btn-sengoku" class="diff wide sengoku" type="button">コンカフェ戦国時代<span class="sub2">CPUの5店と6店で勝負・華金より少しシビア・3分</span></button>
+    <button id="btn-sengoku" class="diff wide sengoku" type="button">コンカフェ戦国時代<span class="sub2">CPUの5店と6店で勝負・華金より少しシビア・3分</span><span id="best-sengoku" class="best"></span></button>
     <button id="btn-net" class="diff wide" type="button">あいことば対戦（6人まで）<span class="sub2">2〜6人で同じあいことばを入れて対戦</span></button>
     <button id="reset-best" class="reset-best" type="button" style="display:none">ベストスコアを消す</button>
     <p class="credit">BGM はオリジナル曲です（平日・華金・戦国時代でそれぞれ3曲から毎回ランダム。ほかにタイトル画面の曲と、サウンドテストだけの曲）</p>
@@ -80,6 +80,7 @@
       <tr id="r-party-row" style="display:none"><th>シャンパン</th><td id="r-party"></td></tr>
       <tr class="em"><th>スコア</th><td id="r-score"></td></tr>
     </table>
+    <p id="r-newbest" class="small newbest" style="display:none">ベストスコア更新！</p>
     <p id="r-comment" class="comment"></p>
     <p id="r-best" class="small"></p>
     <div id="rank-reg" class="rank-reg" style="display:none">

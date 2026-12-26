@@ -64,6 +64,19 @@
     x.beginPath(); x.moveTo(gx - 5, vy - 4); x.lineTo(gx - 1, vy); x.lineTo(gx - 5, vy + 4); x.closePath(); x.fill();
     if (label) text(x, label, gx + gw / 2, gy + gh + 13, 9, '#d8c8e8', 'center');
   }
+  // よこのゲージ（左が0、右がmax）。指が下から来てもかくれないように、調理画面のいちばん上に出す
+  function hgauge(x, gx, gy, gw, gh, v, max, zones) {
+    rr(x, gx - 2, gy - 2, gw + 4, gh + 4, 4, '#1a1028', '#ffffff', 1.5);
+    zones.forEach(function (z) {
+      var x0 = gx + gw * Math.min(1, z[0] / max), x1 = gx + gw * Math.min(1, z[1] / max);
+      x.fillStyle = z[2]; x.fillRect(x0, gy, x1 - x0, gh);
+    });
+    var vx = gx + gw * Math.min(1, v / max);
+    var gz = zones[zones.length - 1]; if (gz) { x.strokeStyle = '#b8ffc0'; x.lineWidth = 1.5; x.strokeRect(gx + gw * Math.min(1, gz[0] / max), gy - 1, gw * (Math.min(1, gz[1] / max) - Math.min(1, gz[0] / max)), gh + 2); }   // 大成功の帯は明るいふち
+    if (v > 0) { x.fillStyle = 'rgba(255,255,255,0.14)'; x.fillRect(gx, gy, vx - gx, gh); }
+    x.fillStyle = '#ffffff'; x.fillRect(vx - 1.2, gy - 4, 2.5, gh + 8);
+    x.beginPath(); x.moveTo(vx - 4, gy + gh + 6); x.lineTo(vx, gy + gh + 1); x.lineTo(vx + 4, gy + gh + 6); x.closePath(); x.fill();
+  }
   function zonesFor(cfg, max) {
     return [[cfg.good[0], cfg.good[1], 'rgba(255,214,90,0.55)'], [cfg.great[0], cfg.great[1], 'rgba(110,230,130,0.85)']];
   }
@@ -742,7 +755,7 @@
   // ⑤ シャルえさ（レア）
   D.shar = {
     name: TD.T.menuFeed, icon: 'shar', rare: true,
-    how: ['えさマシンを長おしすると、ごはんが出ます', '2びょうくらいがちょうどいい。はなすとあげるよ'],
+    how: ['調理画面のどこでも長おしすると、ごはんが出ます', '上のゲージのみどりではなすと大成功'],
     init: function (T) { T.s = { food: 0, hold: false, bits: [] }; },
     update: function (T, dt, api) {
       var s = T.s;
@@ -755,7 +768,7 @@
       var img = S.shar.sit[0];
       return { a: a, k: k, dog: { x: M.x + 2, y: M.y + M.h - img.height * k - 2 },
         bowl: { cx: cx + 50, cy: M.y + M.h - 14 },
-        mac: { x: cx + 20, y: M.y, w: 62, h: 56 }, gx: B.x + B.w - 24, gy: M.y + 6, gh: M.h - 22 };
+        mac: { x: cx + 20, y: M.y + 30, w: 62, h: 50 }, gx: B.x + 14, gy: M.y + 3, gw: B.w - 28, gh: 10 };   // ゲージは上によこ長に（右手でも左手でも、指でかくれない）
     },
     draw: function (x, T, B, t) {
       var g = this.geo(B), s = T.s, bw = g.bowl, m = g.mac;
@@ -763,7 +776,7 @@
       rr(x, m.x, m.y, m.w, m.h, 8, '#ffb8d0', INK, 2.5);
       rr(x, m.x + 6, m.y + 6, m.w - 12, 22, 4, '#ffffff', INK, 1.5);
       text(x, 'えさマシン', m.x + m.w / 2, m.y + 18, 10, INK, 'center', 'middle');
-      ellp(x, m.x + m.w / 2, m.y + 40, 9, 9, s.hold ? '#ff4f8a' : '#e0242c', INK, 2);
+      ellp(x, m.x + m.w / 2, m.y + 38, 8, 8, s.hold ? '#ff4f8a' : '#e0242c', INK, 2);
       rr(x, bw.cx - 7, m.y + m.h, 14, 12, 2, '#c8b0c0', INK, 2);
       var outY = m.y + m.h + 12;
       // ごはんが落ちる
@@ -786,8 +799,8 @@
       var img = S.shar.sit[Math.floor(t * (s.hold ? 6 : 2)) % 2];
       sprite(x, img, g.dog.x, g.dog.y, g.k);
       if (s.hold && Math.floor(t * 3) % 2) text(x, 'わくわく', g.dog.x + 90, g.dog.y + 6, 11, '#ffc2d6', 'center');
-      if (s.food === 0) text(x, '長おし', m.x + m.w / 2, m.y - 6, 12, '#ff4fa0', 'center');
-      gauge(x, g.gx, g.gy, 12, g.gh, s.food, 3.5, zonesFor(C.shar), '');
+      if (s.food === 0) text(x, 'どこでも長おし', m.x + m.w / 2, m.y - 5, 12, '#ff4fa0', 'center');
+      hgauge(x, g.gx, g.gy, g.gw, g.gh, s.food, 3.5, zonesFor(C.shar));
     },
     // 指をはなしたら、そのままシャルにあげて判定
     judge: function (T, api) {
@@ -797,8 +810,8 @@
       else api.finish(T, 'fail', f < c.good[0] ? 'たりない…' : '多すぎ…');
     },
     down: function (T, px, py, api, B) {
-      var g = this.geo(B);
-      if (hit({ x: g.mac.x - 6, y: g.mac.y - 6, w: g.mac.w + 12, h: g.mac.h + 24 }, px, py)) { T.s.hold = true; api.pour(true, 'kibble'); }
+      if (T.s.hold || !hit(B, px, py)) return;
+      T.s.hold = true; api.pour(true, 'kibble');   // 調理画面のどこを長おししてもよい（ほかのボタンはない）
     },
     up: function (T, api) {
       if (!T.s.hold) return;

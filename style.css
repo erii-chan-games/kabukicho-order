@@ -142,3 +142,5 @@ html.th-dreamy, html.th-dreamy body { background: #121c3e; }
 /* お店を選ぶ入口（js/enter.js） */
 .enter { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 80; background: #120e24; transition: opacity 0.07s; }
 .enter canvas { display: block; touch-action: manipulation; cursor: pointer; }
+
+.newbest { color: #ffe07a; font-weight: bold; margin: 2px 0 0; }

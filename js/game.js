@@ -159,6 +159,7 @@
   var UI = TD.T.ui === 'dreamy' ? { light: true, bg: '#bfe2f6', hud: '#a6d8f0', line: '#ffffff', cards: '#d6eefb', slot: '#7ab4dc', cook: '#11204f', grid: 'rgba(166,216,240,0.05)', arch: 'rgba(166,216,240,0.16)', leaf: 'rgba(166,216,240,0.09)' }   // 調理画面はお店のじゅうたんの濃紺（明るさはリリロゼの調理画面と同じ。泡や炭酸が見やすいように）
     : { bg: '#1a1028', hud: '#1a0e1e', line: '#ff86b4', cards: '#24142e', slot: '#5a4a6a', cook: '#2e1c3a', grid: 'rgba(255,214,228,0.07)', arch: 'rgba(232,132,168,0.20)', leaf: 'rgba(232,132,168,0.14)' };
   var BEST_KEY = TD.T.keySuffix ? 'eto_dbest1_' : 'eto_best3_';   // どりちゅみは最高点を別に保存
+  var BEST_MODES = ['easy', 'busy', 'vsEasy', 'vsHard', 'sengoku'];   // トップページにベストを出すモード（CPU戦は 2026-12-26 から残す）
   ['eto_best_', 'eto_best2_'].forEach(function (old) { lsDel(old + 'easy'); lsDel(old + 'busy'); });
 
   function initCast() {
@@ -1553,8 +1554,10 @@
   function showResult() {
     A.sfx('result');
     var vs = !!st.M.vs || !!st.M.online;
-    var key = BEST_KEY + st.modeKey, best = vs ? 0 : +lsGet(key, 0), nb = !vs && st.score > best;
-    if (nb) lsSet(key, st.score);   // 対戦モードはベストスコアに残さない
+    var keep = !st.M.online;   // ひとり営業とCPU戦（やさしめ・むずかしめ・戦国時代）はベストスコアを残す。あいことば対戦は残さない。勝ち負けは関係なく、いちばん高い点
+    var key = BEST_KEY + st.modeKey, best = keep ? +lsGet(key, 0) : 0, nb = keep && st.score > best;
+    if (nb) lsSet(key, st.score);
+    var nbEl = $('r-newbest'); if (nbEl) nbEl.style.display = nb && vs ? '' : 'none';   // CPU戦は勝ち負けの行がうまるので、ベスト更新は別の行に
     $('r-diff').textContent = st.M.name;
     $('r-great').textContent = st.stats.great;
     $('r-good').textContent = st.stats.good;
@@ -1616,7 +1619,7 @@
   }
   function refreshBest() {
     var any = false;
-    ['easy', 'busy'].forEach(function (k) { var b = +lsGet(BEST_KEY + k, 0); if (b) any = true; $('best-' + k).textContent = b ? 'ベスト ' + b : ''; });
+    BEST_MODES.forEach(function (k) { var b = +lsGet(BEST_KEY + k, 0), el = $('best-' + k); if (b) any = true; if (el) el.textContent = b ? 'ベスト ' + b : ''; });
     var rb = $('reset-best'); if (rb) { rb.style.display = any ? '' : 'none'; rb.textContent = 'ベストスコアを消す'; rb.dataset.armed = ''; }
   }
   // ベストスコアを消す：1回目のタップで確認、3秒以内にもう1回で消す
@@ -1632,7 +1635,7 @@
     rb.addEventListener('click', function () {
       if (rb.dataset.armed === '1') {
         clearTimeout(timer);
-        ['easy', 'busy'].forEach(function (k) { lsDel(BEST_KEY + k); });
+        BEST_MODES.forEach(function (k) { lsDel(BEST_KEY + k); });
         A.unlock(); A.sfx('pop');
         refreshBest();
         return;
