@@ -3,6 +3,8 @@
 //   扉をタップすると、扉が開く短い演出と同時に、そのお店でゲーム本体を読みこみ、タイトルの曲を流す。
 //   ?lilly・?dreamy・?online・?multi（と下見用の ?theme=）は入口を飛ばして、今までどおり直接トップへ。
 //   トップでお店を切りかえて読み直したときも、入口は出さずにそのお店へ（sessionStorage の eto_enter）。
+//   一度扉でお店を選んだ端末は、普段のアドレスでも入口を出さずにそのお店へ（localStorage の eto_shop）。
+//   トップの「お店を選ぶ」は ?door をつけて開くので、そのときだけは覚えたお店があっても入口を出す。
 (function () {
   'use strict';
   var TD = (window.TD = window.TD || {});
@@ -45,6 +47,12 @@
   try { flag = window.sessionStorage.getItem('eto_enter'); if (flag) window.sessionStorage.removeItem('eto_enter'); } catch (e) {}
   if (flag === 'lilly' || flag === 'haruna') { window.TD_ENTER = flag; boot(); return; }
   if (/[?&](dreamy|lilly|online|multi|theme=)/.test(sq)) { boot(); return; }
+  var doorAsk = /[?&]door\b/.test(sq);   // 「お店を選ぶ」から来たときは入口を出す
+  if (!doorAsk) {
+    var saved = null;
+    try { saved = window.localStorage.getItem('eto_shop'); } catch (e) {}
+    if (saved === 'lilly' || saved === 'haruna') { window.TD_ENTER = saved; boot(); return; }   // 前に選んだお店へ直接（曲は ?lilly と同じく最初に触れたときから）
+  }
 
   // ---- 入口 ----
   var box = $('enter'), cv = $('enter-cv');
@@ -186,6 +194,8 @@
       } catch (er) {}
     }
     window.TD_ENTER = picked; TD.__entered = true;
+    try { window.localStorage.setItem('eto_shop', picked); } catch (er) {}   // 次からは入口を出さずにこのお店へ
+    if (doorAsk && window.history && window.history.replaceState) { try { window.history.replaceState(null, '', window.location.pathname); } catch (er) {} }   // アドレスから ?door をはずす
     open = true; t0 = performance.now(); draw();
     var booted = false, animDone = false;
     function finish() { if (!booted || !animDone) return; box.style.opacity = '0'; setTimeout(function () { box.style.display = 'none'; }, FADE); }

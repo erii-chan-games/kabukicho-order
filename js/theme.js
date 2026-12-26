@@ -75,7 +75,7 @@
       c.addEventListener('click', function () {
         var sq = (window.location && window.location.search) || '', go;
         if (/[?&]lilly\b/.test(sq) && k === 'haruna') go = function () { window.location.href = window.location.pathname + sq.replace(/([?&])lilly\b/, '$1dreamy'); };   // ?lilly からは ?dreamy へ
-        else if (window.TD_ENTER) { TD.setTheme(k); go = function () { try { window.sessionStorage.setItem('eto_enter', k); } catch (e) {} window.location.reload(); }; }   // 入口から来たとき：読み直しても入口を出さずにそのお店へ
+        else if (window.TD_ENTER) { TD.setTheme(k); try { window.localStorage.setItem('eto_shop', k); } catch (e) {} go = function () { try { window.sessionStorage.setItem('eto_enter', k); } catch (e) {} window.location.reload(); }; }   // 入口から来たとき：読み直しても入口を出さずにそのお店へ
         else if (TD.setTheme(k)) go = function () { window.location.reload(); };
         if (!go) return;
         if (TD.A && TD.A.bgmOn()) { TD.A.bgmStop(); setTimeout(go, 300); } else go();   // 曲を短くフェードしてから切りかえ（読み直したあとは、次に触れたときにそのお店の曲）

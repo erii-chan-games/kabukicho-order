@@ -9,7 +9,7 @@ const tplScripts = [...tplHtml.matchAll(/<script( type="module")? ?(?:src="([^"]
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 function run(search, opts) {
   opts = opts || {};
-  const loaded = [], ss = Object.assign({}, opts.session || {});
+  const loaded = [], ss = Object.assign({}, opts.session || {}), ls = opts.local ? Object.assign({}, opts.local) : null;
   const ctx2 = () => new Proxy({}, { get: (t, k) => (k === 'getImageData' ? () => ({}) : (k === 'measureText' ? () => ({ width: 10 }) : () => {})), set: () => true });
   const els = {};
   const mk = (tag) => {
@@ -22,6 +22,8 @@ function run(search, opts) {
   const acs = [];
   const win = { location: { search, href: 'https://x/' + search, pathname: '/' }, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2, TD: undefined,
     sessionStorage: { getItem: (k) => (k in ss ? ss[k] : null), setItem: (k, v) => { ss[k] = v; }, removeItem: (k) => { delete ss[k]; } },
+    localStorage: ls ? { getItem: (k) => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); } } : undefined,   // opts.local なしは、保存できないブラウザ（さわるとエラー）
+    history: { replaceState: (a, b, u) => { win.location.search = ''; win._replaced = u; } },
     addEventListener() {}, requestAnimationFrame() {}, AudioContext: function () { const a = { createBuffer: () => ({}), createBufferSource: () => ({ connect() {}, start() {} }), destination: {}, resume() {} }; acs.push(a); return a; } };
   const preloaded = [];
   const doc = { baseURI: 'https://x/', getElementById: (id) => els[id] || null, head: { appendChild: (e) => preloaded.push(e.href) },
@@ -30,7 +32,7 @@ function run(search, opts) {
   const g = { window: win, document: doc, performance: { now: () => 0 }, setTimeout: (f) => f(), Math, console };
   vm.createContext(g);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/enter.js'), 'utf8'), g);
-  return { win, els, loaded, ss, acs, preloaded, tap: (lx) => { const L = win.TD._enter.layout(); els['enter-cv'].fire('click', { clientX: L.ox + lx * L.k, clientY: L.oy + 300 * L.k }); } };
+  return { win, els, loaded, ss, ls, acs, preloaded, tap: (lx) => { const L = win.TD._enter.layout(); els['enter-cv'].fire('click', { clientX: L.ox + lx * L.k, clientY: L.oy + 300 * L.k }); } };
 }
 const scriptsOnly = (l) => l.filter((s) => s !== 'iframe');
 // 1) パラメータなし：入口だけ、音なし、本体はまだ読まない
@@ -60,6 +62,19 @@ r = run(''); r.tap(60); ok(r.win.TD_ENTER === 'lilly', 'tap left door -> リリ�
 // 5) トップで切りかえて読み直したとき：入口なしでそのお店、旗は一度で消える
 r = run('', { session: { eto_enter: 'haruna' } });
 ok(r.els.enter.style.display !== 'block' && r.win.TD_ENTER === 'haruna' && !('eto_enter' in r.ss), 'switched on the top page: no entrance, どりちゅみ, flag cleared');
+// 5b) 一度選んだお店を覚えて、普段のアドレスでは入口を飛ばす（2026-12-26）
+r = run('', { local: {} }); ok(r.els.enter.style.display === 'block', 'first visit on this device: entrance shown');
+r.tap(70); ok(r.ls.eto_shop === 'lilly', 'picking a door remembers the shop: ' + r.ls.eto_shop);
+r = run('', { local: { eto_shop: 'haruna' } });
+ok(r.els.enter.style.display !== 'block' && r.win.TD_ENTER === 'haruna' && r.acs.length === 0 && scriptsOnly(r.loaded)[0] === 'js/pix.js', 'remembered どりちゅみ: no entrance, straight to its top, no sound until a touch');
+ok(r.win.TD.__entered !== true, 'skipped entrance: title music waits for the first touch (like ?lilly)');
+r = run('?door', { local: { eto_shop: 'haruna' } });
+ok(r.els.enter.style.display === 'block' && !r.win.TD_ENTER, 'お店を選ぶ (?door): entrance shown even with a remembered shop');
+r.tap(70); ok(r.ls.eto_shop === 'lilly' && r.win._replaced === '/', 'picking again remembers the new shop and drops ?door from the address');
+r = run('', {}); ok(r.els.enter.style.display === 'block', 'no localStorage (throws): entrance shown as usual');
+r.tap(200); ok(r.win.TD_ENTER === 'haruna', 'no localStorage: the door still works');
+for (const q of ['?lilly', '?dreamy', '?online', '?multi']) { const x = run(q, { local: { eto_shop: q === '?lilly' ? 'haruna' : 'lilly' } }); ok(x.els.enter.style.display !== 'block' && !x.win.TD_ENTER && !('eto_shop' in x.ls && x.ls.eto_shop !== (q === '?lilly' ? 'haruna' : 'lilly')), q + ': unchanged (straight to the top, remembered shop not used or changed)'); }
+ok(/pathname \+ '\?door'/.test(fs.readFileSync(path.join(ROOT, 'js/game.js'), 'utf8')), 'title button お店を選ぶ opens ?door');
 // 6) theme.js：TD_ENTER と ?lilly を守る
 function theme(search, enter, saved) {
   const store = Object.assign({}, saved || {});

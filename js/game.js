@@ -1725,7 +1725,7 @@
     $('again').addEventListener('click', function () { A.unlock(); if (st.M && st.M.online) { if (G.net && G.net.again) { hide('result'); hide('hud'); G.net.again(); } return; } G.start(st.modeKey); });
     $('to-title').addEventListener('click', function () { G.toTitle(); });
     $('quit').addEventListener('click', function () { A.bgmStop(); G.toTitle(); });
-    if ($('btn-enter')) $('btn-enter').addEventListener('click', function () { A.bgmStop(); setTimeout(function () { window.location.href = window.location.pathname; }, 200); });   // お店を選ぶ：入口にもどる（曲は止める）
+    if ($('btn-enter')) $('btn-enter').addEventListener('click', function () { A.bgmStop(); setTimeout(function () { window.location.href = window.location.pathname + '?door'; }, 200); });   // お店を選ぶ：入口にもどる（曲は止める）
     $('mute').addEventListener('click', function () {
       A.unlock(); A.setMute(!A.muted()); setMuteIcon();
       if (!A.muted() && st.mode !== 'title') A.bgmStart(false, st.M.music);
