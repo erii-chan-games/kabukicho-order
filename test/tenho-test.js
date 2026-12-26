@@ -59,10 +59,12 @@ ok(jingles === 1 && T.s.shotDone && st.queue.some((o) => o.menu === 'shot'), 'op
 ok(T.s.winT < 0.1, 'the 天和 brush show starts from the beginning (winT ' + T.s.winT.toFixed(2) + ')');
 run(1.0); const w1 = T.s.winT;
 G._select(other); run(3); ok(Math.abs(T.s.winT - w1) < 1e-9 && !T.done && jingles === 1, 'switched away mid-show: paused, not finished, no second jingle');
-G._select(T); run(G.CFG.mahjongShow + 1.4 - w1 + 0.2);
+G._select(T); run(G.CFG.mahjongShow + G.CFG.tenho.show - w1 + 0.2);
 ok(T.done && jingles === 1 && st.score > s0, 'back on the card: show continues and finishes once (+' + (st.score - s0) + ')');
 // 開かないまま時間切れ：曲も5倍もなし
 const T2 = mk('mahjong', true); st.help = 1; T2.life = 0.01; const s1 = st.score; run(0.1);
 ok(T2.done && jingles === 1 && st.score - s1 < 200, 'an unopened 天和 card that times out: no jingle, no ×5 (' + (st.score - s1) + ')');
+{ const sp = (h) => JSON.stringify(K.mjSplit(h));
+  ok(sp(['m1', 'm2', 'm3', 'p1', 'p2', 'p3']) === '[["m1","m2","m3"],["p1","p2","p3"]]' && sp(['m1', 'm1', 'm1', 's1', 's2', 's3']) === '[["m1","m1","m1"],["s1","s2","s3"]]' && sp(['p2', 'p2', 'p2', 's3', 's3', 's3']) === '[["p2","p2","p2"],["s3","s3","s3"]]' && K.mjSplit(['m1', 'm2', 'p1', 'p2', 's1', 's1']) === null, 'the winning hand is split into its two sets for the 天和 show'); }
 console.log(fails ? 'FAILED ' + fails : 'ALL OK');
 process.exit(fails ? 1 : 0);

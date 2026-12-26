@@ -1852,6 +1852,15 @@
     return false;
   }
   K.mjWin = mjWin;
+  // あがった手を面子（刻子・1-2-3の順子）に分ける。分けられなければ null
+  function mjSplit(h) {
+    if (!h.length) return [];
+    var a = h[0], rest = h.slice(1), i1 = rest.indexOf(a);
+    if (i1 >= 0) { var r1 = rest.slice(); r1.splice(i1, 1); var i2 = r1.indexOf(a); if (i2 >= 0) { var r2 = r1.slice(); r2.splice(i2, 1); var m1 = mjSplit(r2); if (m1) return [[a, a, a]].concat(m1); } }
+    if (a[1] === '1') { var b = a[0] + '2', c = a[0] + '3', j1 = rest.indexOf(b); if (j1 >= 0) { var q1 = rest.slice(); q1.splice(j1, 1); var j2 = q1.indexOf(c); if (j2 >= 0) { var q2 = q1.slice(); q2.splice(j2, 1); var m2 = mjSplit(q2); if (m2) return [[a, b, c]].concat(m2); } } }
+    return null;
+  }
+  K.mjSplit = mjSplit;
   function mjTile(x, cx, cy, w, h, t, lift) {
     var y = cy - h / 2 - (lift ? 6 : 0);
     rr(x, cx - w / 2 + 2, y + 3, w, h, 5, 'rgba(0,0,0,0.35)');
@@ -2409,7 +2418,7 @@
       if (s.kanT != null) s.kanT += dt;
       if (T.tenho && !open) return;   // 天和はカードを開いてから（開く前はふつうのカードのまま。演出の途中でほかを開いたら、そこで止めて、もどったら続きから）
       if (T.tenho && !s.shotDone) { s.shotDone = true; if (TD.A && TD.A.tenhoJingle) TD.A.tenhoJingle(); api.forceShot(); s.returned = api.tenhoReturn(); }   // ショット追加（妨害なし）＋スピード麻雀を相手に送り返す
-      if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow + (T.tenho ? 1.4 : 0) && !s.fin) { s.fin = true; api.finish(T, 'great', T.tenho ? '天和！点数' + C.tenho.mult + '倍＋ショット' : (T.kan ? (T.chinitsu ? 'カン清一色！点数' + (C.kanBonus * C.chinitsu) + '倍' : 'カンであがり！点数' + C.kanBonus + '倍') : (T.chinitsu ? '清一色！点数2.5倍' : 'あがり！妨害クリア'))); } }
+      if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow + (T.tenho ? C.tenho.show : 0) && !s.fin) { s.fin = true; api.finish(T, 'great', T.tenho ? '天和！点数' + C.tenho.mult + '倍＋ショット' : (T.kan ? (T.chinitsu ? 'カン清一色！点数' + (C.kanBonus * C.chinitsu) + '倍' : 'カンであがり！点数' + C.kanBonus + '倍') : (T.chinitsu ? '清一色！点数2.5倍' : 'あがり！妨害クリア'))); } }
     },
     geo: function (B) {
       var a = areas(B), M = a.M, w = 36, gap = 4, extra = 12, tot = 6 * w + 4 * gap + extra;
@@ -2440,7 +2449,8 @@
     },
     draw: function (x, T, B, t) {
       var g = this.geo(B), s = T.s, tiles = s.hand.concat([s.tsumo]), xs = s.kan ? g.hx : g.xs, last = tiles.length - 1;
-      if (s.won) {
+      var tenhoShow = s.won && T.tenho;   // 天和は下の帯にだけ手を出す
+      if (s.won && !tenhoShow) {
         var gl = 0.5 + 0.5 * Math.sin(t * 10), lx = s.kan ? g.kx[0] - g.kw / 2 : g.xs[0] - g.w / 2;
         rr(x, lx - 8, g.cy - g.h / 2 - 16, xs[last] + g.w / 2 - lx + 16, g.h + 24, 10, 'rgba(255,224,122,' + (0.15 + 0.15 * gl) + ')', '#ffe07a', 2);
       }
@@ -2448,7 +2458,7 @@
         for (var ki = 0; ki < 4; ki++) mjTile(x, g.kx[ki], g.cy + (g.h - g.kh) / 2, g.kw, g.kh, s.kan, false);
         text(x, 'カン', (g.kx[0] + g.kx[3]) / 2, g.cy - g.h / 2 - 2, 11, '#ffe07a', 'center', 'middle', '#3a0a2a');
       }
-      tiles.forEach(function (tl, i) { mjTile(x, xs[i], g.cy, g.w, g.h, tl, (i === last && s.drawT < 0.12) || s.won); });
+      if (!tenhoShow) tiles.forEach(function (tl, i) { mjTile(x, xs[i], g.cy, g.w, g.h, tl, (i === last && s.drawT < 0.12) || s.won); });
       var kt = this.kanTile(s);
       if (kt) {
         var kb = g.kan, pl = 0.5 + 0.5 * Math.sin(t * 8);
@@ -2456,9 +2466,21 @@
         text(x, 'カン！', kb.x + kb.w / 2, kb.y + kb.h / 2 + 1, 15, '#ffffff', 'center', 'middle', '#3a0a2a');
       }
       if (s.kanT != null && s.kanT < 0.7 && !s.won) text(x, 'カン！', g.a.cx, g.cy - g.h / 2 - 30, 26 + (0.7 - s.kanT) * 10, '#ffe07a', 'center', 'middle', '#a0105a');
-      if (s.won && T.tenho) { x.fillStyle = 'rgba(10,0,8,0.55)'; x.fillRect(g.a.M.x, g.a.M.y, g.a.M.w, g.a.M.h); drawTenhoFx(x, g.a.cx, g.cy - 16, Math.min(118, g.a.M.w * 0.44), s.winT, Math.max(g.a.M.w, g.a.M.h)); }
+      if (s.won && T.tenho) {   // 天和：上で筆文字の演出、下の帯にあがった手を面子ごとに（光や文字は帯にかけない）
+        var M = g.a.M, bandH = 84, bandY = M.y + M.h - bandH;
+        x.fillStyle = 'rgba(10,0,8,0.82)'; x.fillRect(M.x, M.y, M.w, M.h);
+        x.save(); x.beginPath(); x.rect(M.x, M.y, M.w, bandY - M.y - 2); x.clip();
+        drawTenhoFx(x, g.a.cx, M.y + (bandY - M.y) / 2 + 4, Math.min(84, M.w * 0.32, (bandY - M.y) * 0.5), s.winT, Math.max(M.w, M.h));
+        x.restore();
+        rr(x, M.x + 4, bandY, M.w - 8, bandH - 4, 8, 'rgba(40,20,10,0.95)', '#ffe07a', 2);
+        var melds = mjSplit(mjSort(tiles.slice())) || [tiles], tw = 34, th = 46, tg = 3, mg = 18, tot = 0;
+        melds.forEach(function (m, mi) { tot += m.length * tw + (m.length - 1) * tg + (mi ? mg : 0); });
+        var tx = g.a.cx - tot / 2 + tw / 2;
+        melds.forEach(function (m, mi) { if (mi) tx += mg - tg; m.forEach(function (tl) { mjTile(x, tx, bandY + 32, tw, th, tl, false); tx += tw + tg; }); });
+        text(x, s.returned ? 'ショット追加＋スピード麻雀を送り返す！' : '配ったときからあがり！ショットも追加', g.a.cx, bandY + bandH - 13, 11, '#ffe07a', 'center', 'middle', '#3a0a2a');
+      }
       else if (s.won) text(x, T.kan ? (T.chinitsu ? 'カン清一色！' : 'カンであがり！') : (T.chinitsu ? '清一色！' : 'あがり！'), g.a.cx, g.cy - g.h / 2 - 30, 24, T.chinitsu ? '#ff9ad8' : '#ffe07a', 'center', 'middle', '#3a0a2a');
-      if (s.won && T.tenho) text(x, s.returned ? 'ショット追加＋スピード麻雀を送り返す！' : '配ったときからあがり！ショットも追加', g.a.cx, g.cy + g.h / 2 + 22, 12, '#ffe07a', 'center', 'middle', '#3a0a2a');
+      if (s.won && T.tenho) { /* 説明は帯の中 */ }
       else if (!s.won) text(x, 'ツモ', xs[last], g.cy - g.h / 2 - 12, 10, '#b8f070', 'center', 'middle');
       if (!(s.won && T.tenho)) text(x, 'のこりの山 ' + s.pool.length + 'まい（捨てた牌も山にもどる）', g.a.cx, g.cy + 50, 10, '#d8c8e8', 'center', 'middle');
       text(x, 'ツモ ' + s.moves + '回', g.a.cx, g.a.btn.y + 18, 13, '#ffc2d6', 'center', 'middle');

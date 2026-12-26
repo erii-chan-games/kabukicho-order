@@ -76,7 +76,7 @@ run(0.4); ok(st.pr && st.pr.menu === 'omurice' && st.pr.grade === 'great', 'omur
 // 天和：出るまで麻雀を開きなおす（確率はそのまま）
 let jg = 0; const oj = TD.A.tenhoJingle; TD.A.tenhoJingle = () => { jg++; };
 let tries = 0; do { btn('mahjong'); run(0.05); tries++; } while (!st.tasks[0].tenho && tries < 400);
-run(G.CFG.mahjongShow + 2); TD.A.tenhoJingle = oj;
+run(G.CFG.mahjongShow + G.CFG.tenho.show + 0.6); TD.A.tenhoJingle = oj;
 ok(st.pr && st.pr.menu === 'mahjong' && /天和/.test(st.pr.note) && jg === 1 && st.queue.length === 0, '天和 in practice (after ' + tries + ' opens): one jingle, no shot queued, no jam sent (' + JSON.stringify(st.pr) + ' jg ' + jg + ' q ' + st.queue.length + ')');
 btn('mahjong'); run(0.2); ok(st.tasks[0] && !st.tasks[0].done && st.pr == null, 'mahjong again starts fresh');
 // 妨害の「即座に終わらせる」
