@@ -1884,6 +1884,8 @@
         rc(20.2, 7.4, 1.6, 1.6, '#1e1a22'); rc(20.2, 7.4, 0.8, 0.8, '#ffffff'); rc(21.4, 10, 1, 0.8, '#ffb0c8'); rc(19.6, 9.6, 4.6, 0.7, '#e0507e'); } }
   };
   var PRIZE_KEYS = ['rakko', 'kaeru', 'momonga', 'shisa'];
+  // 絵（ふちどりこみ 28×24）のいちばん下の点が何行目まであるか。床に足をつけるのに使う（2026-12-26：うさぎが床から浮いていたので、どの景品も床にのせる）
+  var PRIZE_BASE = { usagi: 22, rakko: 21, kaeru: 22, momonga: 21, shisa: 24, ashige: 23 };
   var prizeImgs = {};
   function prizeImg(k) {
     if (prizeImgs[k]) return prizeImgs[k];
@@ -1940,7 +1942,7 @@
           var xs = side < 0 ? [to - ws[0] - a0, to - ws[0] - a0 - a1 - ws[1]] : [from + a0, from + a0 + ws[0] + a1];   // 0 番目が穴に近い
           keys.forEach(function (k, n) {
             var sc = CRANE.sc * (k === 'usagi' ? 0.9 : 1), back = k === 'usagi';
-            g.prizes.push({ key: k, x: Math.max(from, Math.min(to - ws[n], xs[n])), w: ws[n], sc: sc, y: floor - 22 * sc - (back ? 5 : 0), back: back, tol: back ? CRANE.tolUsagi : CRANE.tol });
+            g.prizes.push({ key: k, x: Math.max(from, Math.min(to - ws[n], xs[n])), w: ws[n], sc: sc, y: floor + 1 - PRIZE_BASE[k] * sc, back: back, tol: back ? CRANE.tolUsagi : CRANE.tol });
           });
         };
         place(s.L, box.x + 3, chute.x - 3, [s.gap[0], s.gap[1]], -1);
