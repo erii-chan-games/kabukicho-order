@@ -818,7 +818,7 @@
       st.rv = { remote: true, orders: [], work: null, score: 0, stats: { jam: 0 }, party: 0, partyN: 0, sent: { jamdog: 0, mahjong: 0 }, pops: [], streak: { menu: null, n: 0 } };
       // 3〜6人まで遊べる版（?multi）：相手ごとのようす。st.rv は「いちばん強い相手」のまとめとして使う
       st.multi = !!(G.netMulti && G.netMulti.length);
-      st.peers = st.multi ? G.netMulti.map(function (p) { return { id: p.id, label: p.label, sc: 0, pn: 0, pa: 0, jm: 0, left: false }; }) : null;
+      st.peers = st.multi ? G.netMulti.map(function (p) { return { id: p.id, label: p.label, name: p.name || null, sc: 0, pn: 0, pa: 0, jm: 0, left: false }; }) : null;
       return;
     }
     st.cpus = null;
@@ -892,6 +892,8 @@
     if (to.me) { st.jamInAt = st.elapsed; getJam(menu, rv.name); } else jamCpu(to.cpu, menu);
     st.jamFlow = st.jamFlow || {}; var key = to.me ? 'me' : 'cpu'; st.jamFlow[key] = (st.jamFlow[key] || 0) + 1;
   }
+  // 相手の呼び名：あいことば対戦で名前を入れた人はその名前、前の版のページの人や戦国時代は今までどおり
+  function peerLabel(p, wide) { return p.name || (wide ? 'ライバル店' + p.label : p.label + '店'); }
   // こちらからライバル店へ妨害を送る
   function partyJam() { return Math.random() < CFG.partyJamChuka ? 'chuka' : 'mahjong'; }
   function shotJam() { return Math.random() < CFG.shotJamDish ? 'jamdish' : 'jamdog'; }
@@ -918,7 +920,7 @@
       if (!act.length) return;
       var to = pickTarget(act);
       if (G.net && G.net.send) G.net.send({ type: 'jam', menu: menu, to: to.id });
-      rivalPop(st.peers.length === 1 ? '妨害を送った！' : 'ライバル店' + to.label + 'に妨害！', '#ffe07a'); return;
+      rivalPop(st.peers.length === 1 && !to.name ? '妨害を送った！' : peerLabel(to, true) + 'に妨害！', '#ffe07a'); return;
     }
     if (rv.remote) { if (G.net && G.net.send) G.net.send({ type: 'jam', menu: menu }); rivalPop('妨害を送った！', '#ffe07a'); return; }
     rivalAdd(rv, menu, true);
@@ -1088,9 +1090,13 @@
         var x0 = 4 + i * cw;
         if (i) { ctx.fillStyle = 'rgba(90,176,224,0.35)'; ctx.fillRect(x0 - 2, y + 3, 1, h - 6); }
         var wide = n <= 3;   // 4人以上の相手のときは短く「A店」
-        text(ctx, (p.name || (wide ? 'ライバル店' + p.label : p.label + '店')) + (p.left ? (wide ? '（退出）' : ' 退出') : ''), x0 + 2, y + 9, 8, p.left ? '#8a8098' : '#9ae8ff');
+        // 名前は6文字まで切らずに出す：はみ出すときだけ字を小さく。「退出」は点の行に（名前の幅をとらない）
+        var nm = peerLabel(p, wide) + (p.left && wide && !p.name ? '（退出）' : ''), room = cw - (wide && p.pa ? 18 : 5), fs = 8;
+        ctx.font = fs + 'px ' + FONT; while (fs > 6 && ctx.measureText(nm).width > room) { fs -= 0.5; ctx.font = fs + 'px ' + FONT; }
+        text(ctx, nm, x0 + 2, y + 9, fs, p.left ? '#8a8098' : '#9ae8ff');
         text(ctx, String(p.sc), x0 + 2, y + 19, wide ? 11 : 10, p.left ? '#8a8098' : '#ffffff');
-        if (p.pa) text(ctx, '×' + p.pa, x0 + cw - (wide ? 6 : 4), wide ? y + 9 : y + 19, 8, '#ffe07a', 'right');   // シャンパン・ブランデーの本数（4店以上は点の横）
+        if (p.left && !(wide && !p.name)) text(ctx, '退出', x0 + cw - 4, y + 19, 7, '#8a8098', 'right');
+        else if (p.pa) text(ctx, '×' + p.pa, x0 + cw - (wide ? 6 : 4), wide ? y + 9 : y + 19, 8, '#ffe07a', 'right');   // シャンパン・ブランデーの本数（4店以上は点の横）
       });
       rv.pops.forEach(function (p) { ctx.globalAlpha = 1 - Math.max(0, p.t - 1.1) / 0.5; text(ctx, p.s, W - 4, y + h + 10, 9, p.col, 'right', 'alphabetic', '#1a0a20'); ctx.globalAlpha = 1; });   // 帯の下に出す
       return;
@@ -1101,7 +1107,7 @@
     for (var i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : '#3a7ad8'; ctx.fillRect(sx - 1 + i * 4.5, sy + 1, 4.5, 4); }
     ctx.fillStyle = '#6a3e24'; ctx.fillRect(sx + 6, sy + 9, 4, 7);
     ctx.fillStyle = '#9ae8ff'; ctx.fillRect(sx + 1.5, sy + 8, 3, 3); ctx.fillRect(sx + 11.5, sy + 8, 3, 3);
-    text(ctx, 'ライバル店', 26, y + 9, 8, '#9ae8ff');   // あいことば対戦でも、相手はライバル店（ゴツ犬）の見た目
+    text(ctx, st.multi && st.peers[0] && st.peers[0].name ? st.peers[0].name : 'ライバル店', 26, y + 9, 8, '#9ae8ff');   // あいことば対戦でも、相手はライバル店（ゴツ犬）の見た目。名前があれば名前
     text(ctx, String(rv.score), 26, y + 19, 11, '#ffffff');
     // 注文（さいだい5つ。華金・戦国時代は6つ）
     var busyIds = rv.work ? rv.work.list.map(function (o) { return o.id; }) : [];
@@ -1708,7 +1714,7 @@
     if (TD.Rank && !st.M.online) setTimeout(function () { TD.Rank.offer(st.modeKey, st.score, rankStats()); }, 0);   // みんなのランキング（5位以内なら名前の登録。待たせない）
     var big = !vs && st.score >= BIG_DAY;
     if ((st.M.online || st.cpus) && st.multi && st.peers.length > 1) {   // 3〜6人・戦国時代：順位とスコア（2人のときは今までどおりの勝ち負け）
-      var rows = [{ me: true, label: 'あなた', sc: st.score }].concat(st.peers.map(function (p) { return { label: (p.name || 'ライバル店' + p.label) + (p.left ? '（退出）' : ''), sc: p.sc, left: p.left }; }));
+      var rows = [{ me: true, label: st.M.online && G.netMyName ? G.netMyName + '（あなた）' : 'あなた', sc: st.score }].concat(st.peers.map(function (p) { return { label: peerLabel(p, true) + (p.left ? '（退出）' : ''), sc: p.sc, left: p.left }; }));
       var ranked = rows.filter(function (r) { return !r.left; }).sort(function (a, b) { return b.sc - a.sc; });
       var myRank = 1 + ranked.filter(function (r) { return r.sc > st.score; }).length;
       var tie = ranked.filter(function (r) { return r.sc === st.score; }).length > 1;
@@ -1721,9 +1727,10 @@
     }
     if (st.M.online) {
       var os = st.rv ? st.rv.score : 0, od = st.score - os;
+      var on = st.multi && st.peers[0] && st.peers[0].name ? st.peers[0].name : 'ライバル店';   // 相手の名前（前の版のページの人は「ライバル店」）
       if (st.oppLeft) { $('r-comment').textContent = '相手が退出しました'; $('r-comment').className = 'comment'; }
-      else { $('r-comment').textContent = od > 0 ? '勝ち！ライバル店に ' + od + '点差' : (od < 0 ? '負け…ライバル店に ' + (-od) + '点差' : 'ひきわけ！'); $('r-comment').className = od > 0 ? 'comment big' : 'comment'; }
-      $('r-best').textContent = 'ライバル店 ' + os + '点（妨害クリア：あなた ' + (st.stats.jam || 0) + '・ライバル店 ' + (st.rv ? st.rv.stats.jam : 0) + '）';
+      else { $('r-comment').textContent = od > 0 ? '勝ち！' + on + 'に ' + od + '点差' : (od < 0 ? '負け…' + on + 'に ' + (-od) + '点差' : 'ひきわけ！'); $('r-comment').className = od > 0 ? 'comment big' : 'comment'; }
+      $('r-best').textContent = on + ' ' + os + '点（妨害クリア：' + (G.netMyName ? G.netMyName + '（あなた）' : 'あなた') + ' ' + (st.stats.jam || 0) + '・' + on + ' ' + (st.rv ? st.rv.stats.jam : 0) + '）';
       if (od > 0 && !st.oppLeft) setTimeout(function () { A.sfx('applause', 2); }, 400);
       hide('hud'); show('result');
       return;
@@ -1820,11 +1827,15 @@
   G.netLeftOne = function (id) {
     if (!st.multi) return;
     var p = st.peers.filter(function (q) { return q.id === id; })[0]; if (!p || p.left) return;
-    p.left = true; rivalPop('ライバル店' + p.label + 'が退出', '#ff8aa8');
+    p.left = true; rivalPop(peerLabel(p, true) + 'が退出', '#ff8aa8');
     if (!st.peers.some(function (q) { return !q.left; }) && (st.mode === 'play' || st.mode === 'count')) { st.oppLeft = true; if (st.mode === 'count') st.mode = 'play'; endGame(); }
   };
   // 相手から妨害が届いた
-  G.netJam = function (menu) { if (st.mode === 'play' && st.M.online && (menu === 'jamdog' || menu === 'jamdish' || menu === 'mahjong' || menu === 'chuka')) getJam(st.mjLove ? 'mahjong' : menu); };
+  G.netJam = function (menu, from) {
+    if (!(st.mode === 'play' && st.M.online && (menu === 'jamdog' || menu === 'jamdish' || menu === 'mahjong' || menu === 'chuka'))) return;
+    var p = st.peers && st.peers.filter(function (q) { return q.id === from; })[0];
+    getJam(st.mjLove ? 'mahjong' : menu, p && (p.name || st.peers.length > 1) ? peerLabel(p, true) : null);   // だれからの妨害か（名前がなければ今までどおり）
+  };
   // 相手がいなくなった
   G.netLeft = function () {
     if (!st.M || !st.M.online) return;

@@ -66,7 +66,7 @@ const jams = (X) => X.st.queue.concat(X.st.tasks).filter((t) => /^(jamdog|jamdis
   // 終わり → 順位
   [A, B, C].forEach((X) => { X.st.left = 0.05; }); await play([A, B, C], 6);
   ok('3人とも結果画面', [A, B, C].every((X) => X.st.mode === 'end'));
-  ok('順位が出る', /位/.test(A.els['r-comment'].textContent) && /ライバル店/.test(A.els['r-best'].textContent), A.els['r-comment'].textContent + ' / ' + A.els['r-best'].textContent);
+  ok('順位が出る（名前つき、自分は「あなた」）', /位/.test(A.els['r-comment'].textContent) && /（あなた）/.test(A.els['r-best'].textContent) && /パピヨンA（あなた）/.test(A.els['r-best'].textContent), A.els['r-comment'].textContent + ' / ' + A.els['r-best'].textContent);
   // 再戦（3人）
   [A, B, C].forEach((X) => X.els.again.fire('click')); await wait(8);
   ok('もういちど：3人の部屋', A.els['net-peer'].textContent.indexOf('3人') >= 0, A.els['net-peer'].textContent);

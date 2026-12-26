@@ -26,6 +26,28 @@ const seenEv = new Set();   // 同じ合図を2回読まない
 let mjLove = false;   // 麻雀大好きモード（ホストが決める）
 let players = {}, host = false, peer = null, mode = 'onBusy', match = null, timer = null, peerSeen = false;
 const G = () => window.TD && window.TD.G;
+// プレイヤー名：6文字まで。初期値は犬種、自分で書きかえた名前だけをこの端末に保存して次からの初期値に。入室したら変えられない
+const NAME_KEY = 'eto_netname';
+let myName = '', nameDefault = '';
+const RVw = () => window.TD && window.TD.RankView;
+function savedName() { try { return window.localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } }
+function randomDog() { const r = RVw(); return r && r.randomDog ? r.randomDog() : 'チワワ'; }
+function fillName() { if (room || joining) return; nameDefault = savedName() || randomDog(); $('net-name').value = nameDefault; }
+// ほかの人から届いた名前の整え（前の版のページの人は名前なし → null で「ライバル店A」の表示）
+function peerName(v) {
+  if (typeof v !== 'string') return null;
+  let s = v.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, '').trim();
+  if (s.length > 6) s = s.slice(0, 6);
+  if (/[\ud800-\udbff]$/.test(s)) s = s.slice(0, -1);
+  return s || null;
+}
+// 同じ名前の人がいたら、部屋に入った順に A・B… を添えて見分ける（自分もふくめて。どの端末でも同じ並びになる）
+function nameMap(ids) {
+  const raw = {}, cnt = {}, seen = {}, out = {};
+  ids.forEach((k) => { raw[k] = peerName(players[k] && players[k].nm); if (raw[k]) cnt[raw[k]] = (cnt[raw[k]] || 0) + 1; });
+  ids.forEach((k) => { const n = raw[k]; if (!n) { out[k] = null; return; } if (cnt[n] < 2) { out[k] = n; return; } seen[n] = (seen[n] || 0) + 1; out[k] = (n.length > 5 ? n.slice(0, 5) : n) + 'ABCDEF'[seen[n] - 1]; });
+  return out;
+}
 const status = (s) => { $('net-status').textContent = s; };
 const log = (s) => { $('net-log').textContent = s; };
 const nowS = () => Date.now() + offset;   // サーバーの時計にあわせた今
@@ -114,7 +136,9 @@ function refreshLobbyMulti() {
   $('net-start').disabled = !(host && enough && !waitN);   // 結果画面を見ている人がいるあいだは押せない
   if (!enough) { status('入りました。ほかの人を待っています…（2〜6人で遊べます）'); $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-mj').style.display = 'none'; return; }
   status('つながった！');
-  $('net-peer').textContent = 'いま部屋に ' + n + '人（6人まで）';
+  { const nm = nameMap(room4), oth = room4.filter((q) => q !== me); const list = room4.map((k) => (nm[k] || (k === me ? 'あなた' : 'ライバル店' + LABELS[oth.indexOf(k)])) + (k === me && nm[k] ? '（あなた）' : '')), rows = [];
+    for (let i = 0; i < list.length; i += 2) rows.push(list.slice(i, i + 2).join('・'));   // 名前の途中で折り返さないよう、2人ずつの行に
+    $('net-peer').textContent = 'いま部屋に ' + n + '人（6人まで）\n' + rows.join('\n'); }
   $('net-mj').style.display = host ? '' : 'none';
   $('net-mj').textContent = '麻雀大好きモード：' + (mjLove ? 'オン' : 'オフ');
   $('net-mj').classList[mjLove ? 'add' : 'remove']('sel');
@@ -165,7 +189,8 @@ function onEvent(snap) {
     if (MULTI) {   // 試合に出る人の名簿に自分がいなければ見送る
       if (!Array.isArray(ev.ps) || ev.ps.indexOf(me) < 0) return;
       const ps = ev.ps.slice(0, MAX); parts = ps; gone = new Set();
-      const g0 = G(); if (g0) g0.netMulti = ps.filter((k) => k !== me).map((k, i) => ({ id: k, label: LABELS[i] }));
+      const nm = nameMap(ps), g0 = G();
+      if (g0) { g0.netMulti = ps.filter((k) => k !== me).map((k, i) => ({ id: k, label: LABELS[i], name: nm[k] })); g0.netMyName = nm[me] || myName || null; }
     }
     match = ev.id; log('');
     $('net').style.display = 'none';
@@ -179,7 +204,7 @@ function onEvent(snap) {
   if (ev.from === me) return;
   if (ev.type === 'jam' && ev.m === match) {
     if (MULTI && (ev.to ? ev.to !== me : !(parts && parts.length <= 2))) return;   // 3〜6人：あて先が自分のときだけ受けとる（2人だけの試合なら、あて先のない妨害も受けとる）
-    const g = G(); if (g && g.netJam) g.netJam(ev.menu); return;
+    const g = G(); if (g && g.netJam) g.netJam(ev.menu, ev.from); return;
   }
 }
 async function leave(inJoin) {
@@ -189,7 +214,8 @@ async function leave(inJoin) {
   offs.forEach((f) => { try { f(); } catch (e) {} }); offs = [];
   if (fb && room && me) { try { await fb.D.remove(R(`players/${me}`)); } catch (e) {} }
   room = null; match = null; peer = null; players = {}; host = false; peerSeen = false; parts = null; gone = new Set(); freshJoin = false; oldMsg = '';
-  { const g = G(); if (g) g.netMulti = null; }
+  { const g = G(); if (g) { g.netMulti = null; g.netMyName = null; } }
+  $('net-name').disabled = false;
   mjLove = false; $('net-mj').style.display = 'none';
   $('net-start').disabled = true; $('net-peer').textContent = ''; $('net-mode').textContent = ''; $('net-host').style.display = 'none';
 }
@@ -198,6 +224,7 @@ async function resetAll() {
   const p = leave();   // 表示はすぐまっさらにして、部屋から抜けるのはそのあと
   $('net-word').value = '';
   status('まだ入っていません'); log('');
+  fillName();
   $('net-start').style.display = 'none';
   setMode('onBusy');
   await p;
@@ -207,7 +234,14 @@ async function join() {
   if (word !== word.trim()) $('net-word').value = word.trim();   // 入力欄の表示を、実際に入る部屋のあいことばとそろえる
   if (!word.trim()) { status('あいことばを入れてください'); return; }
   if (joining) return;   // つないでいる途中にもう一度押されても無視
+  { // 名前：空なら犬種。自分で書きかえた名前だけを保存（空にして入ったら保存も消す）
+    const typed = $('net-name').value.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, '').trim();
+    myName = peerName(typed) || randomDog();
+    try { if (!typed) window.localStorage.removeItem(NAME_KEY); else if (typed !== nameDefault) window.localStorage.setItem(NAME_KEY, myName); } catch (e) {}
+    $('net-name').value = myName; nameDefault = savedName() || myName;
+  }
   joining = true;
+  $('net-name').disabled = true;
   try { if (!composing && document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}   // スマホのキーボードを閉じる（変換中は閉じない）
   const gen = joinGen + 1;   // 下の leave でこの番号になる。とちゅうで「もどる」が押されると番号がずれる
   await leave(true);
@@ -226,13 +260,14 @@ async function join() {
     await D.onDisconnect(myRef).remove();
     if (gen !== joinGen) return;
     freshJoin = MULTI;
-    await D.set(myRef, { on: true, at: D.serverTimestamp(), v: 2 });   // v：再戦で「もういちど」を待つ版（前の版のページの人は待たない）
+    $('net-name').disabled = true;
+    await D.set(myRef, { on: true, at: D.serverTimestamp(), v: 2, nm: myName });   // nm：お店の名前   // v：再戦で「もういちど」を待つ版（前の版のページの人は待たない）
     if (gen !== joinGen) { D.remove(myRef).catch(() => {}); return; }   // 入ったとたんに「もどる」：すぐ抜ける
     status('入りました。相手を待っています…');
     if (MULTI) peekOld4(word, gen);
     offs.push(D.onValue(R('players'), (snap) => { players = snap.val() || {}; refreshLobby(); }, (e) => status('読めませんでした：' + why(e))));
     offs.push(D.onChildAdded(R('events'), onEvent, (e) => log('合図を読めませんでした：' + why(e))));
-  } catch (e) { if (gen === joinGen) status('つなげませんでした：' + why(e)); }
+  } catch (e) { if (gen === joinGen) { status('つなげませんでした：' + why(e)); $('net-name').disabled = false; } }
   finally { if (gen === joinGen) joining = false; }
 }
 // game.js から呼ばれるところ
@@ -250,7 +285,7 @@ function hook() {
   return true;
 }
 if (!hook()) window.addEventListener('load', hook);
-$('btn-net') && $('btn-net').addEventListener('click', () => { if (!room && !joining) { $('net-word').value = ''; status('まだ入っていません'); log(''); } $('net').style.display = 'flex'; });
+$('btn-net') && $('btn-net').addEventListener('click', () => { if (!room && !joining) { $('net-word').value = ''; status('まだ入っていません'); log(''); fillName(); } $('net').style.display = 'flex'; });
 $('net-back').addEventListener('click', async () => { $('net').style.display = 'none'; await resetAll(); });
 $('net-join').addEventListener('click', join);
 // 日本語入力の変換を確定するEnterでは入らない（そこで入る・キーボードを閉じると、変換中の文字が二重に確定してしまう）
@@ -261,6 +296,16 @@ $('net-word').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   if (composing || e.isComposing || e.keyCode === 229 || Date.now() - composedAt < 80) return;   // 変換の確定は入力にまかせる
   e.preventDefault(); join();
+});
+// 名前の欄の Enter：変換の確定ならそのまま、それ以外はあいことばの欄へ（ここでは入室しない）
+let nComposing = false, nComposedAt = -1e9;
+$('net-name').addEventListener('compositionstart', () => { nComposing = true; });
+$('net-name').addEventListener('compositionend', () => { nComposing = false; nComposedAt = Date.now(); });
+$('net-name').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  if (nComposing || e.isComposing || e.keyCode === 229 || Date.now() - nComposedAt < 80) return;
+  try { $('net-word').focus(); } catch (err) {}
 });
 $('net-easy').addEventListener('click', () => setMode('onEasy'));
 $('net-busy').addEventListener('click', () => setMode('onBusy'));
@@ -282,3 +327,4 @@ $('net-mj').addEventListener('click', () => {
   refreshLobby();
 });
 setMode('onBusy');
+fillName();
