@@ -1602,7 +1602,17 @@
     }
   }
 
+  // 麻雀・中華カードを開いているあいだだけ、BGMの主旋律を中国ふうに（audio.js の A.china）
+  var CHINA_MENU = { mahjong: 1, chuka: 1 };
+  function chinaTick() {
+    if (!A.china) return;
+    var play = st.mode === 'play', T = play ? selTask() : null;
+    var on = !!(T && CHINA_MENU[T.menu] && !T.done), ready = play && st.tasks.some(function (t) { return CHINA_MENU[t.menu] && !t.done; });
+    A.china(on, ready);   // 毎フレーム（audio.js 側で、変わったときだけクロスフェード。曲が変わったときのリセットにも追いつく）
+  }
+  G._chinaTick = chinaTick;   // テスト用
   G.render = function () {
+    chinaTick();
     ctx.setTransform(R, 0, 0, R, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = UI.bg; ctx.fillRect(0, 0, W, H);

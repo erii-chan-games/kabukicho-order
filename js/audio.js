@@ -31,6 +31,68 @@
   A.suspend = function (s) { if (!ac) return; if (s) ac.suspend(); else ac.resume(); };
 
   function freq(n) { return 440 * Math.pow(2, (n - 69) / 12); }
+  // ---- 麻雀・中華カードを開いているあいだだけ、BGMの主旋律を中国ふう（二胡・古筝ふう）に（2026-12-26） ----
+  // 主旋律は「ふだんの音」を lead のゲインに、「中国ふうの音」を china のゲインに同時に流し、開け閉めで0.15秒くらいでクロスフェード。
+  // 中国ふうの音は、麻雀か中華カードがカードの列にあるときだけ予約する（ふだんは音の数をふやさない）
+  var LEAD = false, leadPairs = [], chinaG = null, chinaOn = false, chinaReady = false, chinaSeen = {}, chinaSeenN = 0, CHINA_VOL = 0.8;
+  function RL(dest) {
+    if (!LEAD || !dest) return dest;
+    for (var i = 0; i < leadPairs.length; i++) if (leadPairs[i][0] === dest) return leadPairs[i][1];
+    var g = ac.createGain(); g.gain.value = chinaOn ? 0 : 1; g.connect(dest); leadPairs.push([dest, g]); return g;
+  }
+  function chinaNode() { if (!chinaG) { chinaG = ac.createGain(); chinaG.gain.value = chinaOn ? CHINA_VOL : 0; chinaG.connect(bgmGain); } return chinaG; }
+  function erhu(t, n, dur, vol, dest) {   // 二胡ふう：下からすべって入り、あとからゆれるビブラート。ひずませない
+    dur = Math.max(0.1, dur);
+    var o = ac.createOscillator(), f = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(freq(n - 0.8), t); o.frequency.exponentialRampToValueAtTime(freq(n), t + 0.07);
+    l.frequency.value = 5.6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(freq(n) * 0.013, t + Math.min(0.45, dur)); l.connect(lg); lg.connect(o.frequency);
+    f.type = 'bandpass'; f.frequency.value = Math.min(2600, freq(n) * 2.5); f.Q.value = 0.8;
+    f2.type = 'lowpass'; f2.frequency.value = 3600;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.05);
+    g.gain.setValueAtTime(vol * 0.85, t + Math.max(0.06, dur - 0.05)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.12);
+    o.connect(f); f.connect(f2); f2.connect(g); g.connect(dest);
+    o.start(t); l.start(t); o.stop(t + dur + 0.15); l.stop(t + dur + 0.15);
+  }
+  function zheng(t, n, vol, dest) {   // 古筝ふう：つめで弾いた明るい音が、少し高いところから落ちる
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(freq(n) * 1.02, t); o.frequency.exponentialRampToValueAtTime(freq(n), t + 0.04);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.72);
+  }
+  function chinaNote(t, n, dur) {
+    var k = Math.round(t * 200) + ':' + n; if (chinaSeen[k]) return; chinaSeen[k] = 1;   // 同じ音を2つの線から二重に鳴らさない
+    if (++chinaSeenN > 600) { chinaSeen = {}; chinaSeenN = 0; }
+    var m = n; while (m > 83) m -= 12; while (m < 57) m += 12;   // 二胡の鳴りやすい高さに
+    var d = chinaNode();
+    erhu(t, m, dur * 0.92, 0.05, d);
+    if (dur >= 0.22) zheng(t, m + 12, 0.024, d);   // 古筝ふうは長めの音にだけ（音の数をふやしすぎない）
+  }
+  // 主旋律をなぞる（ここで鳴らす音は lead のゲインに入る）
+  function leadPlay(m, t0, e8, fn) {
+    LEAD = true;
+    try {
+      var tt = t0;
+      for (var i = 0; i < m.length; i += 2) { if (m[i]) { fn(tt, m[i], m[i + 1]); if (chinaReady && ac) chinaNote(tt, m[i], m[i + 1] * e8); } tt += m[i + 1] * e8; }
+    } finally { LEAD = false; }
+  }
+  function chinaSet(on, now) {
+    chinaOn = on;
+    if (!ac) return;
+    var t = ac.currentTime;
+    leadPairs.forEach(function (p) { p[1].gain.cancelScheduledValues(t); if (now) p[1].gain.setValueAtTime(on ? 0 : 1, t); else p[1].gain.setTargetAtTime(on ? 0 : 1, t, 0.05); });
+    if (chinaG || on) { var c = chinaNode(); c.gain.cancelScheduledValues(t); if (now) c.gain.setValueAtTime(on ? CHINA_VOL : 0, t); else c.gain.setTargetAtTime(on ? CHINA_VOL : 0, t, 0.05); }
+  }
+  // game.js から毎フレーム：on＝麻雀・中華カードを開いている、ready＝そのカードが列にある（中国ふうの音を予約しておく）
+  A.china = function (on, ready) {
+    on = !!on; chinaReady = on || !!ready;
+    if (on !== chinaOn) chinaSet(on, false);
+  };
+  A.chinaState = function () { return { on: chinaOn, ready: chinaReady }; };   // テスト用
+  A._chinaAt = function (on, t) {   // テスト用（試聴ファイル）：時刻 t に切りかえる
+    leadPairs.forEach(function (p) { p[1].gain.setTargetAtTime(on ? 0 : 1, t, 0.05); });
+    chinaNode().gain.setTargetAtTime(on ? CHINA_VOL : 0, t, 0.05);
+  };
+  A._chinaReady = function (r) { chinaReady = r; };   // テスト用
   var noiseBuf = null;
   function getNoise() {
     if (noiseBuf) return noiseBuf;
@@ -43,7 +105,7 @@
 
   // ---- 楽器 ----
   function osc(type, t, n, dur, vol, dest, opt) {
-    opt = opt || {};
+    opt = opt || {}; dest = RL(dest);
     var o = ac.createOscillator(), g = ac.createGain();
     o.type = type; o.frequency.value = freq(n);
     if (opt.vib) {
@@ -59,6 +121,7 @@
     g.connect(dest); o.start(t); o.stop(t + dur + rel + 0.02);
   }
   function pluck(t, n, vol, dest) {
+    dest = RL(dest);
     var o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
     o.type = 'square'; o.frequency.value = freq(n);
     f.type = 'lowpass'; f.frequency.setValueAtTime(freq(n) * 6, t); f.frequency.exponentialRampToValueAtTime(freq(n) * 1.2, t + 0.25);
@@ -72,6 +135,7 @@
     o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.22);
   }
   function nz(t, dur, vol, type, f, dest) {
+    dest = RL(dest);
     var s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
     s.buffer = getNoise(); fl.type = type; fl.frequency.value = f;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -115,20 +179,16 @@
     nz(t0 + 2 * e8, 0.12, 0.16, 'bandpass', 1600, bgmGain); nz(t0 + 6 * e8, 0.12, 0.16, 'bandpass', 1600, bgmGain);
     if (bar === 15) { nz(t0 + 7 * e8, 0.08, 0.12, 'bandpass', 2400, bgmGain); nz(t0 + 7.5 * e8, 0.08, 0.14, 'bandpass', 2400, bgmGain); }
     // メロディ（2周目からオクターブ上のベルを重ねる）
-    var m = MEL[bar], tt = t0;
-    for (var i = 0; i < m.length; i += 2) {
-      var n = m[i], d = m[i + 1];
-      if (n) {
-        osc('square', tt, n, d * e8 * 0.82, 0.05, bgmGain, { vib: d >= 3, lp: 3000, rel: 0.04 });
-        if (loop % 2 === 1) osc('sine', tt, n + 12, d * e8 * 0.6, 0.04, bgmGain, { rel: 0.06 });
-      }
-      tt += d * e8;
-    }
+    leadPlay(MEL[bar], t0, e8, function (tt, n, d) {
+      osc('square', tt, n, d * e8 * 0.82, 0.05, bgmGain, { vib: d >= 3, lp: 3000, rel: 0.04 });
+      if (loop % 2 === 1) osc('sine', tt, n + 12, d * e8 * 0.6, 0.04, bgmGain, { rel: 0.06 });
+    });
   }
 
   // ---- 楽器（2曲目・3曲目用） ----
   // ギラッとしたスーパーソウ（のこぎり波を少しずつずらして3枚かさねる）
   function saw3(t, n, dur, vol, dest, lp, at) {
+    dest = RL(dest);
     var g = ac.createGain(), f = ac.createBiquadFilter();
     f.type = 'lowpass'; f.frequency.value = lp || 3200;
     [-14, 0, 14].forEach(function (d) {
@@ -142,7 +202,7 @@
   }
   // ピアノっぽいポロン
   function ping(t, n, vol, dest, dur) {
-    dur = dur || 0.3;
+    dur = dur || 0.3; dest = RL(dest);
     var o = ac.createOscillator(), g = ac.createGain();
     o.type = 'triangle'; o.frequency.value = freq(n);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * 1.3, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -156,7 +216,7 @@
     o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.1);
   }
   function hardKick(t, vol, dest) { kick(t, vol, dest); nz(t, 0.012, vol * 0.35, 'highpass', 3000, dest); }
-  function play(n, d, e8, t, fn) { var tt = t; for (var i = 0; i < n.length; i += 2) { if (n[i]) fn(tt, n[i], n[i + 1]); tt += n[i + 1] * e8; } }
+  function play(n, d, e8, t, fn) { leadPlay(n, t, e8, fn); }   // 主旋律
 
   // ---- 2曲目「きらきら☆カウンター」（ニ長調・BPM180くらい・アイドルソングの王道っぽく。このゲームのためのオリジナル曲） ----
   var D5_ = 74, E5_ = 76, Fs5_ = 78, G5_ = 79, A5_ = 81, B5_ = 83, Cs6 = 85, D6_ = 86, E6_ = 88, B4_ = 71, Cs5 = 73;
@@ -326,7 +386,7 @@
   function pad(t, notes, dur, vol) { notes.forEach(function (n) { osc('triangle', t, n, dur, vol, DO, { at: Math.min(0.25, dur * 0.3), rel: 0.25, sus: 0.9 }); }); }
   function shaker(t, vol) { nz(t, 0.04, vol, 'highpass', 8500, DO); }
   function softKick(t, vol) { kick(t, vol, DO); }
-  function mel(m, t0, e8, fn) { var tt = t0; for (var i = 0; i < m.length; i += 2) { if (m[i]) fn(tt, m[i], m[i + 1]); tt += m[i + 1] * e8; } }
+  function mel(m, t0, e8, fn) { leadPlay(m, t0, e8, fn); }   // 主旋律
 
   // 1曲目「ゆめみるカウンター」：ヘ長調。オルゴールとパッドでのんびり
   var D1_CH = { F: [53, 57, 60], Dm: [50, 53, 57], Bb: [50, 53, 58], C: [52, 55, 60], Am: [52, 57, 60], Gm: [50, 55, 58] };
@@ -471,6 +531,7 @@
   }
   // 尺八ふうの笛（少し下からすくいあげて、息の音とビブラートつき）
   function shaku(t, n, dur, vol, dest) {
+    dest = RL(dest);
     var o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(freq(n - 0.8), t); o.frequency.exponentialRampToValueAtTime(freq(n), t + 0.07);
     o2.type = 'triangle'; o2.frequency.setValueAtTime(freq(n + 11.2), t); o2.frequency.exponentialRampToValueAtTime(freq(n + 12), t + 0.07);
@@ -484,7 +545,7 @@
   }
   // 琴ふうのはじく音（つめで弾いた直後に少し高い音から落ちる）
   function koto(t, n, vol, dest, len) {
-    len = len || 0.9;
+    len = len || 0.9; dest = RL(dest);
     var o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), g2 = ac.createGain();
     o.type = 'triangle'; o.frequency.setValueAtTime(freq(n) * 1.025, t); o.frequency.exponentialRampToValueAtTime(freq(n), t + 0.05);
     o2.type = 'sine'; o2.frequency.value = freq(n) * 2;
@@ -501,7 +562,7 @@
     o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.6);
     nz(t, 0.05, vol * 0.4, 'lowpass', 900, dest);
   }
-  function seq(m, t0, e8, fn) { var tt = t0; for (var i = 0; i < m.length; i += 2) { if (m[i]) fn(tt, m[i], m[i + 1]); tt += m[i + 1] * e8; } }
+  function seq(m, t0, e8, fn) { leadPlay(m, t0, e8, fn); }   // 主旋律
 
   // ---- リリロゼ華金「禁書庫の門番」：ホ短調・BPM200・華金のボス曲。ギターふうの刻みとスーパーソウ（このゲームのためのオリジナル曲） ----
   // 24小節：1〜4 前奏（ギターのギャロップとブラスの合図）／5〜12 Aメロ（チップチューンふうのリード）／13〜16 盛りあげ／17〜24 サビ（スーパーソウのリード）
@@ -768,6 +829,7 @@
     pool = pool || POOLS.easy;
     if (fromTop || bgm.track == null) bgm.track = pool[Math.floor(Math.random() * pool.length)];
     setE8();
+    chinaSet(false, true); chinaReady = false;   // 曲が変わったら、ふだんの音色から
     bgm.on = true; bgm.next = c.currentTime + 0.12; bgm.step = 0; bgm.loop = 0;
     bgmGain.gain.cancelScheduledValues(c.currentTime);
     bgmGain.gain.setTargetAtTime(vol || 0.8, c.currentTime, 0.2);
@@ -777,6 +839,7 @@
   A.bgmStop = function () {
     if (!ac || !bgm.on) return;
     bgm.on = false; clearInterval(bgm.timer); bgm.timer = null;
+    chinaSet(false, false); chinaReady = false;
     bgmGain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.15);
   };
   A.bgmOn = function () { return bgm.on; };

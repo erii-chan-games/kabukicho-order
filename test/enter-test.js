@@ -104,6 +104,8 @@ A.titleStart(); ok(!A.bgmOn(), 'title music waits until the page was touched (no
 A.unlock(); A.titleStart(); ok(A.titleOn() && A._tracks[A._bgm.track].name === '開店前の書架', 'リリロゼ: title music after a touch: ' + A._tracks[A._bgm.track].name);
 A.bgmStart(true, [0, 1, 2]); ok(A.bgmOn() && !A.titleOn(), 'starting a game replaces the title music');
 A.bgmStop(); A.testing = true; A.titleStart(); ok(!A.bgmOn(), 'not during the sound test'); A.testing = false;
+{ const C = audio(''); C.unlock(); C.bgmStart(true, 'easy'); C.china(true, true); const a1 = C.chinaState().on; C.bgmStart(true, 'busy'); const a2 = C.chinaState(); C.china(true, true); C.bgmStop(); const a3 = C.chinaState();
+  ok(a1 && !a2.on && !a2.ready && !a3.on && !a3.ready, 'Chinese lead: on while asked, reset when the song changes or stops'); }
 A = audio('?dreamy'); A.unlock(); A.titleStart(); ok(A.titleOn() && A._tracks[A._bgm.track].name === 'ゆめのいりぐち', 'どりちゅみ: ' + A._tracks[A._bgm.track].name);
 A = audio('', true); A.unlock(); A.titleStart(); ok(!A.bgmOn(), 'muted: no title music');
 { const T = A._tracks, P = A.pools, nm = (l) => l.map((i) => T[i].name).join('・');

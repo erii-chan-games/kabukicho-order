@@ -96,8 +96,12 @@ for (const m of ['otoshi', 'beer']) {
 // ショット：練習でも本番と同じく3割くらいが色つき
 { let col = 0; for (let i = 0; i < 300; i++) { btn('shot'); run(0.02); if (st.tasks[0].s.liq > 0) col++; } ok(col > 60 && col < 120, 'shot: colored ' + col + '/300 in practice (about 30%)'); }
 ok(/60 \/ 190 \/ 2/.test(require('fs').readFileSync(require('path').join(ROOT, 'js/audio.js'), 'utf8')), '天和 jingle at BPM190');
+// 麻雀・中華カードを開いているあいだだけ、BGMの主旋律が中国ふう
+btn('chuka'); run(0.1); ok(TD.A.chinaState().on && TD.A.chinaState().ready, 'chuka open: lead switches to the Chinese voice');
+btn('beer'); run(0.1); ok(!TD.A.chinaState().on && !TD.A.chinaState().ready, 'another task: back to the normal lead');
+btn('mahjong'); run(0.1); ok(TD.A.chinaState().on, 'mahjong open: Chinese voice');
 // 練習を抜けて、ほかのモードがふつうに動く
-els.quit.fire('click'); ok(st.mode === 'title', 'quit → title');
+els.quit.fire('click'); G.render(); ok(st.mode === 'title' && !TD.A.chinaState().on && !TD.A.chinaState().ready, 'quit → title (normal lead again)');
 G.start('easy'); run(14); ok(st.mode === 'play' && !st.M.practice && st.cust.length > 0 && st.left < 150, 'solo 平日 runs as before after practice');
 G.toTitle(); G.start('vsHard'); run(14); ok(st.mode === 'play' && st.rv && st.left < 180, 'CPU 対決 runs as before');
 G.toTitle(); ok(!(els['best-practice'] && els['best-practice'].textContent), 'no best score for practice');
