@@ -261,7 +261,7 @@ async function join() {
     if (gen !== joinGen) return;
     freshJoin = MULTI;
     $('net-name').disabled = true;
-    await D.set(myRef, { on: true, at: D.serverTimestamp(), v: 2, nm: myName });   // nm：お店の名前   // v：再戦で「もういちど」を待つ版（前の版のページの人は待たない）
+    await D.set(myRef, { on: true, at: D.serverTimestamp(), v: 2, nm: myName });   // nm：プレイヤー名   // v：再戦で「もういちど」を待つ版（前の版のページの人は待たない）
     if (gen !== joinGen) { D.remove(myRef).catch(() => {}); return; }   // 入ったとたんに「もどる」：すぐ抜ける
     status('入りました。相手を待っています…');
     if (MULTI) peekOld4(word, gen);
