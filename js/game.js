@@ -1668,7 +1668,7 @@
     drawRankBadge();
     K.uiLight = !!UI.light; drawHUD(); K.uiLight = false;
     var nj = st.mode === 'play' && !practice ? st.tasks.filter(function (t) { return t.jam && !t.done; }).length : 0;
-    if (nj) { rr(ctx, W - 132, SHOP_Y + 114, 128, 15, 5, 'rgba(60,10,30,0.88)', '#ff8aa8', 1.5); text(ctx, '妨害×' + nj + '：待ち時間が' + Math.round(jamDrainSum(st.tasks) * 100) + '%はやく減る', W - 68, SHOP_Y + 122, 8, '#ffc2d6', 'center', 'middle'); }
+    if (nj) { rr(ctx, W - 150, SHOP_Y + 114, 146, 15, 5, 'rgba(60,10,30,0.88)', '#ff8aa8', 1.5); text(ctx, '妨害×' + nj + '：待ち時間が' + Math.round(jamDrainSum(st.tasks) * 100) + '%はやく減る', W - 77, SHOP_Y + 122, 7.5, '#ffc2d6', 'center', 'middle'); }
     if (st.help > 0 && st.mode === 'play') { rr(ctx, 104, SHOP_Y + 113, st.help > 1 ? 34 : 19, 17, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); ctx.drawImage(S.icon.bell, 106.5, SHOP_Y + 114.5, 14, 14); if (st.help > 1) text(ctx, '×' + st.help, 129, SHOP_Y + 122, 9, '#ffe07a', 'center', 'middle'); }   // 内勤さんのベル
     if (st.mode === 'play' && buffOn()) { rr(ctx, 84, SHOP_Y + 96, 102, 16, 6, 'rgba(60,36,0,0.9)', '#ffc83a', 1.8); text(ctx, 'ブランデー効果 あと' + st.bb.left, 135, SHOP_Y + 104.5, 10, '#ffe07a', 'center', 'middle'); }   // ブランデーのごほうびの残り
     if (st.mode !== 'title' && st.streak && st.streak.n >= 2) { rr(ctx, 26, SHOP_Y + 114, 74, 15, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); text(ctx, 'てきぱき×' + st.streak.n, 63, SHOP_Y + 122, 10, '#ffe07a', 'center', 'middle'); }
