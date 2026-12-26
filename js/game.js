@@ -541,7 +541,8 @@
     var kind = T.def.rare ? 'rare' : 'normal';
     var base = CFG.score[T.def.scoreKey || kind][grade], bonus = 0, teki = 0, kb = 0, pb = 0;
     if (T.jamScore != null && grade !== 'fail') base = T.jamScore;   // 中華料理カード：作ったメニューの点数
-    if (T.tenho && grade !== 'fail') base = Math.round(base * CFG.tenho.mult);   // スピード麻雀の天和
+    var tenhoOn = T.tenho && T.s && T.s.shotDone;   // 天和は開いて演出が始まったものだけ（開く前に内勤さんのベルで出したら、ふつうのあがり）
+    if (tenhoOn && grade !== 'fail') base = Math.round(base * CFG.tenho.mult);   // スピード麻雀の天和
     else if (grade !== 'fail' && (T.kan || T.chinitsu)) base = Math.round(base * (T.kan ? CFG.kanBonus : 1) * (T.chinitsu ? CFG.chinitsu : 1));   // 槓子ボーナスと清一色（かさなる）   // スピード麻雀の清一色
     if (grade === 'miss' || T.def.jam) { /* はずれてもマイナスなし、てきぱきもそのまま（妨害タスクもてきぱきに関係しない） */ }
     else if (grade !== 'fail') {
@@ -569,7 +570,7 @@
     A.sfx(grade === 'great' ? 'great' : (grade === 'good' ? 'good' : (grade === 'miss' ? 'tap' : 'fail')));
     if (teki) setTimeout(function () { A.sfx('bonus'); }, 180);
     var lines = [];
-    if (T.tenho && grade !== 'fail') lines.push('天和 ×' + CFG.tenho.mult + '　ショット追加！');
+    if (tenhoOn && grade !== 'fail') lines.push('天和 ×' + CFG.tenho.mult + '　ショット追加！');
     else if (grade !== 'fail') { if (T.kan) lines.push('槓子ボーナス ×' + CFG.kanBonus); if (T.chinitsu) lines.push('清一色 ×' + CFG.chinitsu); }
     if (kb) lines.push('濃いめボーナス +' + kb);
     if (pb) lines.push(T.plus.label + ' +' + pb);
@@ -681,6 +682,7 @@
     closeOrder(T, T.show.grade);
   }
   G._finish = function (T, g) { finish(T, g || 'great', ''); }; // テスト用
+  G._select = function (T) { select(T); };   // テスト用
   G._sendJamTest = function (m) { sendJam(m); }; G._rivalJamTest = function (rv, m) { rivalJam(rv, m); }; G._jamAllTest = function (m) { return jamAll(m); }; G._rivalScoreTest = function (rv, o, g) { rivalScore(rv, o, g); };   // テスト用
   function expire(T) {
     if (T.done) return;

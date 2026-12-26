@@ -2370,10 +2370,11 @@
       T.s = { hand: mjSort(six.slice(0, 5)), tsumo: six[5], pool: pool.slice(6), drawT: 9, won: tenho, winT: 0, moves: 0 };
       T.tenho = tenho;
     },
-    update: function (T, dt, api) {
-      var s = T.s;
+    update: function (T, dt, api, grp) {
+      var s = T.s, open = !!grp;   // grp があるのは、このカードを開いて調理画面に出ているときだけ
       s.drawT += dt;
       if (s.kanT != null) s.kanT += dt;
+      if (T.tenho && !open) return;   // 天和はカードを開いてから（開く前はふつうのカードのまま。演出の途中でほかを開いたら、そこで止めて、もどったら続きから）
       if (T.tenho && !s.shotDone) { s.shotDone = true; if (TD.A && TD.A.tenhoJingle) TD.A.tenhoJingle(); api.forceShot(); s.returned = api.tenhoReturn(); }   // ショット追加（妨害なし）＋スピード麻雀を相手に送り返す
       if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow + (T.tenho ? 1.4 : 0) && !s.fin) { s.fin = true; api.finish(T, 'great', T.tenho ? '天和！点数' + C.tenho.mult + '倍＋ショット' : (T.kan ? (T.chinitsu ? 'カン清一色！点数' + (C.kanBonus * C.chinitsu) + '倍' : 'カンであがり！点数' + C.kanBonus + '倍') : (T.chinitsu ? '清一色！点数2.5倍' : 'あがり！妨害クリア'))); } }
     },
