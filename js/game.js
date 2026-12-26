@@ -1607,7 +1607,7 @@
   function chinaTick() {
     if (!A.china) return;
     var play = st.mode === 'play', T = play ? selTask() : null;
-    var on = !!(T && CHINA_MENU[T.menu] && !T.done), ready = play && st.tasks.some(function (t) { return CHINA_MENU[t.menu] && !t.done; });
+    var on = !!(T && CHINA_MENU[T.menu] && !T.done), ready = play && (st.M && st.M.practice || st.tasks.some(function (t) { return CHINA_MENU[t.menu] && !t.done; }));   // 注文練習はいつも用意（すぐ開くので）
     A.china(on, ready);   // 毎フレーム（audio.js 側で、変わったときだけクロスフェード。曲が変わったときのリセットにも追いつく）
   }
   G._chinaTick = chinaTick;   // テスト用

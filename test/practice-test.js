@@ -98,7 +98,7 @@ for (const m of ['otoshi', 'beer']) {
 ok(/60 \/ 190 \/ 2/.test(require('fs').readFileSync(require('path').join(ROOT, 'js/audio.js'), 'utf8')), '天和 jingle at BPM190');
 // 麻雀・中華カードを開いているあいだだけ、BGMの主旋律が中国ふう
 btn('chuka'); run(0.1); ok(TD.A.chinaState().on && TD.A.chinaState().ready, 'chuka open: lead switches to the Chinese voice');
-btn('beer'); run(0.1); ok(!TD.A.chinaState().on && !TD.A.chinaState().ready, 'another task: back to the normal lead');
+btn('beer'); run(0.1); ok(!TD.A.chinaState().on && TD.A.chinaState().ready, 'another task: back to the normal lead (practice keeps the Chinese voice ready)');
 btn('mahjong'); run(0.1); ok(TD.A.chinaState().on, 'mahjong open: Chinese voice');
 // 練習を抜けて、ほかのモードがふつうに動く
 els.quit.fire('click'); G.render(); ok(st.mode === 'title' && !TD.A.chinaState().on && !TD.A.chinaState().ready, 'quit → title (normal lead again)');

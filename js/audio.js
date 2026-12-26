@@ -34,13 +34,14 @@
   // ---- 麻雀・中華カードを開いているあいだだけ、BGMの主旋律を中国ふう（二胡・古筝ふう）に（2026-12-26） ----
   // 主旋律は「ふだんの音」を lead のゲインに、「中国ふうの音」を china のゲインに同時に流し、開け閉めで0.15秒くらいでクロスフェード。
   // 中国ふうの音は、麻雀か中華カードがカードの列にあるときだけ予約する（ふだんは音の数をふやさない）
-  var LEAD = false, leadPairs = [], chinaG = null, chinaOn = false, chinaReady = false, chinaSeen = {}, chinaSeenN = 0, CHINA_VOL = 0.8;
+  var LEAD = false, leadPairs = [], chinaG = null, chinaOn = false, chinaReady = false, chinaSeen = {}, chinaSeenN = 0, CHINA_VOL = 0.8, chinaFrom = -1;   // chinaFrom: 中国ふうの音を切れ目なく予約しはじめた時刻（-1＝まだ）
   function RL(dest) {
     if (!LEAD || !dest) return dest;
     for (var i = 0; i < leadPairs.length; i++) if (leadPairs[i][0] === dest) return leadPairs[i][1];
     var g = ac.createGain(); g.gain.value = chinaOn ? 0 : 1; g.connect(dest); leadPairs.push([dest, g]); return g;
   }
-  function chinaNode() { if (!chinaG) { chinaG = ac.createGain(); chinaG.gain.value = chinaOn ? CHINA_VOL : 0; chinaG.connect(bgmGain); } return chinaG; }
+  function chinaVol() { var t = typeof TRACKS !== 'undefined' && TRACKS[bgm.track]; return CHINA_VOL * (t && t.cv || 1); }
+  function chinaNode() { if (!chinaG) { chinaG = ac.createGain(); chinaG.gain.value = chinaOn ? chinaVol() : 0; chinaG.connect(bgmGain); } return chinaG; }
   function erhu(t, n, dur, vol, dest) {   // 二胡ふう：下からすべって入り、あとからゆれるビブラート。ひずませない
     dur = Math.max(0.1, dur);
     var o = ac.createOscillator(), f = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain();
@@ -72,27 +73,41 @@
     LEAD = true;
     try {
       var tt = t0;
-      for (var i = 0; i < m.length; i += 2) { if (m[i]) { fn(tt, m[i], m[i + 1]); if (chinaReady && ac) chinaNote(tt, m[i], m[i + 1] * e8); } tt += m[i + 1] * e8; }
+      for (var i = 0; i < m.length; i += 2) { if (m[i]) { fn(tt, m[i], m[i + 1]); if (chinaReady && ac) { if (chinaFrom < 0) chinaFrom = chinaSched(tt); chinaNote(tt, m[i], m[i + 1] * e8); } } tt += m[i + 1] * e8; }
     } finally { LEAD = false; }
+  }
+  // 中国ふうの音がまだ予約されていない所では、ふだんの主旋律を止めない（届いてすぐ開いても、メロディが消えない）
+  function chinaSched(t0) { if (chinaOn) fadeAt(true, Math.max(ac.currentTime, t0)); return t0; }
+  function fadeAt(on, t) {
+    leadPairs.forEach(function (p) { p[1].gain.cancelScheduledValues(t); p[1].gain.setTargetAtTime(on ? 0 : 1, t, 0.05); });
+    var c = chinaNode(); c.gain.cancelScheduledValues(t); c.gain.setTargetAtTime(on ? chinaVol() : 0, t, 0.05);
   }
   function chinaSet(on, now) {
     chinaOn = on;
     if (!ac) return;
     var t = ac.currentTime;
+    if (on && !now && (chinaFrom < 0 || chinaFrom > t)) {   // まだ中国ふうの音がない：鳴りはじめる時刻に切りかえる
+      leadPairs.forEach(function (p) { p[1].gain.cancelScheduledValues(t); p[1].gain.setTargetAtTime(1, t, 0.05); });
+      if (chinaFrom > t) fadeAt(true, chinaFrom);
+      return;
+    }
     leadPairs.forEach(function (p) { p[1].gain.cancelScheduledValues(t); if (now) p[1].gain.setValueAtTime(on ? 0 : 1, t); else p[1].gain.setTargetAtTime(on ? 0 : 1, t, 0.05); });
-    if (chinaG || on) { var c = chinaNode(); c.gain.cancelScheduledValues(t); if (now) c.gain.setValueAtTime(on ? CHINA_VOL : 0, t); else c.gain.setTargetAtTime(on ? CHINA_VOL : 0, t, 0.05); }
+    if (chinaG || on) { var c = chinaNode(); c.gain.cancelScheduledValues(t); if (now) c.gain.setValueAtTime(on ? chinaVol() : 0, t); else c.gain.setTargetAtTime(on ? chinaVol() : 0, t, 0.05); }
   }
   // game.js から毎フレーム：on＝麻雀・中華カードを開いている、ready＝そのカードが列にある（中国ふうの音を予約しておく）
   A.china = function (on, ready) {
-    on = !!on; chinaReady = on || !!ready;
+    on = !!on; var r = on || !!ready;
+    if (!r) chinaFrom = -1;
+    chinaReady = r;
     if (on !== chinaOn) chinaSet(on, false);
   };
   A.chinaState = function () { return { on: chinaOn, ready: chinaReady }; };   // テスト用
   A._chinaAt = function (on, t) {   // テスト用（試聴ファイル）：時刻 t に切りかえる
     leadPairs.forEach(function (p) { p[1].gain.setTargetAtTime(on ? 0 : 1, t, 0.05); });
-    chinaNode().gain.setTargetAtTime(on ? CHINA_VOL : 0, t, 0.05);
+    chinaNode().gain.setTargetAtTime(on ? chinaVol() : 0, t, 0.05);
   };
-  A._chinaReady = function (r) { chinaReady = r; };   // テスト用
+  A._chinaReady = function (r) { chinaReady = r; if (!r) chinaFrom = -1; };
+  A._chinaFrom = function () { return chinaFrom; };   // テスト用   // テスト用
   var noiseBuf = null;
   function getNoise() {
     if (noiseBuf) return noiseBuf;
@@ -805,6 +820,10 @@
   // モードごとの曲（この中から毎回ランダム）。番号は上の並び
   var POOLS = TD.T && TD.T.ui === 'dreamy' ? { easy: [0, 1, 2], busy: [1, 2, 3], sengoku: [3, 4, 2] } : { easy: [0, 1, 2], busy: [1, 2, 4], sengoku: [4, 5, 2] };
   A.pools = POOLS;
+  // 中国ふうの主旋律の大きさ（曲ごと）。伴奏の厚さにうもれないよう、ゆめみるカウンターのバランスを基準に、ギターやスーパーソウの厚いリリロゼの曲は少し前に
+  var CHINA_MUL = { 'リリロゼ・オーダー': 1.5, 'きらきら☆カウンター': 1.65, 'ローズ・オーバードライブ': 1.75, '書架のトッカータ': 1.45, '禁書庫の門番': 2, '書架に眠る軍記': 1.7,
+    'ゆめみるカウンター': 1, 'ふわふわリボン': 1.4, 'きらきら☆スリープ': 1.05, 'ドリーム・アンセム': 1.25, '雲上の夢見城': 1.2 };
+  TRACKS.forEach(function (t) { t.cv = CHINA_MUL[t.name] || 1; });
   var BASE_BPM = 136;
   var bgm = { on: false, timer: null, next: 0, step: 0, loop: 0, track: 0, factor: 1, e8: 60 / BASE_BPM / 2 };
   function setE8() { var tr = TRACKS[bgm.track]; bgm.e8 = 60 / Math.min(tr.max, tr.base * bgm.factor) / 2; }
@@ -829,7 +848,7 @@
     pool = pool || POOLS.easy;
     if (fromTop || bgm.track == null) bgm.track = pool[Math.floor(Math.random() * pool.length)];
     setE8();
-    chinaSet(false, true); chinaReady = false;   // 曲が変わったら、ふだんの音色から
+    chinaSet(false, true); chinaReady = false; chinaFrom = -1;   // 曲が変わったら、ふだんの音色から
     bgm.on = true; bgm.next = c.currentTime + 0.12; bgm.step = 0; bgm.loop = 0;
     bgmGain.gain.cancelScheduledValues(c.currentTime);
     bgmGain.gain.setTargetAtTime(vol || 0.8, c.currentTime, 0.2);
@@ -839,7 +858,7 @@
   A.bgmStop = function () {
     if (!ac || !bgm.on) return;
     bgm.on = false; clearInterval(bgm.timer); bgm.timer = null;
-    chinaSet(false, false); chinaReady = false;
+    chinaSet(false, false); chinaReady = false; chinaFrom = -1;
     bgmGain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.15);
   };
   A.bgmOn = function () { return bgm.on; };
