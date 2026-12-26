@@ -18,6 +18,7 @@
       onEasy: { name: 'あいことば対戦（平日）', short: '対戦平日', gap: [6.5, 9.5], next: [5, 9.5], want: [2, 3], bpm: 128, time: 150, online: true, shotN: 2, life: 1.35 },   // 2026-12-25 夜：ひとりの平日とそろえた
       // コンカフェ戦国時代（2026-12-26）：CPUの5店（お城）と6店で競う。待ち時間は華金（0.9）より少し短い。ベストスコアは保存しない（ランキングだけ）
       sengoku: { name: 'コンカフェ戦国時代', short: '戦国時代', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 150, time: 180, life: 0.82, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'sengoku', maxTasks: 6, music: 'sengoku' },
+      practice: { name: '注文練習', short: '注文練習', gap: [999, 999], next: [5, 9], want: [1, 1], bpm: 128, time: 99999, life: 1, practice: true, music: 'easy' },   // 注文練習：時間も得点もなし。お店の絵の場所が注文の一覧になる
       onBusy: { name: 'あいことば対戦（華金）', short: '対戦華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, online: true, maxTasks: 6, music: 'busy' }
     },
     // ライバル店（CPU）：arrive=注文が来る間かく、work=1品にかかる秒数、odds=[大成功, 成功]の確率（のこりは失敗）
@@ -183,6 +184,7 @@
     resize();   // 始めるときにも画面の大きさを測りなおす
     reset(mode);
     st.mode = 'count'; st.cd = 3.0; st.lastCd = 4;
+    if (st.M.practice) { st.mode = 'play'; st.goT = 9; st.pr = null; st.prMenu = null; }   // 注文練習はカウントなしで、すぐ一覧から選べる
     hide('title'); hide('result'); show('hud'); if (TD.Rank) TD.Rank.hideReg();
     A.bgmTempo(st.M.bpm);
     if (!A.muted()) A.bgmStart(true, st.M.music);
@@ -494,6 +496,7 @@
   function skipRect(B) { return { x: B.x + B.w - 112, y: B.y + 5, w: 106, h: 20 }; }
   function skipJam(T) {
     if (T.done || !T.def.jam) return;
+    if (st.M && st.M.practice) { T.done = true; endHold(); A.sfx('tap', 1); st.pr = { menu: T.menu, name: T.def.name, grade: 'skip', note: '即座に終わらせた（本番は点が引かれます）', t: 0 }; removeTask(T); return; }
     var cost = CFG.jamSkip[T.menu] || 200, bell = st.help > 0;
     if (bell) st.help--; else st.score = Math.max(0, st.score - cost);
     T.done = true;
@@ -520,6 +523,69 @@
     vs: function () { return !!st.rv; }   // 天和：上限や同じしゅんかんのしばりなしでショットを1つ追加（対戦中は相手に妨害も飛ぶ）   // ハイローのジョーカー：ふだんのショットと同じ（対戦中は相手に妨害も飛ぶ）
   };
 
+  // ================= 注文練習 =================
+  // 一覧に出す順（お店ごとに名前と絵はテーマでかわる）
+  var PRACTICE = ['otoshi', 'beer', 'lemon', 'midori', 'oolong', 'greentea', 'oolongtea', 'cola', 'cheki', 'cardgame', 'hilo', 'dogfind', 'shot', 'chacha', 'shar', 'champ', 'brandy', 'omurice', 'crane', 'dish', 'gift', 'jamdog', 'jamdish', 'mahjong', 'chuka'];
+  G.PRACTICE = PRACTICE;
+  var STAFF_MENUS = { dish: 1, gift: 1, jamdog: 1, jamdish: 1, mahjong: 1, chuka: 1 };
+  function practiceRect(i) {   // お店の絵の場所に 7×4 のカード
+    var cols = 7, gx = 3, gy = 3, w = (W - 8 - gx * (cols - 1)) / cols, h = (CARD_Y - SHOP_Y - 6 - gy * 3) / 4;
+    return { x: 4 + (i % cols) * (w + gx), y: SHOP_Y + 3 + Math.floor(i / cols) * (h + gy), w: w, h: h };
+  }
+  G._practiceRect = practiceRect;   // テスト用
+  function practiceOpen(menu) {   // 一覧のボタン：そのタスクを最初から（同じボタンならやり直し）
+    endHold(); A.pour(false);
+    st.tasks = []; st.sel = null; st.craneShow = null; st.queue = []; st.flash = null; st.photo = null; st.hint = null; st.confetti = []; st.prizeHug = null; st.pr = null;
+    var def = K.defs[menu], T;
+    if (STAFF_MENUS[menu]) {
+      T = { id: uid++, menu: menu, def: def, seat: -1, cust: null, staff: true, life: 1, max: 1, born: st.elapsed };
+      if (def.jam) T.jam = true;
+      if (def.gift) T.gift = true;
+    } else {
+      var c = { id: uid++, look: S.randomLook(), seat: 0, x: 0, state: 'sit', t: 0, mood: 'idle', want: 1, done: 0, strikes: 0, orderT: 999, orders: 1, task: null, fx: null };
+      T = { id: uid++, menu: menu, def: def, seat: 0, cust: c, life: 1, max: 1, kosa: !!SOURS[menu] && Math.random() < 0.5, born: st.elapsed };   // 濃いめは開くごとに半々
+      c.task = T;
+    }
+    def.init(T);
+    st.tasks.push(T); st.prMenu = menu;
+    select(T);
+  }
+  G._practiceOpen = practiceOpen;   // テスト用
+  function practiceFinish(T, grade, note) {   // 点も時間もなし。結果だけ見せて、次のボタンを待つ
+    T.done = true; A.pour(false);
+    A.sfx(grade === 'great' ? 'great' : (grade === 'good' ? 'good' : (grade === 'miss' ? 'tap' : 'fail')));
+    if (T.def.party && grade === 'great') for (var q = 0; q < 46; q++) st.confetti.push({ x: rnd(10, W - 10), y: COOK_Y + rnd(-10, 30), vx: rnd(-30, 30), vy: rnd(-90, -20), r: rnd(0, 6.28), c: ['#ff4fa0', '#ffe07a', '#5ad8ff', '#8ad87a', '#ffffff'][q % 5], t: 0 });
+    if (T.gift) { grade = 'great'; note = '差し入れを開けた！（本番は内勤さんのベルなどが入っています）'; }
+    st.pr = { menu: T.menu, name: T.def.name, grade: grade, note: note || '', t: 0 };
+    if (T.menu === 'crane' && (grade === 'great' || grade === 'good')) { T.show = { grade: grade }; st.craneShow = T.id; return; }   // クレーンは取り出し口まで見せる
+    removeTask(T);
+  }
+  function drawPractice() {
+    ctx.fillStyle = UI.cards; ctx.fillRect(0, SHOP_Y, W, CARD_Y - SHOP_Y - 3);
+    PRACTICE.forEach(function (m, i) {
+      var r = practiceRect(i), def = K.defs[m], cat = def.rare || def.star ? 'rare' : (CAT[m] || 'normal'), cc = CARD_COL[cat], on = st.prMenu === m;
+      rr(ctx, r.x + 1, r.y + 2, r.w, r.h, 5, 'rgba(0,0,0,0.3)');
+      rr(ctx, r.x, r.y, r.w, r.h, 5, cc[0], on ? '#ff4fa0' : cc[1], on ? 2.5 : 1.2);
+      var nm = SHORT[m], two = nm.length >= 6, half = { 'ウーロンハイ': 4, 'カシスウーロン': 3, 'グラスみがき': 3 }[nm] || Math.ceil(nm.length / 2);   // 長い名前は2行に（小さすぎて読めないので）
+      var ic = S.icon[def.icon], k = Math.min((r.h - (two ? 17 : 11)) / ic.height, (r.w - 4) / ic.width, 1.4);
+      ctx.drawImage(ic, r.x + r.w / 2 - ic.width * k / 2, r.y + 1.5, ic.width * k, ic.height * k);
+      if (two) { var fs2 = Math.min(7.5, (r.w - 3) / Math.max(half, nm.length - half)); text(ctx, nm.slice(0, half), r.x + r.w / 2, r.y + r.h - 9, fs2, '#2a1418', 'center'); text(ctx, nm.slice(half), r.x + r.w / 2, r.y + r.h - 2, fs2, '#2a1418', 'center'); }
+      else text(ctx, nm, r.x + r.w / 2, r.y + r.h - 2.5, Math.min(8, (r.w - 3) / Math.max(1, nm.length)), '#2a1418', 'center');
+      if (def.rare || def.star) text(ctx, '★', r.x + 5, r.y + 8, 7, '#c8902a', 'center');
+      if (cat === 'jam') { rr(ctx, r.x + 1, r.y + 1, 9, 8, 2, '#6a2a8a'); text(ctx, '妨', r.x + 5.5, r.y + 7.5, 6, '#b8f070', 'center'); }
+      if (cat === 'bonus') { rr(ctx, r.x + 1, r.y + 1, 9, 8, 2, '#e8642a'); text(ctx, '＋', r.x + 5.5, r.y + 7.5, 7, '#ffffff', 'center'); }
+    });
+  }
+  function drawPracticeIdle() {   // 調理画面：まだ選んでいないとき・終わったあとの結果
+    var B = cookBox(), cx = W / 2, cy = B.y + B.h / 2 - 20, P = st.pr;
+    if (!P) { text(ctx, '上の注文をえらんで練習しよう', cx, cy, 14, '#ffe07a', 'center', 'middle'); text(ctx, '時間も点数もありません。何回でもどうぞ', cx, cy + 22, 11, '#d8c8e8', 'center', 'middle'); return; }
+    var lab = P.grade === 'great' ? '大成功！' : (P.grade === 'good' ? '成功' : (P.grade === 'skip' ? '片づけた' : (P.grade === 'miss' ? 'はずれ' : '失敗…'))), col = P.grade === 'great' ? '#ffe07a' : (P.grade === 'good' ? '#9ae8ff' : (P.grade === 'skip' ? '#d8c8e8' : '#ff8a9a'));
+    text(ctx, P.name, cx, cy - 34, 13, '#ffc2d6', 'center', 'middle');
+    text(ctx, lab, cx, cy - 6, 30, col, 'center', 'middle', '#3a0a2a');
+    if (P.note) text(ctx, P.note, cx, cy + 22, 11, '#ffffff', 'center', 'middle', '#3a0a2a');
+    text(ctx, '同じボタンでもう一度・ほかのボタンで次の注文', cx, cy + 46, 10, '#d8c8e8', 'center', 'middle');
+  }
+
   // ---- ブランデーのごほうび（シーズン4） ----
   function tierOf(def) { return def.scoreKey === 'superRare' ? 2 : (def.rare ? 1 : 0); }   // 0 普通・1 レア・2 超レア
   // 1タスク分を数えて、上乗せの割合を返す（効果がなければ 0）。5つ目と同じしゅんかんに出したもの（まとめて出したお通し・ビール）も同じ扱い
@@ -534,6 +600,7 @@
 
   function finish(T, grade, note) {
     if (T.done) return;
+    if (st.M && st.M.practice) { practiceFinish(T, grade, note); return; }
     if (T.gift) { giftOpen(T, note); return; }
     T.done = true;
     A.pour(false);
@@ -673,6 +740,7 @@
   // クレーンの演出が終わった：ほかの注文の時間を満タンにして（シャンパンと同じ。拍手や妨害はなし）、カードと席をあける
   function showDone(T) {
     if (!T.show || T.show.over) return;
+    if (st.M && st.M.practice) { T.show.over = true; if (st.craneShow === T.id) st.craneShow = null; removeTask(T); return; }   // 注文練習：演出が終わったら片づけるだけ
     T.show.over = true;
     if (st.craneShow === T.id) st.craneShow = null;
     if (st.tasks.indexOf(T) < 0) return;
@@ -1040,7 +1108,10 @@
   G.input = function (type, x, y) {
     if (type === 'down') {
       if (st.mode !== 'play') return;
-      if (y >= SHOP_Y && y < CARD_Y - 2) {
+      if (y >= SHOP_Y && y < CARD_Y - 2 && st.M && st.M.practice) {   // 注文練習：一覧のボタン
+        for (var pi = 0; pi < PRACTICE.length; pi++) { var pr = practiceRect(pi); if (x >= pr.x - 1.5 && x <= pr.x + pr.w + 1.5 && y >= pr.y - 1.5 && y <= pr.y + pr.h + 1.5) { practiceOpen(PRACTICE[pi]); break; } }
+        ptr.target = null;
+      } else if (y >= SHOP_Y && y < CARD_Y - 2) {
         var best = null, bd = 99;
         st.tasks.forEach(function (T) { if (T.staff) return; var d = Math.abs(V.seatX(T.seat) - x); if (d < 15 && d < bd) { bd = d; best = T; } });
         if (best) select(best);
@@ -1106,6 +1177,16 @@
       if (n !== st.lastCd && n > 0) { st.lastCd = n; A.sfx('tick'); }
       if (st.cd <= 0) { st.mode = 'play'; A.sfx('go'); st.goT = 0; }
       updateCustomers(dt);
+      return;
+    }
+    if (st.mode === 'play' && st.M && st.M.practice) {   // 注文練習：お客さん・時計・ライバルなし。開いているタスクだけ動かす
+      st.goT = (st.goT || 0) + dt; st.elapsed += dt; st.queue = [];
+      var pSel = selTask(), pGrp = group(pSel);
+      st.tasks.slice().forEach(function (T) {
+        if (T.done) { if (T.show && !T.show.over && T.def.update) T.def.update(T, dt, api, null); return; }
+        if (T.def.update) T.def.update(T, dt, api, T === pSel ? pGrp : null);
+      });
+      if (st.pr) st.pr.t += dt;
       return;
     }
     if (st.mode === 'play') {
@@ -1281,6 +1362,7 @@
     ctx.fillStyle = UI.hud; ctx.fillRect(0, 0, W, HUD_H);
     ctx.fillStyle = UI.line; ctx.fillRect(0, HUD_H - 1, W, 1);
     if (st.mode === 'title') { text(ctx, TD.T.title, W / 2, 14, 12, UI.light ? '#1c2a5c' : '#ffe07a', 'center', null, UI.light ? '#ffffff' : null); return; }
+    if (st.M && st.M.practice) { text(ctx, '注文練習（時間・点数なし）', W / 2, 14, 12, '#ffe07a', 'center'); return; }
     text(ctx, 'スコア ' + st.score, 42, 14, 12, '#ffffff');
     var sec = Math.ceil(st.left), mm = Math.floor(sec / 60), ss = sec % 60;
     text(ctx, 'のこり ' + mm + ':' + (ss < 10 ? '0' : '') + ss, W - 42, 14, 12, st.left <= 20 && Math.floor(st.t * 2) % 2 === 0 ? '#ff7a8a' : '#ffffff', 'right');
@@ -1467,6 +1549,7 @@
     }
     if (st.mode === 'title') {
       text(ctx, 'カードをえらんで、注文をつくろう', B.x + B.w / 2, B.y + B.h / 2, 13, '#d8c8e8', 'center', 'middle');
+    } else if (!T && st.M && st.M.practice) {   // 注文練習：結果や案内は drawPracticeIdle で
     } else if (!T) {
       var msg = st.tasks.length ? '↑ カードをタップして注文をつくろう' : (st.mode === 'play' ? (st.cust.some(function (c) { return c.state === 'sit'; }) ? 'つぎの注文を待っています…' : 'お客さんを待っています…') : '');
       text(ctx, msg, B.x + B.w / 2, B.y + B.h / 2, 13, '#d8c8e8', 'center', 'middle');
@@ -1512,15 +1595,18 @@
     drawShop();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(shopBuf, 0, SHOP_Y, V.SW, V.SH);
-    if (st.mode !== 'title') drawRival();
+    var practice = st.mode !== 'title' && st.M && st.M.practice;
+    if (practice) drawPractice();
+    if (st.mode !== 'title' && !practice) drawRival();
     drawRankBadge();
     K.uiLight = !!UI.light; drawHUD(); K.uiLight = false;
-    var nj = st.mode === 'play' ? st.tasks.filter(function (t) { return t.jam && !t.done; }).length : 0;
+    var nj = st.mode === 'play' && !practice ? st.tasks.filter(function (t) { return t.jam && !t.done; }).length : 0;
     if (nj) { rr(ctx, W - 132, SHOP_Y + 114, 128, 15, 5, 'rgba(60,10,30,0.88)', '#ff8aa8', 1.5); text(ctx, '妨害×' + nj + '：待ち時間が' + Math.round(jamDrainSum(st.tasks) * 100) + '%はやく減る', W - 68, SHOP_Y + 122, 8, '#ffc2d6', 'center', 'middle'); }
     if (st.help > 0 && st.mode === 'play') { rr(ctx, 104, SHOP_Y + 113, st.help > 1 ? 34 : 19, 17, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); ctx.drawImage(S.icon.bell, 106.5, SHOP_Y + 114.5, 14, 14); if (st.help > 1) text(ctx, '×' + st.help, 129, SHOP_Y + 122, 9, '#ffe07a', 'center', 'middle'); }   // 内勤さんのベル
     if (st.mode === 'play' && buffOn()) { rr(ctx, 84, SHOP_Y + 96, 102, 16, 6, 'rgba(60,36,0,0.9)', '#ffc83a', 1.8); text(ctx, 'ブランデー効果 あと' + st.bb.left, 135, SHOP_Y + 104.5, 10, '#ffe07a', 'center', 'middle'); }   // ブランデーのごほうびの残り
     if (st.mode !== 'title' && st.streak && st.streak.n >= 2) { rr(ctx, 26, SHOP_Y + 114, 74, 15, 5, 'rgba(26,16,40,0.85)', '#ffe07a', 1.5); text(ctx, 'てきぱき×' + st.streak.n, 63, SHOP_Y + 122, 10, '#ffe07a', 'center', 'middle'); }
-    K.uiLight = !!UI.light; drawCards(); K.uiLight = false; drawCook();   // 調理画面はどりちゅみも暗い背景なので、文字はリリロゼと同じ明るい色
+    K.uiLight = !!UI.light; drawCards(); K.uiLight = false; drawCook();
+    if (practice && !selTask()) drawPracticeIdle();   // 調理画面はどりちゅみも暗い背景なので、文字はリリロゼと同じ明るい色
     st.confetti.forEach(function (p) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.min(1, 2.2 - p.t); ctx.fillStyle = p.c; ctx.fillRect(-2.5, -1.2, 5, 2.4); ctx.restore(); });
     st.pops.forEach(function (p) { ctx.globalAlpha = 1 - Math.max(0, p.t - 0.7) / 0.4; text(ctx, p.s, p.x, p.y - p.t * 18, p.size, p.col, 'center', 'middle', '#2a0a1e'); ctx.globalAlpha = 1; });
     if (st.mode === 'count') {
@@ -1723,6 +1809,7 @@
     $('btn-easy').addEventListener('click', function () { A.unlock(); G.start('easy'); });
     $('btn-busy').addEventListener('click', function () { A.unlock(); G.start('busy'); });
     if ($('btn-vs-easy')) $('btn-vs-easy').addEventListener('click', function () { A.unlock(); G.start('vsEasy'); });
+    if ($('btn-practice')) $('btn-practice').addEventListener('click', function () { A.unlock(); G.start('practice'); });   // 注文練習
     if ($('btn-vs-hard')) $('btn-vs-hard').addEventListener('click', function () { A.unlock(); G.start('vsHard'); });
     if ($('btn-sengoku')) $('btn-sengoku').addEventListener('click', function () { A.unlock(); G.start('sengoku'); });
     $('again').addEventListener('click', function () { A.unlock(); if (st.M && st.M.online) { if (G.net && G.net.again) { hide('result'); hide('hud'); G.net.again(); } return; } G.start(st.modeKey); });
