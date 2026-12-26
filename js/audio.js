@@ -22,6 +22,8 @@
     var c = A.ctx(); if (!c) return;
     if (c.state === 'suspended') c.resume();
     var b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0);
+
+    setTimeout(barkPrep, 400);   // 犬の鳴き声を前もって作っておく
   };
   A.setMute = function (m) {
     muted = m;
@@ -958,6 +960,89 @@
       setTimeout(function () { try { ps.stop(); if (ps._l) ps._l.stop(); } catch (e) {} }, 150);
     }
   };
+  // ===== 犬の鳴き声（アニメふう）。録音素材なし：試聴ファイル（bark.py）と同じ計算で、最初に一度だけ作っておく =====
+  var BARK_SR = 22050, barkBuf = {}, barkQ = null, barkVol = 0.22;   // ほかの効果音（大成功の音など）とそろえた大きさ
+  function barkRand(seed) { var s = seed; return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
+  function barkVoice(dur, f0, F1, F2, amp, br, tilt, F3, vib, rnd) {
+    var SR = BARK_SR, n = Math.floor(SR * dur), k, i;
+    function cur(pts) {   // 折れ線を n 点に（6ms の移動平均でならす）
+      var raw = new Float32Array(n), w = Math.max(3, Math.floor(SR * 0.006)) | 1, h = w >> 1, o = new Float32Array(n), j = 0;
+      for (i = 0; i < n; i++) { var x = n > 1 ? i / (n - 1) : 0; while (j < pts.length - 2 && x > pts[j + 1][0]) j++; var a = pts[j], b = pts[j + 1]; raw[i] = a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0]))); }
+      var P = new Float64Array(n + 1); for (i = 0; i < n; i++) P[i + 1] = P[i] + raw[i];   // 累積和で（端は端の値をのばす）
+      for (i = 0; i < n; i++) { var lo = i - h, hi = i + h, q = 0; if (lo < 0) { q += -lo * raw[0]; lo = 0; } if (hi > n - 1) { q += (hi - n + 1) * raw[n - 1]; hi = n - 1; } o[i] = (q + P[hi + 1] - P[lo]) / w; }
+      return o;
+    }
+    var f = cur(f0), a = cur(amp), f1 = cur(F1), f2 = cur(F2), y = new Float32Array(n), ph = 0, mx = 0, pw = [0];
+    for (k = 1; k < 30; k++) pw.push(Math.pow(k, -tilt));
+    for (i = 0; i < n; i++) {
+      var fi = f[i] * (1 + vib * Math.sin(2 * Math.PI * 13 * i / SR)); ph += 2 * Math.PI * fi / SR;
+      var v = 0, F1i = f1[i], F2i = f2[i];
+      for (k = 1; k < 30; k++) {
+        var hh = k * fi; if (hh >= 11000) break;
+        var e1 = (hh - F1i) / (170 + F1i * 0.1), e2 = (hh - F2i) / (230 + F2i * 0.08), e3 = (hh - F3) / 500;
+        v += (1 / (1 + e1 * e1) + 0.75 / (1 + e2 * e2) + 0.22 / (1 + e3 * e3) + 0.02) * pw[k] * Math.sin(ph * k + k * k * 0.3);
+      }
+      y[i] = v; mx = Math.max(mx, Math.abs(v));
+    }
+    var nz = new Float32Array(n);
+    for (i = 0; i < n; i++) { var u1 = Math.max(1e-9, rnd()), u2 = rnd(); nz[i] = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2); }
+    for (i = 0; i < n; i++) { var m9 = 0; for (k = -4; k <= 4; k++) { var ii = i + k; if (ii >= 0 && ii < n) m9 += nz[ii]; } y[i] = (y[i] / mx + br * (nz[i] - m9 / 9) * 0.5) * a[i]; }
+    return y;
+  }
+  function barkOut(parts) {   // つなげて、やわらかく頭打ち、低い所のずれを取る
+    var SR = BARK_SR, len = Math.floor(SR * 0.005) + Math.floor(SR * 0.12), i, k;
+    parts.forEach(function (p) { len += p.length; });
+    var y = new Float32Array(len), o = Math.floor(SR * 0.005), mx = 0;
+    parts.forEach(function (p) { y.set(p, o); o += p.length; });
+    for (i = 0; i < len; i++) mx = Math.max(mx, Math.abs(y[i]));
+    for (i = 0; i < len; i++) y[i] = Math.tanh(1.3 * y[i] / mx) * 0.75;
+    // ハニング窓の移動平均を引く（窓 = 0.5 − 0.5cos なので、累積和3本で計算できる）
+    var w = Math.floor(SR * 0.012) | 1, h = w >> 1, th = 2 * Math.PI / (w - 1), hs = 0, z = new Float32Array(len);
+    for (k = 0; k < w; k++) hs += 0.5 - 0.5 * Math.cos(th * k);
+    var PB = new Float64Array(len + 1), PC = new Float64Array(len + 1), PS = new Float64Array(len + 1);
+    for (i = 0; i < len; i++) { PB[i + 1] = PB[i] + y[i]; PC[i + 1] = PC[i] + y[i] * Math.cos(th * i); PS[i + 1] = PS[i] + y[i] * Math.sin(th * i); }
+    mx = 0;
+    for (i = 0; i < len; i++) {
+      var lo = Math.max(0, i - h), hi = Math.min(len - 1, i - h + w - 1), ph2 = th * (h - i);
+      var q = 0.5 * (PB[hi + 1] - PB[lo]) - 0.5 * (Math.cos(ph2) * (PC[hi + 1] - PC[lo]) - Math.sin(ph2) * (PS[hi + 1] - PS[lo]));
+      z[i] = y[i] - q / hs; mx = Math.max(mx, Math.abs(z[i]));
+    }
+    for (i = 0; i < len; i++) z[i] = z[i] / mx * 0.75;
+    return z;
+  }
+  function barkSil(sec) { return new Float32Array(Math.floor(BARK_SR * sec)); }
+  var BARK_A = [[0, 0], [0.05, 0.9], [0.2, 1], [0.55, 0.8], [1, 0]];
+  function bAn(r, p, d) { p = p || 1; return barkVoice(d || 0.17, [[0, 560 * p], [0.22, 880 * p], [0.5, 800 * p], [1, 470 * p]], [[0, 700], [0.2, 1250], [0.6, 1150], [1, 450]], [[0, 1500], [0.25, 2100], [1, 1500]], BARK_A, 0.05, 1.1, 4200, 0, r); }
+  function bWan(r) { return barkVoice(0.22, [[0, 330], [0.3, 560], [0.55, 520], [1, 300]], [[0, 380], [0.3, 1050], [0.65, 900], [1, 330]], [[0, 750], [0.35, 1650], [1, 1250]], [[0, 0], [0.12, 0.6], [0.3, 1], [0.65, 0.7], [1, 0]], 0.07, 1.1, 4200, 0, r); }
+  function bKyan(r) { return barkVoice(0.15, [[0, 900], [0.15, 1250], [0.5, 1080], [1, 640]], [[0, 600], [0.2, 1350], [1, 700]], [[0, 3000], [0.3, 2300], [1, 1800]], [[0, 0], [0.04, 1], [0.4, 0.8], [1, 0]], 0.09, 1.1, 4200, 0, r); }
+  function bKuun(r) { return barkVoice(0.5, [[0, 620], [0.35, 980], [0.7, 900], [1, 560]], [[0, 500], [0.4, 750], [1, 450]], [[0, 1100], [0.4, 1300], [1, 1000]], [[0, 0], [0.15, 0.6], [0.45, 1], [0.8, 0.5], [1, 0]], 0.02, 1.9, 4200, 0.012, r); }
+  // 番号は試聴ファイルと同じ：1 アンッ、2 アンアンッ、3 ワンッ、4 キャンッ、5 クゥーン
+  var BARK_MAKE = {
+    1: function (r) { return [bAn(r)]; },
+    2: function (r) { return [bAn(r, 1.0, 0.13), barkSil(0.05), bAn(r, 1.12, 0.17)]; },
+    3: function (r) { return [bWan(r)]; },
+    4: function (r) { return [bKyan(r)]; },
+    5: function (r) { return [bKuun(r)]; }
+  };
+  function barkMake(n) {
+    if (barkBuf[n] || !ac) return barkBuf[n];
+    var z = barkOut(BARK_MAKE[n](barkRand(7 + n * 101))), b = ac.createBuffer(1, z.length, BARK_SR);
+    b.getChannelData(0).set(z); barkBuf[n] = b; return b;
+  }
+  A._barkData = function (n) { return barkOut(BARK_MAKE[n](barkRand(7 + n * 101))); };   // テスト用
+  // 1つずつ間をあけて作る（ゲーム中に重くならないように）
+  function barkPrep() {
+    if (barkQ || !ac) return;
+    barkQ = [1, 2, 3, 4, 5];
+    (function next() { var n = barkQ.shift(); if (n == null) return; barkMake(n); setTimeout(next, 30); })();
+  }
+  A.bark = function (n, delay) {
+    if (!ac || muted || !BARK_MAKE[n]) return;
+    var b = barkMake(n), src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = b; g.gain.value = barkVol; src.connect(g); g.connect(sfxGain);
+    src.start(ac.currentTime + (delay || 0));
+  };
+  A.barkPrep = barkPrep;
   A.sfx = function (name, arg) {
     if (!ac || muted) return;
     var t = ac.currentTime;

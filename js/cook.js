@@ -838,7 +838,7 @@
     // 指をはなしたら、そのままシャルにあげて判定
     judge: function (T, api) {
       var f = T.s.food, c = C.shar;
-      if (f >= c.great[0] && f <= c.great[1]) { api.sfx(TD.T.petSfx || 'wan'); api.finish(T, 'great', TD.T.feedOk); }
+      if (f >= c.great[0] && f <= c.great[1]) { if (TD.T.pets === 'usagi') api.sfx(TD.T.petSfx || 'pyon'); api.finish(T, 'great', TD.T.feedOk); }   // 犬は終わったときに鳴き声（game.js の dogBark）
       else if (f >= c.good[0] && f <= c.good[1]) api.finish(T, 'good', f < c.great[0] ? 'ちょっと少なめ' : 'ちょっと多め');
       else api.finish(T, 'fail', f < c.good[0] ? 'たりない…' : '多すぎ…');
     },

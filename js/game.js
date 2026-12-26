@@ -568,6 +568,7 @@
       removeTask(T); return;
     }
     A.sfx(grade === 'great' ? 'great' : (grade === 'good' ? 'good' : (grade === 'miss' ? 'tap' : 'fail')));
+    dogBark(T, grade);
     if (T.def.party && grade === 'great') for (var q = 0; q < 46; q++) st.confetti.push({ x: rnd(10, W - 10), y: COOK_Y + rnd(-10, 30), vx: rnd(-30, 30), vy: rnd(-90, -20), r: rnd(0, 6.28), c: ['#ff4fa0', '#ffe07a', '#5ad8ff', '#8ad87a', '#ffffff'][q % 5], t: 0 });
     if (T.gift) { grade = 'great'; note = '差し入れを開けた！（本番は内勤さんのベルなどが入っています）'; }
     st.pr = { menu: T.menu, name: T.def.name, grade: grade, note: note || '', t: 0, at: st.t, n: 1 };
@@ -612,6 +613,17 @@
   function buffOn() { return !!(st.bb && st.bb.left > 0); }
   G.buffOn = buffOn;
 
+  // 犬のタスクを大成功・成功で終えたら鳴く（失敗では鳴かない）。番号は audio.js の A.bark：1 アンッ、2 アンアンッ、3 ワンッ、4 キャンッ、5 クゥーン
+  // シャル・チャチャ・犬さがしは 1・2・4・5 からランダム、妨害の犬さがしは 3（答えがシャルかチャチャなら 1・2・4・5）。どりちゅみのうさぎは今の音のまま
+  function dogBark(T, grade) {
+    if (grade !== 'great' && grade !== 'good') return 0;
+    var dog = TD.T.pets !== 'usagi', m = T.menu, any = [1, 2, 4, 5][Math.floor(Math.random() * 4)], n = 0;
+    if (m === 'shar' || m === 'chacha') n = dog ? any : 0;
+    else if (m === 'dogfind' || m === 'jamdog') { var c = T.s && T.s.common; n = typeof c === 'string' ? (dog ? any : 0) : (m === 'jamdog' ? 3 : any); }
+    if (n && A.bark) A.bark(n, 0.1);   // 大成功・成功の音と少しずらす
+    return n;
+  }
+  G._dogBark = dogBark;   // テスト用
   function finish(T, grade, note) {
     if (T.done) return;
     if (st.M && st.M.practice) { practiceFinish(T, grade, note); return; }
@@ -649,6 +661,7 @@
     if (T.menu === 'brandy' && (grade === 'great' || grade === 'good')) st.bb = buffStart(grade);   // 効果中ならのこり5にもどす
     if (grade === 'fail' && !T.def.jam && st.stats.fail % CFG.failBell === 0) { st.help++; addPop(W / 2, CARD_Y + 40, '失敗' + CFG.failBell + '回：内勤さんのベル +1', '#ffe07a', 12); }
     A.sfx(grade === 'great' ? 'great' : (grade === 'good' ? 'good' : (grade === 'miss' ? 'tap' : 'fail')));
+    dogBark(T, grade);
     if (teki) setTimeout(function () { A.sfx('bonus'); }, 180);
     var lines = [];
     if (tenhoOn && grade !== 'fail') lines.push('天和 ×' + CFG.tenho.mult + '　ショット追加！');
