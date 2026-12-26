@@ -443,31 +443,44 @@
   ];
 
 
-  // ======== ひずんだギターと和の楽器（2026-12-26 追加の3曲で使う） ========
-  // エレキギター：のこぎり波2枚 → ひずみ（WaveShaper）→ 低い音と高い音を少し切る → 出口。ひずみの部品は出口ごとに1組だけ作って使いまわす（スマホでも軽く）
+  // ======== ギターふうのシンセと和の楽器（2026-12-26 追加の3曲で使う） ========
+  // ギターふうのシンセ：のこぎり波2枚を1音ずつフィルターに通す（2026-12-26 朝、ひずみ〔WaveShaper〕はやめた。和音を1つのひずみに通すと、
+  // 音どうしがまざって汚い音になっていたので）。いちばん低い音は E2 より下にしない（低すぎる音はこもってにごる）
   var GTR = [];
   function gtrBus(dest, tone) {
     for (var i = 0; i < GTR.length; i++) if (GTR[i].dest === dest && GTR[i].tone === tone) return GTR[i].inp;
-    var sh = ac.createWaveShaper(), n = 1024, c = new Float32Array(n), k = 4.5;
-    for (var j = 0; j < n; j++) { var x = j / (n - 1) * 2 - 1; c[j] = Math.tanh(k * x) / Math.tanh(k); }
-    sh.curve = c;
-    var hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85;
+    var hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90;
     var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = tone;
-    var g = ac.createGain(); g.gain.value = 0.16;
-    sh.connect(hp); hp.connect(lp); lp.connect(g); g.connect(dest);
-    GTR.push({ dest: dest, tone: tone, inp: sh });
-    return sh;
+    var g = ac.createGain(); g.gain.value = 0.6;
+    hp.connect(lp); lp.connect(g); g.connect(dest);
+    GTR.push({ dest: dest, tone: tone, inp: hp });
+    return hp;
   }
-  // notes をいっしょに鳴らす（パワーコードは [根音, 5度, オクターブ]）。mute：ブリッジミュート（こもった短い刻み）
+  // notes をいっしょに鳴らす（パワーコードは [根音, 5度]）。mute：ブリッジミュート（こもった短い刻み）
   function gtr(bus, t, notes, dur, vol, mute) {
-    var g = ac.createGain(), f = mute ? ac.createBiquadFilter() : null;
-    if (f) { f.type = 'lowpass'; f.frequency.value = 650; f.connect(g); }
+    var g = ac.createGain(), f = ac.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.setValueAtTime(mute ? 900 : 2600, t); f.frequency.exponentialRampToValueAtTime(mute ? 380 : 1300, t + Math.min(0.25, dur)); f.connect(g);   // はじいた直後だけ明るい
     notes.forEach(function (n) {
-      [-9, 9].forEach(function (d) { var o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq(n); o.detune.value = d; o.connect(f || g); o.start(t); o.stop(t + dur + 0.06); });
+      while (n < 40) n += 12;
+      [-7, 7].forEach(function (d) { var o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq(n); o.detune.value = d; o.connect(f); o.start(t); o.stop(t + dur + 0.06); });
     });
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004);
-    g.gain.setValueAtTime(vol * (mute ? 0.5 : 0.85), t + Math.max(0.005, dur - 0.03)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
+    var v = vol / Math.sqrt(notes.length);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004);
+    g.gain.setValueAtTime(v * (mute ? 0.45 : 0.8), t + Math.max(0.005, dur - 0.03)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
     g.connect(bus);
+  }
+  // 尺八ふうの笛（少し下からすくいあげて、息の音とビブラートつき）
+  function shaku(t, n, dur, vol, dest) {
+    var o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(freq(n - 0.8), t); o.frequency.exponentialRampToValueAtTime(freq(n), t + 0.07);
+    o2.type = 'triangle'; o2.frequency.setValueAtTime(freq(n + 11.2), t); o2.frequency.exponentialRampToValueAtTime(freq(n + 12), t + 0.07);
+    l.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(freq(n) * 0.012, t + Math.min(0.35, dur)); l.connect(lg); lg.connect(o.frequency);
+    var og = ac.createGain(); og.gain.value = 0.12; o2.connect(og); og.connect(g); o.connect(g);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.05);
+    g.gain.setValueAtTime(vol * 0.85, t + Math.max(0.06, dur - 0.06)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.12);
+    g.connect(dest);
+    [o, o2, l].forEach(function (x) { x.start(t); x.stop(t + dur + 0.15); });
+    nz(t, 0.09, vol * 0.35, 'bandpass', Math.min(6000, freq(n) * 3), dest);   // 息の音
   }
   // 琴ふうのはじく音（つめで弾いた直後に少し高い音から落ちる）
   function koto(t, n, vol, dest, len) {
@@ -490,7 +503,7 @@
   }
   function seq(m, t0, e8, fn) { var tt = t0; for (var i = 0; i < m.length; i += 2) { if (m[i]) fn(tt, m[i], m[i + 1]); tt += m[i + 1] * e8; } }
 
-  // ---- リリロゼ華金「禁書庫の門番」：ホ短調・BPM200・華金のボス曲。ひずんだギターの刻みとスーパーソウ（このゲームのためのオリジナル曲） ----
+  // ---- リリロゼ華金「禁書庫の門番」：ホ短調・BPM200・華金のボス曲。ギターふうの刻みとスーパーソウ（このゲームのためのオリジナル曲） ----
   // 24小節：1〜4 前奏（ギターのギャロップとブラスの合図）／5〜12 Aメロ（チップチューンふうのリード）／13〜16 盛りあげ／17〜24 サビ（スーパーソウのリード）
   var GA_CH = { Em: [52, 55, 59], C: [48, 52, 55], D: [50, 54, 57], Bm: [47, 50, 54], Am: [45, 48, 52], B: [47, 51, 54], G: [43, 47, 50] };
   var GA_PR = ['Em', 'Em', 'C', 'D', 'Em', 'C', 'D', 'Bm', 'Em', 'C', 'Am', 'B', 'C', 'D', 'Bm', 'B', 'Em', 'C', 'G', 'D', 'Em', 'C', 'B', 'Em'];
@@ -504,7 +517,7 @@
   ];
   var GALLOP = [1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1];
   function gbarA(bar, t0, loop) {
-    lOut(0.9);
+    lOut(0.86);
     var e8 = bgm.e8, e16 = e8 / 2, cn = GA_PR[bar], ch = GA_CH[cn], r = ch[0] - 12, k;
     var intro = bar < 4, verse = bar >= 4 && bar < 12, build = bar >= 12 && bar < 16, chorus = bar >= 16;
     var bus = gtrBus(LO, 3400);
@@ -518,9 +531,9 @@
     // ギター：ギャロップの刻み（ブリッジミュート）と、小節のあたまのパワーコード
     if (!build) {
       for (k = 0; k < 16; k++) if (GALLOP[k] && k !== 0 && k !== 8) gtr(bus, t0 + k * e16, [r], e16 * 0.8, 0.22, true);
-      [0, 8].forEach(function (s) { gtr(bus, t0 + s * e16, [r, r + 7, r + 12], e16 * (chorus ? 3.5 : 1.6), 0.2, false); });
+      [0, 8].forEach(function (s) { gtr(bus, t0 + s * e16, [r, r + 7], e16 * (chorus ? 3.5 : 1.6), 0.2, false); });
     } else {
-      [0, 8].forEach(function (s) { gtr(bus, t0 + s * e16, [r, r + 7, r + 12], e16 * 7.4, 0.2, false); });   // 盛りあげはのばす
+      [0, 8].forEach(function (s) { gtr(bus, t0 + s * e16, [r, r + 7], e16 * 7.4, 0.2, false); });   // 盛りあげはのばす
     }
     // ベース（8分でうねる）
     for (k = 0; k < 8; k++) osc('sawtooth', t0 + k * e8, (k % 2 ? r + 12 : r), e8 * 0.8, 0.05, LO, { lp: 600, rel: 0.02 });
@@ -537,7 +550,7 @@
   }
 
   // ---- リリロゼ戦国時代「書架に眠る軍記」：イ短調（都節ふう）・BPM184。本棚の奥で眠っていた古い軍記が目をさます、重めのラスボス曲（このゲームのためのオリジナル曲） ----
-  // 24小節：1〜4 琴と太鼓だけ／5〜12 ギターの重い刻み＋琴の16分／13〜16 太鼓のたたみかけ／17〜24 サビ（ギターのリードで歌う）
+  // 24小節：1〜4 琴と太鼓だけ／5〜12 ギターの重い刻み＋琴の16分／13〜16 太鼓のたたみかけ／17〜24 サビ（尺八ふうの笛と琴で歌う）
   var GB_CH = { Am: [57, 60, 64], Bb: [58, 62, 65], Dm: [57, 62, 65], E: [56, 59, 64], F: [57, 60, 65], G: [55, 59, 62] };
   var GB_RT = { Am: 45, Bb: 46, Dm: 38, E: 40, F: 41, G: 43 };
   var GB_PR = ['Am', 'Am', 'Bb', 'E', 'Am', 'Bb', 'Am', 'Bb', 'Dm', 'Bb', 'E', 'E', 'F', 'G', 'Am', 'E', 'Am', 'F', 'G', 'Dm', 'Am', 'Bb', 'E', 'Am'];
@@ -551,10 +564,10 @@
   ];
   var GB_ARP = [0, 1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 1, 2, 1, 0, 1];
   function gbarB(bar, t0, loop) {
-    lOut(0.8);
+    lOut(0.74);
     var e8 = bgm.e8, e16 = e8 / 2, cn = GB_PR[bar], ch = GB_CH[cn], rt = GB_RT[cn], r = rt < 40 ? rt + 12 : rt, k;
     var intro = bar < 4, verse = bar >= 4 && bar < 12, build = bar >= 12 && bar < 16, chorus = bar >= 16;
-    var bus = gtrBus(LO, 2600), lead = gtrBus(LO, 3800);
+    var bus = gtrBus(LO, 2600);
     // 太鼓とドラム
     if (intro) { taiko(t0, 0.5, LO); taiko(t0 + 3 * e8, 0.35, LO, true); taiko(t0 + 6 * e8, 0.45, LO); if (bar === 3) for (k = 0; k < 4; k++) taiko(t0 + (4 + k) * e8, 0.3 + k * 0.06, LO, true); }
     if (verse || chorus) {
@@ -570,21 +583,21 @@
     }
     // ギター：重い刻み（5〜12）、のばすパワーコード（盛りあげ）、サビは刻み＋リード
     if (verse || chorus) {
-      for (k = 0; k < 16; k++) { var acc = k === 0 || k === 3 || k === 6 || k === 10; if (acc) gtr(bus, t0 + k * e16, [r - 12, r - 5, r], e16 * 2.6, 0.2, false); else if (k % 2 === 0 || k === 13) gtr(bus, t0 + k * e16, [r - 12], e16 * 0.75, 0.22, true); }
+      for (k = 0; k < 16; k++) { var acc = k === 0 || k === 3 || k === 6 || k === 10; if (acc) gtr(bus, t0 + k * e16, [r - 12, r - 5], e16 * 2.6, 0.2, false); else if (k % 2 === 0 || k === 13) gtr(bus, t0 + k * e16, [r - 12], e16 * 0.75, 0.22, true); }
       osc('triangle', t0, r - 24, 8 * e8 * 0.95, 0.08, LO, { at: 0.01, rel: 0.05 });   // 低い支え
     }
-    if (build) [0, 8].forEach(function (s) { gtr(bus, t0 + s * e16, [r - 12, r - 5, r], e16 * 7.4, 0.2, false); });
+    if (build) [0, 8].forEach(function (s) { gtr(bus, t0 + s * e16, [r - 12, r - 5], e16 * 7.4, 0.2, false); });
     // 琴：前奏はメロディ、5〜12は16分の分散和音で後ろを走る、サビは合いの手
     if (intro) seq(GB_MEL[bar], t0, e8, function (tt, n, d) { koto(tt, n, 0.09, LO, d >= 4 ? 1.4 : 0.9); if (loop % 2 === 1) koto(tt, n - 12, 0.04, LO, 0.6); });
     if (verse) for (k = 0; k < 16; k++) koto(t0 + k * e16, ch[GB_ARP[k]] + 12, k % 4 === 0 ? 0.04 : 0.026, LO, 0.35);
     if (chorus && bar % 2 === 1) [0, 1, 2, 3].forEach(function (i) { koto(t0 + (4 + i) * e8, ch[i % 3] + 24, 0.035, LO, 0.5); });
-    // 主旋律：Aメロは三味線ふう（こもった矩形波）、盛りあげはスーパーソウ、サビはひずんだギターのリード（オクターブ下も）
+    // 主旋律：Aメロは三味線ふう（こもった矩形波）、盛りあげはスーパーソウ、サビは尺八ふうの笛と琴
     var m = GB_MEL[bar];
     if (verse) seq(m, t0, e8, function (tt, n, d) { osc('square', tt, n, d * e8 * 0.8, 0.042, LO, { lp: 2200, rel: 0.03, vib: d >= 3 }); koto(tt, n, 0.03, LO, 0.4); });
     if (build) seq(m, t0, e8, function (tt, n, d) { saw3(tt, n, d * e8 * 0.9, 0.02, LO, 3200); });
     if (chorus) {
       ch.forEach(function (n) { saw3(t0, n, 8 * e8 * 0.97, 0.006, LO, 1500, 0.1); });
-      seq(m, t0, e8, function (tt, n, d) { gtr(lead, tt, [n - 12], d * e8 * 0.92, 0.2, false); osc('square', tt, n, d * e8 * 0.85, 0.02, LO, { lp: 3600, rel: 0.04, vib: d >= 3 }); });
+      seq(m, t0, e8, function (tt, n, d) { shaku(tt, n - 12, d * e8 * 0.95, 0.1, LO); koto(tt, n, 0.04, LO, d >= 3 ? 1.0 : 0.6); });   // サビのメロディは尺八ふうの笛と琴（2026-12-26 朝、ひずんだギターのリードから変えた）
     }
   }
 
@@ -626,7 +639,7 @@
     // ギター：8分の刻み（あかるめ）と2拍ごとのパワーコード
     if (verse || chorus) {
       for (k = 0; k < 8; k++) if (k % 4) gtr(bus, t0 + k * e8, [r - 12], e8 * 0.6, 0.18, true);
-      [0, 4].forEach(function (s) { gtr(bus, t0 + s * e8, [r - 12, r - 5, r], e8 * (chorus ? 3.6 : 1.2), 0.17, false); });
+      [0, 4].forEach(function (s) { gtr(bus, t0 + s * e8, [r - 12, r - 5], e8 * (chorus ? 3.6 : 1.2), 0.17, false); });
       osc('sawtooth', t0, rt, 8 * e8 * 0.9, 0.04, DO, { lp: 500, rel: 0.05 });
     }
     if (build) ch.forEach(function (n) { saw3(t0, n, 8 * e8 * 0.98, 0.012 + (bar - 12) * 0.002, DO, 1600 + (bar - 12) * 600, 0.15); });
