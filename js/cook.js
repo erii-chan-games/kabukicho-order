@@ -1635,14 +1635,14 @@
   };  // 妨害：皿洗い20まい（ショットで相手に届く妨害の2割はこれ）
   D.jamdish = Object.assign(Object.create(D.dish), {
     name: '妨害：皿洗い', icon: 'dish', jam: true, staff: true, scoreKey: 'jam', plates: 20,
-    how: ['妨害！お皿が20まいもたまった', '画面をなでて1まいずつ。クリアするまで消えないよ']
+    how: ['お皿が20まいたまった！', '画面をなでて1まいずつ。クリアするまで消えないよ']   // 1行目は右上の「即座に終わらせる」にかからない長さ
   });
   // どりちゅみ（お通しなし）：皿洗いのかわりにグラスみがき。なでかた・数・点数・時間は皿洗いと同じ（中身の種類も dish のまま）
   if (TD.T.dishName === 'グラスみがき') {
     D.dish.name = 'グラスみがき';
     D.dish.how = ['くもったグラスを布できゅっきゅっ（ひとなでで1こ）', '10こみがいたら完了！（パソコンはクリックでもOK）'];
     D.jamdish.name = '妨害：グラスみがき';
-    D.jamdish.how = ['妨害！くもったグラスが20こもたまった', '画面をなでて1こずつ。クリアするまで消えないよ'];
+    D.jamdish.how = ['グラスが20こくもった！', '画面をなでて1こずつ。クリアするまで消えないよ'];
     var dishUpdate = D.dish.update;
     D.dish.update = function (T, dt, api) {
       var s = T.s;
@@ -1823,15 +1823,26 @@
   // 妨害：7ひき版の犬さがし。ちがう子をタップすると、配りなおし（失敗にはならない）
   D.jamdog = Object.assign({}, D.dogfind, {
     name: '妨害：犬さがし', icon: 'dogfind', jam: true, scoreKey: 'jam', per: 7,
-    how: ['妨害！左右どちらにもいる子をさがそう', 'ちがう子だと配りなおし。クリアするまで消えないよ'],
+    how: ['両方にいる子をタップ！', 'まちがえると少し待って配りなおし。消えないよ'],
     down: function (T, px, py, api, B) {
+      if (T.lockT > 0) return;
       var g = this.geo(B), s = T.s, self = this, best = null, bd = 1e9, base = g.rad * 0.56 * (this.per >= 7 ? 0.86 : 1);
       [['L', g.L], ['R', g.R]].forEach(function (pr) {
         s[pr[0]].forEach(function (d) { var p = self.pos(pr[1], g.rad, d), dd = Math.hypot(px - p.x, py - p.y); if (dd < base * d.sz * 0.62 && dd < bd) { bd = dd; best = d; } });
       });
       if (!best) return;
       if (best.kind === s.common) { if (typeof s.common === 'string') { T.jamScore = C.score.jam.great + C.dogStar.bonus; api.sfx('bonus'); } api.finish(T, 'great', typeof s.common === 'string' ? (s.common === 'shar' ? TD.T.dogA.name : TD.T.dogB.name) + 'みーつけた！妨害クリア' : '妨害クリア！'); }
-      else { api.sfx('fail'); api.hint('ちがう子！配りなおし'); this.init(T); }
+      else { api.sfx('fail'); api.hint('ちがう子！少し待って配りなおし'); this.init(T); T.miss = (T.miss || 0) + 1; T.lockT = C.jamMissLock.jamdog; }   // まちがえると少しのあいださわれない（わざとまちがえて「即座に終わらせる」を安くするより、さがすほうが早いように）
+    },
+    update: function (T, dt) { if (T.lockT > 0) T.lockT = Math.max(0, T.lockT - dt); },
+    draw: function (x, T, B, t) {
+      D.dogfind.draw.call(this, x, T, B, t);
+      if (T.lockT > 0) {   // まちがえたあとの待ち時間：犬をうすくして、のこりを出す
+        var g = this.geo(B);
+        x.fillStyle = 'rgba(20,8,30,0.55)'; x.fillRect(g.a.M.x + 2, g.a.M.y, g.a.M.w - 4, g.a.M.h);
+        var by = g.L.cy + g.rad + 8;   // 「ちがう子！」のお知らせは真ん中に出るので、のこり時間のバーは円の下に
+        rr(x, g.a.cx - 50, by, 100, 6, 3, 'rgba(255,255,255,0.2)'); rr(x, g.a.cx - 50, by, 100 * T.lockT / C.jamMissLock.jamdog, 6, 3, '#ff8aa8');
+      }
     }
   });
 
@@ -1861,6 +1872,40 @@
     return null;
   }
   K.mjSplit = mjSplit;
+  // テンパイ：あと1まいであがる牌が1しゅるいでもあるか
+  var MJ_TYPES = []; MJ_SUITS.forEach(function (su) { for (var n = 1; n <= 3; n++) MJ_TYPES.push(su + n); });
+  function mjTenpai(h) { return MJ_TYPES.some(function (t) { return mjWin(mjSort(h.concat([t]))); }); }
+  K.mjTenpai = mjTenpai;
+  // あがりの点：順子と刻子（槓子も刻子あつかい）を足して、槓子・清一色・一発（ダブリー一発）の分を足し算でのせる（かけ算にしないので、かさなっても天和より下）
+  function mjScore(s, T) {
+    var all = mjSort(s.hand.concat([s.tsumo])), melds = mjSplit(all) || [], M = C.mj, base = 0, nS = 0, nK = 0, lines = [];
+    if (s.kan) melds = melds.concat([[s.kan, s.kan, s.kan]]);
+    melds.forEach(function (m) { if (m[0] === m[1]) { base += M.trip; nK++; } else { base += M.seq; nS++; } });
+    var add = 0, bon = [];
+    lines.push((nS ? '順子' + (nS > 1 ? '×' + nS : '') : '') + (nS && nK ? '＋' : '') + (nK ? (s.kan ? (nK > 1 ? '刻子＋槓子' : '槓子') : '刻子' + (nK > 1 ? '×' + nK : '')) : '') + ' ' + base + '点');
+    if (T.kan) { add += M.kan; bon.push('槓子+' + Math.round(M.kan * 100) + '%'); }
+    if (T.chinitsu) { add += M.chin; bon.push('清一色+' + Math.round(M.chin * 100) + '%'); }
+    if (T.dbl) { add += M.dbl; bon.push('ダブリー一発+' + Math.round(M.dbl * 100) + '%'); }
+    else if (T.ippatsu) { add += M.ipp; bon.push('一発+' + Math.round(M.ipp * 100) + '%'); }
+    if (bon.length) lines.push(bon.join('・'));   // 結果の文字が2行におさまるように
+    return { pts: Math.round(base * (1 + add)), lines: lines };
+  }
+  K.mjScore = mjScore;
+  // 一発の文字：天和より小さく、ぐっと出て金色に光る（専用の音楽はなし）
+  function drawIppatsu(x, cx, cy, dbl, t, pre) {
+    var p = Math.min(1, t / 0.16), sc = t < 0.16 ? 1.6 - 0.6 * p : 1 + 0.06 * Math.max(0, 1 - (t - 0.16) / 0.2), size = dbl ? 24 : 30;
+    x.save(); x.translate(cx, cy);
+    for (var i = 0; i < 8; i++) {   // うしろの光のすじ
+      var an = i * PI / 4 + t * 0.8, L = 44 + 6 * Math.sin(t * 7 + i);
+      x.fillStyle = 'rgba(255,208,64,' + (0.22 * p) + ')'; x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(an - 0.09) * L * 1.8, Math.sin(an - 0.09) * L * 0.7); x.lineTo(Math.cos(an + 0.09) * L * 1.8, Math.sin(an + 0.09) * L * 0.7); x.closePath(); x.fill();
+    }
+    x.scale(sc, sc);
+    x.shadowColor = '#ffd040'; x.shadowBlur = 8;
+    text(x, dbl ? 'ダブリー 一発' : '一発', 0, 0, size, '#fff4c0', 'center', 'middle', '#a0105a');
+    x.shadowBlur = 0;
+    x.restore();
+    if (pre) text(x, pre + '！', cx, cy + size / 2 + 10, 12, '#ff9ad8', 'center', 'middle', '#3a0a2a');
+  }
   function mjTile(x, cx, cy, w, h, t, lift) {
     var y = cy - h / 2 - (lift ? 6 : 0);
     rr(x, cx - w / 2 + 2, y + 3, w, h, 5, 'rgba(0,0,0,0.35)');
@@ -2216,7 +2261,7 @@
   }
   D.chuka = {
     name: '妨害：中華カード', icon: 'chuka', jam: true, staff: true, scoreKey: 'jam',
-    how: ['カードを順番にえらんでメニューを2つ作る', '2まいのメニューは20点、3まいは50点'],
+    how: ['札をえらんでメニュー2つ', '2まいのメニューは20点、3まいは50点'],
     init: function (T) {
       var deck = ckDeal(8, 2), tries = 0;
       while (!ckSafe(deck) && tries++ < 100) deck = ckDeal(8, 2);   // 詰む配り方は引き直す（平均1.14回）
@@ -2262,7 +2307,7 @@
     },
     down: function (T, px, py, api, B) {
       var g = this.geo(B), s = T.s;
-      if (s.made.length >= 2) return;
+      if (s.made.length >= 2 || s.bad > 0) return;   // まちがえたあとは少しのあいださわれない
       for (var i = 0; i < 8; i++) {
         var r = g.rects[i];
         if (s.cards[i].gone || !hit({ x: r.x - 2, y: r.y - 6, w: r.w + 4, h: r.h + 8 }, px, py)) continue;
@@ -2275,7 +2320,7 @@
           s.made.push(m); s.pts += m.length === 2 ? 20 : 50; s.pop = { s: ckName(m), t: 0 }; api.sfx('bonus');
           s.sel.forEach(function (j) { s.cards[j].gone = true; });   // 作ったメニューの札はすぐ場から消す（1つ目のあとも、のこりで必ず2つ目が作れる配り方。2つ目のあとは余りの札だけ残る）
           s.sel = [];
-        } else if (picked.length >= 3) { s.fake = CK_FAKE.indexOf(picked.join('|')) >= 0; s.sel = []; s.bad = s.fake ? 1.1 : 0.7; api.sfx('fail'); }
+        } else if (picked.length >= 3) { s.fake = CK_FAKE.indexOf(picked.join('|')) >= 0; s.sel = []; s.bad = C.jamMissLock.chuka + (s.fake ? 0.2 : 0); s.miss = (s.miss || 0) + 1; api.sfx('fail'); }
         return;
       }
     },
@@ -2399,7 +2444,7 @@
   K.drawTenhoFx = drawTenhoFx;
   D.mahjong = {
     name: '妨害：スピード麻雀', icon: 'mahjong', jam: true, scoreKey: 'jam',
-    how: ['いらない牌をタップで捨てて、1まいひく', '同じ牌3まいか1・2・3の並びを2組そろえたらクリア'],
+    how: ['捨てる牌をタップ', '同じ牌3まいか1・2・3の並びを2組でクリア'],
     // 手牌は左に5まい（理牌ずみ）＋すき間＋右にツモ牌1まい。左から捨てたときだけツモ牌をまぜて理牌する
     init: function (T) {
       var pool = [];
@@ -2416,9 +2461,11 @@
       var s = T.s, open = !!grp;   // grp があるのは、このカードを開いて調理画面に出ているときだけ
       s.drawT += dt;
       if (s.kanT != null) s.kanT += dt;
+      if (s.riT != null) s.riT += dt;
+      if (s.ippT != null) s.ippT += dt;
       if (T.tenho && !open) return;   // 天和はカードを開いてから（開く前はふつうのカードのまま。演出の途中でほかを開いたら、そこで止めて、もどったら続きから）
       if (T.tenho && !s.shotDone) { s.shotDone = true; if (TD.A && TD.A.tenhoJingle) TD.A.tenhoJingle(); api.forceShot(); s.returned = api.tenhoReturn(); }   // ショット追加（妨害なし）＋スピード麻雀を相手に送り返す
-      if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow + (T.tenho ? C.tenho.show : 0) && !s.fin) { s.fin = true; api.finish(T, 'great', T.tenho ? '天和！点数' + C.tenho.mult + '倍＋ショット' : (T.kan ? (T.chinitsu ? 'カン清一色！点数' + (C.kanBonus * C.chinitsu) + '倍' : 'カンであがり！点数' + C.kanBonus + '倍') : (T.chinitsu ? '清一色！点数2.5倍' : 'あがり！妨害クリア'))); } }
+      if (s.won) { s.winT += dt; if (s.winT >= C.mahjongShow + (T.tenho ? C.tenho.show : 0) + (T.ippatsu ? C.mj.ippShow : 0) && !s.fin) { s.fin = true; api.finish(T, 'great', T.tenho ? '天和！点数' + C.tenho.mult + '倍＋ショット' : (T.dbl ? 'ダブリー一発！' : T.ippatsu ? '一発！' : (T.kan ? (T.chinitsu ? 'カン清一色！' : 'カンであがり！') : (T.chinitsu ? '清一色！' : 'あがり！妨害クリア')))); } }
     },
     geo: function (B) {
       var a = areas(B), M = a.M, w = 36, gap = 4, extra = 12, tot = 6 * w + 4 * gap + extra;
@@ -2438,13 +2485,17 @@
       for (var i = 0; i < all.length; i++) { c[all[i]] = (c[all[i]] || 0) + 1; if (c[all[i]] === 4) return all[i]; }
       return null;
     },
-    afterDraw: function (T, api) {   // ツモったあとのあがり判定（カンしていれば 槓子＋1組 の7まい）
-      var s = T.s;
+    afterDraw: function (T, api, rinshan) {   // ツモったあとのあがり判定（カンしていれば 槓子＋1組 の7まい）
+      var s = T.s, ipp = !!s.ipp && !rinshan;   // 一発はリーチの直後のツモ1回だけ（カンの嶺上ツモは一発にならない）
+      s.ipp = false;
       if (mjWin(mjSort(s.hand.concat([s.tsumo])))) {
         s.won = true; s.winT = 0; api.sfx('bonus');
         var su = s.tsumo[0];
-        T.chinitsu = s.hand.every(function (h) { return h[0] === su; }) && (!s.kan || s.kan[0] === su);   // 清一色（1しゅるいだけ）なら点数2.5倍
-        T.kan = !!s.kan;   // カンであがると槓子ボーナス（清一色ともかさなる）
+        T.chinitsu = s.hand.every(function (h) { return h[0] === su; }) && (!s.kan || s.kan[0] === su);   // 清一色（1しゅるいだけ）
+        T.kan = !!s.kan;   // カンであがると槓子ボーナス
+        T.ippatsu = ipp; T.dbl = ipp && s.riichi === 0 && s.moves === 1;   // 最初の1回目のツモであがればダブリー一発
+        if (ipp) { s.ippT = 0; setTimeout(function () { api.sfx('bonus'); }, 160); }
+        var sc = mjScore(s, T); T.jamScore = sc.pts; T.mjLines = sc.lines;
       }
     },
     draw: function (x, T, B, t) {
@@ -2479,7 +2530,14 @@
         melds.forEach(function (m, mi) { if (mi) tx += mg - tg; m.forEach(function (tl) { mjTile(x, tx, bandY + 32, tw, th, tl, false); tx += tw + tg; }); });
         text(x, s.returned ? 'ショット追加＋スピード麻雀を送り返す！' : '配ったときからあがり！ショットも追加', g.a.cx, bandY + bandH - 13, 11, '#ffe07a', 'center', 'middle', '#3a0a2a');
       }
+      else if (s.won && T.ippatsu) drawIppatsu(x, g.a.cx, g.cy - g.h / 2 - 36, T.dbl, s.ippT || 0, T.chinitsu ? (T.kan ? 'カン清一色' : '清一色') : (T.kan ? 'カン' : ''));
       else if (s.won) text(x, T.kan ? (T.chinitsu ? 'カン清一色！' : 'カンであがり！') : (T.chinitsu ? '清一色！' : 'あがり！'), g.a.cx, g.cy - g.h / 2 - 30, 24, T.chinitsu ? '#ff9ad8' : '#ffe07a', 'center', 'middle', '#3a0a2a');
+      if (s.riichi != null && !tenhoShow) {   // リー棒（出したまま）
+        var M2 = g.a.M, sx = M2.x + 12, sy = M2.y + 10;
+        rr(x, sx, sy, 54, 7, 3, '#fffdf4', INK, 1.5); ellp(x, sx + 27, sy + 3.5, 2.4, 2.4, '#d8304a');
+        text(x, 'リーチ', sx + 60, sy + 4, 10, '#ffe07a', 'left', 'middle');
+        if (s.riT != null && s.riT < 0.8 && !s.won) { x.globalAlpha = 1 - Math.max(0, s.riT - 0.5) / 0.3; text(x, s.riichi === 0 ? 'ダブルリーチ！' : 'リーチ！', g.a.cx, g.cy - g.h / 2 - 30, 20 + (0.8 - s.riT) * 6, '#ffe07a', 'center', 'middle', '#a0105a'); x.globalAlpha = 1; }
+      }
       if (s.won && T.tenho) { /* 説明は帯の中 */ }
       else if (!s.won) text(x, 'ツモ', xs[last], g.cy - g.h / 2 - 12, 10, '#b8f070', 'center', 'middle');
       if (!(s.won && T.tenho)) text(x, 'のこりの山 ' + s.pool.length + 'まい（捨てた牌も山にもどる）', g.a.cx, g.cy + 50, 10, '#d8c8e8', 'center', 'middle');
@@ -2496,7 +2554,7 @@
         s.tsumo = s.pool.splice(Math.floor(Math.random() * s.pool.length), 1)[0];
         s.drawT = 0; s.moves++;
         api.sfx('pop');
-        this.afterDraw(T, api);
+        this.afterDraw(T, api, true);
         return;
       }
       var xs = s.kan ? g.hx : g.xs, last = s.hand.length;
@@ -2504,6 +2562,9 @@
         if (Math.abs(px - xs[i]) <= g.w / 2 + 2 && Math.abs(py - g.cy) <= g.h / 2 + 30) {   // 牌のたての列ならどこでも反応
           if (i === last) s.pool.push(s.tsumo);                                  // ツモ切り：左の手牌はそのまま
           else { s.pool.push(s.hand.splice(i, 1)[0]); s.hand.push(s.tsumo); mjSort(s.hand); }   // 左から捨てたら、ツモ牌をまぜて理牌
+          // 切ったあとの手がテンパイなら自動でリーチ（リー棒は出したまま。待ちを変えても、テンパイからはずれてもよい）。一発の権利は次のツモ1回だけ
+          if (s.riichi == null && mjTenpai(s.hand)) { s.riichi = s.moves; s.riT = 0; api.sfx('select'); }
+          s.ipp = s.riichi === s.moves;
           s.tsumo = s.pool.splice(Math.floor(Math.random() * s.pool.length), 1)[0];
           s.drawT = 0; s.moves++;
           api.sfx('tap', 2);

@@ -32,7 +32,12 @@
     //  戦国時代のCPUだけは、この補正の強さを cpuSengoku 倍にする（1.8倍→1.4倍のように、1をこえた分を半分に）。こちらとほかの対戦はそのまま
     comeback: { rarePer: 6000, brandyFull: 3000, brandyMax: 4, rankP: 1.10, rankT: 1, last6: 1.8, rareCap: 0.8, cpuSengoku: 0.5 },
     online: { helpEvery: 3 },   // helpEvery：時間切れ何回で内勤さんのベル1こ（どのモードでも）
-    jamSkip: { jamdog: 200, jamdish: 200, mahjong: 300, chuka: 300 },   // 妨害タスクを「即座に終わらせる」ときに引かれる点数（ベルがあればベルを使ってタダ）   // 対戦：シャンパン・ブランデーの本数差は1本まで。少ない側は少し来やすい
+    jamSkip: { jamdog: 200, jamdish: 200, mahjong: 300, chuka: 300 },
+    // 「即座に終わらせる」の値下がり（2026-12-26）：犬さがしは1回まちがうごとに−20、中華カードは−40、麻雀はツモ10回ごとに−50。どれも100より下にはならない（皿洗いは下がらない）
+    jamSkipDrop: { jamdog: 20, chuka: 40, mahjong: 50 }, jamSkipMin: 100,
+    jamMissLock: { jamdog: 1.3, chuka: 1.6 },   // まちがえたあとさわれない秒数（わざとまちがえて安くするより、ふつうに解くほうが得になる長さ）
+    // スピード麻雀の点（2026-12-26）：順子・刻子（槓子も刻子あつかい）の合計に、槓子・清一色・一発（ダブリー一発）を足し算でのせる。天和（40×5＝200）がいつもいちばん上
+    mj: { seq: 18, trip: 26, kan: 0.5, chin: 1, ipp: 0.5, dbl: 1, ippShow: 0.6, cpu: 45 },   // cpu：ライバル店の麻雀1回の点（シミュレーターのあがりの平均）   // 妨害タスクを「即座に終わらせる」ときに引かれる点数（ベルがあればベルを使ってタダ）   // 対戦：シャンパン・ブランデーの本数差は1本まで。少ない側は少し来やすい
     hiloJoker: 1 / 27,   // ハイロー：ふせたカードがジョーカーになる割合（54まいに2まい）
     dogStar: { chance: 0.1, bonus: 60 },   // 犬さがし：両方にいる子がシャルかチャチャになる割合と、そのときのボーナス点
     chashuWait: 2.5,   // 中華料理カード：「チャー」「シュー」をえらんだまま何秒止まったらツッコミを出すか
@@ -493,11 +498,20 @@
     }
   }
   // 妨害タスクを「即座に終わらせる」：点数を引いて（ベルがあればベルを使ってタダで）すぐ片づける
-  function skipRect(B) { return { x: B.x + B.w - 112, y: B.y + 5, w: 106, h: 20 }; }
+  function skipRect(B) { return { x: B.x + B.w - 113, y: B.y + 4, w: 108, h: 30 }; }   // 2026-12-26 縦に大きく（はるなさんが初見で気づかなかった）。中身は B.y+44 から下なのでかぶらない
+  function skipCost(T) {
+    var base = CFG.jamSkip[T.menu] || 200, d = CFG.jamSkipDrop[T.menu], n = 0;
+    if (!d) return base;
+    if (T.menu === 'jamdog') n = T.miss || 0;
+    else if (T.menu === 'chuka') n = (T.s && T.s.miss) || 0;
+    else if (T.menu === 'mahjong') n = Math.floor(((T.s && T.s.moves) || 0) / 10);
+    return Math.max(Math.min(base, CFG.jamSkipMin), base - d * n);
+  }
+  G._skipCost = skipCost;   // テスト用
   function skipJam(T) {
     if (T.done || !T.def.jam) return;
     if (st.M && st.M.practice) { T.done = true; endHold(); A.sfx('tap', 1); st.pr = { menu: T.menu, name: T.def.name, grade: 'skip', note: '即座に終わらせた（本番は点が引かれます）', t: 0 }; removeTask(T); return; }
-    var cost = CFG.jamSkip[T.menu] || 200, bell = st.help > 0;
+    var cost = skipCost(T), bell = st.help > 0;
     if (bell) st.help--; else st.score = Math.max(0, st.score - cost);
     T.done = true;
     st.stats.jam = (st.stats.jam || 0) + 1;
@@ -636,7 +650,7 @@
     if (T.jamScore != null && grade !== 'fail') base = T.jamScore;   // 中華料理カード：作ったメニューの点数
     var tenhoOn = T.tenho && T.s && T.s.shotDone;   // 天和は開いて演出が始まったものだけ（開く前に内勤さんのベルで出したら、ふつうのあがり）
     if (tenhoOn && grade !== 'fail') base = Math.round(base * CFG.tenho.mult);   // スピード麻雀の天和
-    else if (grade !== 'fail' && (T.kan || T.chinitsu)) base = Math.round(base * (T.kan ? CFG.kanBonus : 1) * (T.chinitsu ? CFG.chinitsu : 1));   // 槓子ボーナスと清一色（かさなる）   // スピード麻雀の清一色
+    else if (grade !== 'fail' && (T.kan || T.chinitsu) && !T.mjLines) base = Math.round(base * (T.kan ? CFG.kanBonus : 1) * (T.chinitsu ? CFG.chinitsu : 1));   // （麻雀の点は cook.js の mjScore で、槓子・清一色・一発もこみ）   // 槓子ボーナスと清一色（かさなる）   // スピード麻雀の清一色
     if (grade === 'miss' || T.def.jam) { /* はずれてもマイナスなし、てきぱきもそのまま（妨害タスクもてきぱきに関係しない） */ }
     else if (grade !== 'fail') {
       if (T.kosa) kb = CFG.kosaBonus;
@@ -665,6 +679,7 @@
     if (teki) setTimeout(function () { A.sfx('bonus'); }, 180);
     var lines = [];
     if (tenhoOn && grade !== 'fail') lines.push('天和 ×' + CFG.tenho.mult + '　ショット追加！');
+    else if (grade !== 'fail' && T.mjLines) lines = lines.concat(T.mjLines);
     else if (grade !== 'fail') { if (T.kan) lines.push('槓子ボーナス ×' + CFG.kanBonus); if (T.chinitsu) lines.push('清一色 ×' + CFG.chinitsu); }
     if (kb) lines.push('濃いめボーナス +' + kb);
     if (pb) lines.push(T.plus.label + ' +' + pb);
@@ -939,11 +954,12 @@
   function rivalScore(rv, o, grade) {
     var def = K.defs[o.menu], key = def.scoreKey || (def.rare ? 'rare' : 'normal');
     var gain = CFG.score[key][grade] || 0;
+    if (o.jam && o.menu === 'mahjong') gain = CFG.mj.cpu;   // 麻雀はプレイヤーのあがりの平均と同じ（天和は下で 40×5）
     if (o.jam) {
       rv.stats.jam++;
       // ライバル店（CPU）のスピード麻雀も、30回に1回は天和：点数5倍・ショット追加（こちらに妨害）・麻雀を送り返してくる
       if (o.menu === 'mahjong' && !rv.remote && Math.random() < CFG.tenho.chance) {
-        gain = Math.round(gain * CFG.tenho.mult);
+        gain = Math.round((CFG.score[key][grade] || 0) * CFG.tenho.mult);
         rivalPop((rv.name || 'ライバル店') + 'が天和！', '#ffd040');
         rivalAdd(rv, 'shot');
         if (st.cpus) rivalJam(rv, 'mahjong'); else { getJam('mahjong'); addPop(W / 2, SHOP_Y + 50, 'ライバル店の天和！妨害が送り返された', '#ffd040', 12); }   // ショットの妨害はなし。送ってくるのは麻雀1つだけ（麻雀なしなら中華カード）
@@ -1585,7 +1601,7 @@
     } else if (!T && st.M && st.M.practice) {   // 注文練習：結果や案内は drawPracticeIdle で
     } else if (!T) {
       var msg = st.tasks.length ? '↑ カードをタップして注文をつくろう' : (st.mode === 'play' ? (st.cust.some(function (c) { return c.state === 'sit'; }) ? 'つぎの注文を待っています…' : 'お客さんを待っています…') : '');
-      text(ctx, msg, B.x + B.w / 2, B.y + B.h / 2, 13, '#d8c8e8', 'center', 'middle');
+      text(ctx, msg, B.x + B.w / 2, st.flash ? B.y + B.h - 28 : B.y + B.h / 2, 13, '#d8c8e8', 'center', 'middle');   // 結果の文字が出ているあいだは下に
     } else {
       var grp = group(T);
       var how = typeof T.def.how === 'function' ? T.def.how(T, grp) : T.def.how;
@@ -1596,11 +1612,19 @@
       T.def.draw(ctx, T, B, st.t, grp);
       ctx.restore();
       if (T.def.jam && !(T.s && T.s.won)) {   // 右上の「即座に終わらせる」ボタン（ベルを持っていれば点数のかわりにベルのマーク）
-        var sr = skipRect(B), bellOn = st.help > 0;
-        rr(ctx, sr.x, sr.y, sr.w, sr.h, 6, bellOn ? '#2a4a6a' : '#5a1a3a', bellOn ? '#9ae8ff' : '#ff8aa8', 1.5);
-        text(ctx, '即座に終わらせる', sr.x + 6, sr.y + sr.h / 2 + 0.5, 9, '#ffffff', 'left', 'middle');
-        if (bellOn) ctx.drawImage(S.icon.bell, sr.x + sr.w - 19, sr.y + 3, 14, 14);
-        else text(ctx, '−' + (CFG.jamSkip[T.menu] || 200), sr.x + sr.w - 6, sr.y + sr.h / 2 + 0.5, 10, '#ffc2d6', 'right', 'middle');
+        var sr = skipRect(B), bellOn = st.help > 0, cost = skipCost(T);
+        if (T.skipShown != null && cost < T.skipShown) T.skipFlashAt = st.t;   // 値下がりした瞬間を光らせる
+        T.skipShown = cost;
+        var fl = T.skipFlashAt != null ? Math.max(0, 1 - (st.t - T.skipFlashAt) / 0.8) : 0;
+        rr(ctx, sr.x + 2, sr.y + 2, sr.w, sr.h, 7, 'rgba(0,0,0,0.4)');
+        rr(ctx, sr.x, sr.y, sr.w, sr.h, 7, bellOn ? '#2a6aa0' : '#c8306a', '#ffffff', 2);
+        if (fl) rr(ctx, sr.x - 2, sr.y - 2, sr.w + 4, sr.h + 4, 9, null, 'rgba(255,224,122,' + fl + ')', 3);
+        text(ctx, '即座に終わらせる', sr.x + 8, sr.y + 11, 11, '#ffffff', 'left', 'middle');
+        if (bellOn) { ctx.drawImage(S.icon.bell, sr.x + 8, sr.y + 16, 12, 12); text(ctx, 'ベルでタダ', sr.x + 23, sr.y + 22.5, 10, '#d8f4ff', 'left', 'middle'); }
+        else {
+          text(ctx, '−' + cost + '点', sr.x + 8, sr.y + 22.5, 10 + fl * 2, fl ? '#ffe07a' : '#ffe0ea', 'left', 'middle');
+          if (cost < (CFG.jamSkip[T.menu] || 200)) text(ctx, (cost <= CFG.jamSkipMin ? 'いちばん安い' : '値下がり中'), sr.x + sr.w - 7, sr.y + 22.5, 9, '#ffe07a', 'right', 'middle');
+        }
       }
       if (grp.length > 1) { rr(ctx, B.x + B.w - 84, B.y + 5, 78, 17, 6, '#ffe07a', '#a0105a', 2); text(ctx, '×' + grp.length + ' まとめて', B.x + B.w - 45, B.y + 14, 11, '#a0105a', 'center', 'middle'); }
     }
