@@ -10,15 +10,15 @@
     // gap=来店の間かく、next=出してから次の注文まで、want=ひとりが頼む数（秒・品）
     modes: {
       easy: { name: TD.T.modeEasy, short: 'ゆったり平日', gap: [6.5, 9.5], next: [5, 9.5], want: [2, 3], bpm: 128, shotN: 2, life: 1.35 },   // 2026-12-25：来店を多く（gap 9-13→6.5-9.5、next 7-12→5-9.5）するかわりに待ち時間1.35倍（30→40.5秒）。5枚うまる時が1プレイに数回、時間切れは増えない（sim）   // 平日はショットがゆるい：2れんぞく目から毎回・ビール2杯からショット
-      busy: { name: TD.T.modeBusy, short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9 , music: [1, 2, 3]},
+      busy: { name: TD.T.modeBusy, short: 'いそがし華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9 , music: 'busy' },
       // ライバル店との対決（ひとり営業の記録とは別。ベストスコアは保存しない）
       vsEasy: { name: 'ライバル店と対決（やさしめ）', short: '対決やさしめ', gap: [6.5, 9.5], next: [5, 9.5], want: [2, 3], bpm: 128, time: 150, vs: 'easy', shotN: 2, life: 1.35 },   // 2026-12-25 夜：ひとりの平日とそろえた
-      vsHard: { name: 'ライバル店と対決（むずかしめ）', short: '対決むずかしめ', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'hard' , music: [1, 2, 3]},
+      vsHard: { name: 'ライバル店と対決（むずかしめ）', short: '対決むずかしめ', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'hard' , music: 'busy' },
       // あいことば対戦（相手はもう1台の人。ベストスコアは保存しない）
       onEasy: { name: 'あいことば対戦（平日）', short: '対戦平日', gap: [6.5, 9.5], next: [5, 9.5], want: [2, 3], bpm: 128, time: 150, online: true, shotN: 2, life: 1.35 },   // 2026-12-25 夜：ひとりの平日とそろえた
       // コンカフェ戦国時代（2026-12-26）：CPUの5店（お城）と6店で競う。待ち時間は華金（0.9）より少し短い。ベストスコアは保存しない（ランキングだけ）
-      sengoku: { name: 'コンカフェ戦国時代', short: '戦国時代', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 150, time: 180, life: 0.82, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'sengoku', music: [1, 2, 3] },
-      onBusy: { name: 'あいことば対戦（華金）', short: '対戦華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, online: true , music: [1, 2, 3]}
+      sengoku: { name: 'コンカフェ戦国時代', short: '戦国時代', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 150, time: 180, life: 0.82, jamDrain: 0.2, jamDrainRare: 0.25, vs: 'sengoku', music: 'sengoku' },
+      onBusy: { name: 'あいことば対戦（華金）', short: '対戦華金', gap: [3, 5], next: [2.5, 6], want: [2, 4], bpm: 144, time: 180, life: 0.9, jamDrain: 0.2, jamDrainRare: 0.25, online: true , music: 'busy' }
     },
     // ライバル店（CPU）：arrive=注文が来る間かく、work=1品にかかる秒数、odds=[大成功, 成功]の確率（のこりは失敗）
     mahjongShow: 0.8,   // （2026-12-25 1.5→0.8：テンポ改善）   // スピード麻雀：あがった手牌を見せる秒数

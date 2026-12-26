@@ -1,4 +1,4 @@
-// audio.js : 効果音と、BGM4曲とタイトル画面の曲1曲と天和のジングル（どれもこのゲームのためのオリジナル曲・WebAudioでその場で鳴らす。平日は1〜3曲目、華金は2〜4曲目から毎回ランダム）
+// audio.js : 効果音と、ゲーム中のBGM（リリロゼ6曲・どりちゅみ5曲）とタイトル画面の曲と天和のジングル（どれもこのゲームのためのオリジナル曲・WebAudioでその場で鳴らす。モードごとの曲は POOLS から毎回ランダム）
 (function () {
   'use strict';
   var TD = window.TD;
@@ -436,11 +436,212 @@
     }
   }
   var DREAMY_TRACKS = [
-    { name: 'ゆめみるカウンター', base: 112, max: 150, play: dbar1 },
-    { name: 'ふわふわリボン', base: 150, max: 186, play: dbar2 },
-    { name: 'きらきら☆スリープ', base: 176, max: 208, play: dbar3 },
-    { name: 'ドリーム・アンセム', base: 200, max: 224, play: dbar4, bars: 24 }   // 華金だけ
+    { name: 'ゆめみるカウンター', base: 112, max: 150, play: dbar1, note: '平日' },
+    { name: 'ふわふわリボン', base: 150, max: 186, play: dbar2, note: '平日・華金' },
+    { name: 'きらきら☆スリープ', base: 176, max: 208, play: dbar3, note: '平日・華金・戦国時代' },
+    { name: 'ドリーム・アンセム', base: 200, max: 224, play: dbar4, bars: 24, note: '華金・戦国時代' }
   ];
+
+
+  // ======== ひずんだギターと和の楽器（2026-12-26 追加の3曲で使う） ========
+  // エレキギター：のこぎり波2枚 → ひずみ（WaveShaper）→ 低い音と高い音を少し切る → 出口。ひずみの部品は出口ごとに1組だけ作って使いまわす（スマホでも軽く）
+  var GTR = [];
+  function gtrBus(dest, tone) {
+    for (var i = 0; i < GTR.length; i++) if (GTR[i].dest === dest && GTR[i].tone === tone) return GTR[i].inp;
+    var sh = ac.createWaveShaper(), n = 1024, c = new Float32Array(n), k = 4.5;
+    for (var j = 0; j < n; j++) { var x = j / (n - 1) * 2 - 1; c[j] = Math.tanh(k * x) / Math.tanh(k); }
+    sh.curve = c;
+    var hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 85;
+    var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = tone;
+    var g = ac.createGain(); g.gain.value = 0.16;
+    sh.connect(hp); hp.connect(lp); lp.connect(g); g.connect(dest);
+    GTR.push({ dest: dest, tone: tone, inp: sh });
+    return sh;
+  }
+  // notes をいっしょに鳴らす（パワーコードは [根音, 5度, オクターブ]）。mute：ブリッジミュート（こもった短い刻み）
+  function gtr(bus, t, notes, dur, vol, mute) {
+    var g = ac.createGain(), f = mute ? ac.createBiquadFilter() : null;
+    if (f) { f.type = 'lowpass'; f.frequency.value = 650; f.connect(g); }
+    notes.forEach(function (n) {
+      [-9, 9].forEach(function (d) { var o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq(n); o.detune.value = d; o.connect(f || g); o.start(t); o.stop(t + dur + 0.06); });
+    });
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004);
+    g.gain.setValueAtTime(vol * (mute ? 0.5 : 0.85), t + Math.max(0.005, dur - 0.03)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
+    g.connect(bus);
+  }
+  // 琴ふうのはじく音（つめで弾いた直後に少し高い音から落ちる）
+  function koto(t, n, vol, dest, len) {
+    len = len || 0.9;
+    var o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), g2 = ac.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(freq(n) * 1.025, t); o.frequency.exponentialRampToValueAtTime(freq(n), t + 0.05);
+    o2.type = 'sine'; o2.frequency.value = freq(n) * 2;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(vol * 0.4, t + 0.002); g2.gain.exponentialRampToValueAtTime(0.0001, t + len * 0.35);
+    o.connect(g); o2.connect(g2); g.connect(dest); g2.connect(dest);
+    o.start(t); o2.start(t); o.stop(t + len + 0.02); o2.stop(t + len * 0.35 + 0.02);
+  }
+  // 和太鼓（低い「ドン」）
+  function taiko(t, vol, dest, hi) {
+    var o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(hi ? 160 : 105, t); o.frequency.exponentialRampToValueAtTime(hi ? 95 : 52, t + 0.25);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + (hi ? 0.3 : 0.55));
+    o.connect(g); g.connect(dest); o.start(t); o.stop(t + 0.6);
+    nz(t, 0.05, vol * 0.4, 'lowpass', 900, dest);
+  }
+  function seq(m, t0, e8, fn) { var tt = t0; for (var i = 0; i < m.length; i += 2) { if (m[i]) fn(tt, m[i], m[i + 1]); tt += m[i + 1] * e8; } }
+
+  // ---- リリロゼ華金「禁書庫の門番」：ホ短調・BPM200・華金のボス曲。ひずんだギターの刻みとスーパーソウ（このゲームのためのオリジナル曲） ----
+  // 24小節：1〜4 前奏（ギターのギャロップとブラスの合図）／5〜12 Aメロ（チップチューンふうのリード）／13〜16 盛りあげ／17〜24 サビ（スーパーソウのリード）
+  var GA_CH = { Em: [52, 55, 59], C: [48, 52, 55], D: [50, 54, 57], Bm: [47, 50, 54], Am: [45, 48, 52], B: [47, 51, 54], G: [43, 47, 50] };
+  var GA_PR = ['Em', 'Em', 'C', 'D', 'Em', 'C', 'D', 'Bm', 'Em', 'C', 'Am', 'B', 'C', 'D', 'Bm', 'B', 'Em', 'C', 'G', 'D', 'Em', 'C', 'B', 'Em'];
+  var GA_MEL = [
+    null, null, null, null,
+    [76, 2, 79, 1, 78, 1, 76, 2, 71, 2], [72, 2, 76, 2, 79, 3, 78, 1], [74, 1, 76, 1, 78, 2, 81, 2, 79, 1, 78, 1], [78, 4, 71, 2, 74, 2],
+    [76, 2, 79, 1, 81, 1, 83, 2, 81, 1, 79, 1], [79, 2, 76, 2, 72, 2, 79, 2], [81, 1, 79, 1, 76, 1, 72, 1, 76, 2, 81, 2], [78, 4, 75, 2, 71, 2],
+    [72, 2, 76, 2, 79, 2, 84, 2], [74, 2, 78, 2, 81, 2, 86, 2], [83, 2, 78, 2, 74, 2, 71, 2], [75, 2, 78, 2, 81, 2, 83, 2],
+    [83, 3, 81, 1, 79, 2, 83, 2], [84, 3, 83, 1, 79, 2, 76, 2], [79, 2, 83, 2, 86, 3, 84, 1], [83, 2, 81, 2, 78, 4],
+    [83, 3, 81, 1, 79, 2, 88, 2], [86, 2, 84, 2, 83, 2, 79, 2], [81, 1, 83, 1, 84, 2, 81, 2, 75, 2], [76, 6, 0, 2]
+  ];
+  var GALLOP = [1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1];
+  function gbarA(bar, t0, loop) {
+    lOut(0.9);
+    var e8 = bgm.e8, e16 = e8 / 2, cn = GA_PR[bar], ch = GA_CH[cn], r = ch[0] - 12, k;
+    var intro = bar < 4, verse = bar >= 4 && bar < 12, build = bar >= 12 && bar < 16, chorus = bar >= 16;
+    var bus = gtrBus(LO, 3400);
+    // ドラム
+    for (k = 0; k < 4; k++) hardKick(t0 + k * 2 * e8, 0.55, LO);
+    if (chorus) for (k = 0; k < 4; k++) kick(t0 + (k * 2 + 1.5) * e8, 0.3, LO);   // サビはツーバスふう
+    if (!intro || bar >= 2) { snare(t0 + 2 * e8, 0.16, LO); snare(t0 + 6 * e8, 0.16, LO); }
+    for (k = 0; k < 4; k++) nz(t0 + (k * 2 + 1) * e8, 0.07, 0.05, 'highpass', 7500, LO);
+    if (bar === 0 || bar === 4 || bar === 16 || bar === 20) nz(t0, 0.9, 0.09, 'highpass', 4500, LO);   // クラッシュ
+    if (bar === 15 || bar === 3) for (k = 8; k < 16; k++) snare(t0 + k * e16, 0.05 + (k - 8) * 0.018, LO);
+    // ギター：ギャロップの刻み（ブリッジミュート）と、小節のあたまのパワーコード
+    if (!build) {
+      for (k = 0; k < 16; k++) if (GALLOP[k] && k !== 0 && k !== 8) gtr(bus, t0 + k * e16, [r], e16 * 0.8, 0.22, true);
+      [0, 8].forEach(function (s) { gtr(bus, t0 + s * e16, [r, r + 7, r + 12], e16 * (chorus ? 3.5 : 1.6), 0.2, false); });
+    } else {
+      [0, 8].forEach(function (s) { gtr(bus, t0 + s * e16, [r, r + 7, r + 12], e16 * 7.4, 0.2, false); });   // 盛りあげはのばす
+    }
+    // ベース（8分でうねる）
+    for (k = 0; k < 8; k++) osc('sawtooth', t0 + k * e8, (k % 2 ? r + 12 : r), e8 * 0.8, 0.05, LO, { lp: 600, rel: 0.02 });
+    // 前奏：ブラスの合図（タン・タン・ターン）
+    if (intro) [[0, 1.5], [3, 1.5], [6, 2]].forEach(function (h) { ch.forEach(function (n) { saw3(t0 + h[0] * e8, n + 12, h[1] * e8 * 0.8, 0.011, LO, 2600, 0.01); }); });
+    // メロディ
+    var m = GA_MEL[bar]; if (!m) return;
+    if (verse) seq(m, t0, e8, function (tt, n, d) { osc('square', tt, n, d * e8 * 0.88, 0.04, LO, { lp: 3400, rel: 0.04, vib: d >= 3 }); if (loop % 2 === 1) osc('sine', tt, n + 12, d * e8 * 0.6, 0.02, LO, { rel: 0.06 }); });
+    if (build) seq(m, t0, e8, function (tt, n, d) { saw3(tt, n, d * e8 * 0.9, 0.018, LO, 3000); });
+    if (chorus) {
+      ch.forEach(function (n) { saw3(t0, n + 12, 8 * e8 * 0.97, 0.006, LO, 1600, 0.08); });   // うすいパッド
+      seq(m, t0, e8, function (tt, n, d) { saw3(tt, n, d * e8 * 0.9, 0.026, LO, 4400); osc('square', tt, n - 12, d * e8 * 0.85, 0.016, LO, { lp: 2200, rel: 0.03 }); });
+    }
+  }
+
+  // ---- リリロゼ戦国時代「書架に眠る軍記」：イ短調（都節ふう）・BPM184。本棚の奥で眠っていた古い軍記が目をさます、重めのラスボス曲（このゲームのためのオリジナル曲） ----
+  // 24小節：1〜4 琴と太鼓だけ／5〜12 ギターの重い刻み＋琴の16分／13〜16 太鼓のたたみかけ／17〜24 サビ（ギターのリードで歌う）
+  var GB_CH = { Am: [57, 60, 64], Bb: [58, 62, 65], Dm: [57, 62, 65], E: [56, 59, 64], F: [57, 60, 65], G: [55, 59, 62] };
+  var GB_RT = { Am: 45, Bb: 46, Dm: 38, E: 40, F: 41, G: 43 };
+  var GB_PR = ['Am', 'Am', 'Bb', 'E', 'Am', 'Bb', 'Am', 'Bb', 'Dm', 'Bb', 'E', 'E', 'F', 'G', 'Am', 'E', 'Am', 'F', 'G', 'Dm', 'Am', 'Bb', 'E', 'Am'];
+  var GB_MEL = [
+    [81, 1, 77, 1, 76, 2, 74, 1, 70, 1, 69, 2], [76, 1, 77, 1, 81, 2, 82, 2, 81, 2], [82, 1, 81, 1, 77, 1, 76, 1, 74, 2, 70, 2], [69, 2, 70, 2, 76, 4],
+    [69, 2, 74, 2, 76, 3, 77, 1], [76, 2, 74, 1, 70, 1, 69, 4], [69, 2, 74, 2, 76, 2, 81, 2], [82, 3, 81, 1, 77, 4],
+    [74, 2, 77, 2, 81, 3, 82, 1], [81, 2, 77, 1, 76, 1, 74, 4], [76, 2, 80, 2, 83, 2, 80, 2], [76, 6, 0, 2],
+    [77, 2, 81, 2, 84, 4], [79, 2, 83, 2, 86, 4], [88, 3, 86, 1, 84, 2, 81, 2], [80, 2, 83, 2, 86, 2, 88, 2],
+    [88, 3, 84, 1, 81, 2, 88, 2], [89, 3, 88, 1, 84, 2, 81, 2], [86, 2, 83, 2, 79, 2, 86, 2], [81, 2, 86, 2, 89, 3, 88, 1],
+    [88, 3, 86, 1, 82, 2, 81, 2], [82, 2, 86, 2, 89, 2, 86, 2], [88, 2, 86, 1, 83, 1, 80, 2, 83, 2], [81, 6, 0, 2]
+  ];
+  var GB_ARP = [0, 1, 2, 1, 0, 2, 1, 2, 0, 1, 2, 1, 2, 1, 0, 1];
+  function gbarB(bar, t0, loop) {
+    lOut(0.8);
+    var e8 = bgm.e8, e16 = e8 / 2, cn = GB_PR[bar], ch = GB_CH[cn], rt = GB_RT[cn], r = rt < 40 ? rt + 12 : rt, k;
+    var intro = bar < 4, verse = bar >= 4 && bar < 12, build = bar >= 12 && bar < 16, chorus = bar >= 16;
+    var bus = gtrBus(LO, 2600), lead = gtrBus(LO, 3800);
+    // 太鼓とドラム
+    if (intro) { taiko(t0, 0.5, LO); taiko(t0 + 3 * e8, 0.35, LO, true); taiko(t0 + 6 * e8, 0.45, LO); if (bar === 3) for (k = 0; k < 4; k++) taiko(t0 + (4 + k) * e8, 0.3 + k * 0.06, LO, true); }
+    if (verse || chorus) {
+      for (k = 0; k < 16; k++) if (k % 2 === 0 || chorus) (k % 4 === 0 ? hardKick : kick)(t0 + k * e16, k % 4 === 0 ? 0.55 : 0.28, LO);   // ツーバス（サビは16分）
+      snare(t0 + 4 * e16, 0.17, LO); snare(t0 + 12 * e16, 0.17, LO);
+      nz(t0 + 2 * e16, 0.05, 0.04, 'highpass', 8000, LO); nz(t0 + 10 * e16, 0.05, 0.04, 'highpass', 8000, LO);
+      if (bar === 4 || bar === 16 || bar === 20) nz(t0, 1.0, 0.09, 'highpass', 4500, LO);
+    }
+    if (build) {
+      var step = bar < 14 ? e8 : e16;
+      for (k = 0; k * step < 8 * e8 - 1e-6; k++) taiko(t0 + k * step, 0.25 + (bar - 12) * 0.05 + k * 0.004, LO, k % 2 === 1);
+      if (bar === 15) for (k = 8; k < 16; k++) snare(t0 + k * e16, 0.06 + (k - 8) * 0.02, LO);
+    }
+    // ギター：重い刻み（5〜12）、のばすパワーコード（盛りあげ）、サビは刻み＋リード
+    if (verse || chorus) {
+      for (k = 0; k < 16; k++) { var acc = k === 0 || k === 3 || k === 6 || k === 10; if (acc) gtr(bus, t0 + k * e16, [r - 12, r - 5, r], e16 * 2.6, 0.2, false); else if (k % 2 === 0 || k === 13) gtr(bus, t0 + k * e16, [r - 12], e16 * 0.75, 0.22, true); }
+      osc('triangle', t0, r - 24, 8 * e8 * 0.95, 0.08, LO, { at: 0.01, rel: 0.05 });   // 低い支え
+    }
+    if (build) [0, 8].forEach(function (s) { gtr(bus, t0 + s * e16, [r - 12, r - 5, r], e16 * 7.4, 0.2, false); });
+    // 琴：前奏はメロディ、5〜12は16分の分散和音で後ろを走る、サビは合いの手
+    if (intro) seq(GB_MEL[bar], t0, e8, function (tt, n, d) { koto(tt, n, 0.09, LO, d >= 4 ? 1.4 : 0.9); if (loop % 2 === 1) koto(tt, n - 12, 0.04, LO, 0.6); });
+    if (verse) for (k = 0; k < 16; k++) koto(t0 + k * e16, ch[GB_ARP[k]] + 12, k % 4 === 0 ? 0.04 : 0.026, LO, 0.35);
+    if (chorus && bar % 2 === 1) [0, 1, 2, 3].forEach(function (i) { koto(t0 + (4 + i) * e8, ch[i % 3] + 24, 0.035, LO, 0.5); });
+    // 主旋律：Aメロは三味線ふう（こもった矩形波）、盛りあげはスーパーソウ、サビはひずんだギターのリード（オクターブ下も）
+    var m = GB_MEL[bar];
+    if (verse) seq(m, t0, e8, function (tt, n, d) { osc('square', tt, n, d * e8 * 0.8, 0.042, LO, { lp: 2200, rel: 0.03, vib: d >= 3 }); koto(tt, n, 0.03, LO, 0.4); });
+    if (build) seq(m, t0, e8, function (tt, n, d) { saw3(tt, n, d * e8 * 0.9, 0.02, LO, 3200); });
+    if (chorus) {
+      ch.forEach(function (n) { saw3(t0, n, 8 * e8 * 0.97, 0.006, LO, 1500, 0.1); });
+      seq(m, t0, e8, function (tt, n, d) { gtr(lead, tt, [n - 12], d * e8 * 0.92, 0.2, false); osc('square', tt, n, d * e8 * 0.85, 0.02, LO, { lp: 3600, rel: 0.04, vib: d >= 3 }); });
+    }
+  }
+
+  // ---- どりちゅみ戦国時代「雲上の夢見城」：ニ長調（民謡の音階ふう）・BPM190。雲の上の夢のお城で、裏ボスが待っている。オルゴールとベルのきらきらから、和風のメロディとロックが駆けこんでくる（このゲームのためのオリジナル曲） ----
+  // 24小節：1〜4 オルゴールとベルだけ（雲とお月さま）／5〜12 ロックが入る（琴のメロディ）／13〜16 太鼓とスーパーソウで盛りあげ／17〜24 サビ（夜空の下の裏ボス戦。後半は前奏のメロディがはげしくなってもどる）
+  var GC_CH = { D: [62, 66, 69], Bm: [59, 62, 66], G: [59, 62, 67], A: [61, 64, 69], Em: [59, 64, 67] };
+  var GC_RT = { D: 38, Bm: 35, G: 43, A: 45, Em: 40 };
+  var GC_PR = ['D', 'D', 'Bm', 'A', 'D', 'Bm', 'G', 'A', 'D', 'Bm', 'Em', 'A', 'G', 'A', 'Bm', 'A', 'D', 'A', 'Bm', 'G', 'D', 'D', 'Bm', 'A'];
+  var GC_MEL = [
+    [86, 1, 83, 1, 81, 2, 79, 1, 76, 1, 74, 2], [76, 1, 79, 1, 81, 2, 83, 2, 81, 2], [83, 1, 86, 1, 88, 2, 86, 1, 83, 1, 81, 2], [79, 2, 81, 2, 76, 4],
+    [74, 2, 76, 2, 79, 2, 81, 2], [83, 3, 81, 1, 79, 4], [79, 2, 81, 2, 83, 2, 86, 2], [88, 3, 86, 1, 81, 4],
+    [74, 2, 79, 2, 81, 3, 83, 1], [86, 2, 83, 1, 81, 1, 79, 4], [76, 2, 79, 2, 81, 2, 79, 2], [76, 6, 0, 2],
+    [79, 2, 83, 2, 86, 4], [81, 2, 85, 2, 88, 4], [83, 2, 86, 2, 90, 4], [88, 2, 85, 2, 81, 2, 88, 2],
+    [86, 3, 88, 1, 90, 2, 86, 2], [88, 3, 86, 1, 81, 2, 85, 2], [86, 2, 83, 2, 90, 2, 88, 2], [86, 3, 83, 1, 79, 4],
+    null, null, null, null   // サビの後半（21〜24小節）は、前奏のあまいメロディがはげしい中にもどってくる
+  ];
+  for (var gci = 0; gci < 4; gci++) GC_MEL[20 + gci] = GC_MEL[gci];
+  function gbarC(bar, t0, loop) {
+    dOut(0.85);
+    var e8 = bgm.e8, e16 = e8 / 2, cn = GC_PR[bar], ch = GC_CH[cn], rt = GC_RT[cn], r = rt + 12, k;
+    var intro = bar < 4, verse = bar >= 4 && bar < 12, build = bar >= 12 && bar < 16, chorus = bar >= 16;
+    var bus = gtrBus(DO, 3000);
+    // 前奏：オルゴールとベルのきらきら、うすいパッド（雲の上）
+    if (intro) {
+      pad(t0, ch, 8 * e8 * 0.98, 0.014);
+      for (k = 0; k < 8; k++) mbox(t0 + k * e8, ch[[0, 1, 2, 1][k % 4]] + 24, k % 4 === 0 ? 0.03 : 0.02);
+      seq(GC_MEL[bar], t0, e8, function (tt, n, d) { bell(tt, n, 0.06); mbox(tt, n - 12, 0.035); });
+      if (bar === 3) for (k = 0; k < 4; k++) taiko(t0 + (4 + k) * e8, 0.25 + k * 0.08, DO, true);
+      return;
+    }
+    // ドラムと太鼓
+    for (k = 0; k < 4; k++) hardKick(t0 + k * 2 * e8, verse ? 0.5 : 0.58, DO);
+    if (chorus) for (k = 0; k < 4; k++) kick(t0 + (k * 2 + 1.5) * e8, 0.26, DO);
+    if (!build || bar >= 14) { snare(t0 + 2 * e8, 0.15, DO); snare(t0 + 6 * e8, 0.15, DO); }
+    for (k = 0; k < 4; k++) nz(t0 + (k * 2 + 1) * e8, 0.06, 0.05, 'highpass', 8000, DO);
+    if (bar === 4 || bar === 16 || bar === 20) nz(t0, 1.0, 0.09, 'highpass', 4800, DO);
+    if (bar % 2 === 1 || build) taiko(t0 + 7 * e8, 0.3, DO, true);
+    if (build) { for (k = 0; k < 4; k++) taiko(t0 + k * 2 * e8, 0.35, DO); if (bar === 15) for (k = 8; k < 16; k++) snare(t0 + k * e16, 0.05 + (k - 8) * 0.018, DO); }
+    // ギター：8分の刻み（あかるめ）と2拍ごとのパワーコード
+    if (verse || chorus) {
+      for (k = 0; k < 8; k++) if (k % 4) gtr(bus, t0 + k * e8, [r - 12], e8 * 0.6, 0.18, true);
+      [0, 4].forEach(function (s) { gtr(bus, t0 + s * e8, [r - 12, r - 5, r], e8 * (chorus ? 3.6 : 1.2), 0.17, false); });
+      osc('sawtooth', t0, rt, 8 * e8 * 0.9, 0.04, DO, { lp: 500, rel: 0.05 });
+    }
+    if (build) ch.forEach(function (n) { saw3(t0, n, 8 * e8 * 0.98, 0.012 + (bar - 12) * 0.002, DO, 1600 + (bar - 12) * 600, 0.15); });
+    // きらきら：5〜12は琴の16分、サビはベルの合いの手
+    if (verse) for (k = 0; k < 16; k += 2) koto(t0 + k * e16, ch[[0, 1, 2, 1, 2, 0, 1, 2][k / 2]] + 12, 0.032, DO, 0.4);
+    if (chorus) for (k = 1; k < 8; k += 2) bell(t0 + k * e8, ch[(k >> 1) % 3] + 24, 0.025);
+    // メロディ
+    var m = GC_MEL[bar];
+    if (verse) seq(m, t0, e8, function (tt, n, d) { koto(tt, n, 0.085, DO, d >= 3 ? 1.2 : 0.7); osc('sine', tt, n, d * e8 * 0.85, 0.035, DO, { at: 0.02, rel: 0.08, vib: d >= 3 }); });
+    if (build) seq(m, t0, e8, function (tt, n, d) { saw3(tt, n, d * e8 * 0.9, 0.02, DO, 3000); bell(tt, n + 12, 0.02); });
+    if (chorus) {
+      ch.forEach(function (n) { saw3(t0, n, 8 * e8 * 0.97, 0.007, DO, 1800, 0.1); });
+      seq(m, t0, e8, function (tt, n, d) { saw3(tt, n, d * e8 * 0.9, 0.027, DO, 4500); osc('sine', tt, n + 12, d * e8 * 0.7, 0.025, DO, { rel: 0.06 }); koto(tt, n - 12, 0.03, DO, 0.5); });
+    }
+  }
 
   // ---- タイトル画面の曲（お店ごとに1曲。ゲーム中より小さめの音で、長く流れても疲れないループ） ----
   // リリロゼ「開店前の書架」：ヘ長調・BPM96・スイング。エレピふうのピアノとウッドベース、ブラシ。16小節
@@ -513,17 +714,23 @@
   }
   var TITLE_LILLY = { name: '開店前の書架', base: 96, max: 96, play: tbar1, title: true };
   var TITLE_DREAMY = { name: 'ゆめのいりぐち', base: 80, max: 80, play: tbar2, title: true };
+  DREAMY_TRACKS.push({ name: '雲上の夢見城', base: 190, max: 214, play: gbarC, bars: 24, note: '戦国時代だけ' });   // 5曲目：戦国時代だけ（2026-12-26）
   DREAMY_TRACKS.push(TITLE_DREAMY);
 
   // ---- 曲えらび（モードごとに使う曲の中から毎回ランダム） ----
   // base は曲本来のテンポ。モードやラスト20秒の「いそぎ」は、1曲目のテンポにあわせた倍率でみんなに効く
   var TRACKS = TD.T && TD.T.ui === 'dreamy' ? DREAMY_TRACKS : [
-    { name: 'リリロゼ・オーダー', base: 136, max: 170, play: bar1 },
-    { name: 'きらきら☆カウンター', base: 172, max: 200, play: bar2 },
-    { name: 'ローズ・オーバードライブ', base: 192, max: 216, play: bar3 },
-    { name: '書架のトッカータ', base: 200, max: 224, play: bar4, bars: 24 },   // 華金だけ
-    TITLE_LILLY   // 5曲目：タイトル画面
+    { name: 'リリロゼ・オーダー', base: 136, max: 170, play: bar1, note: '平日' },
+    { name: 'きらきら☆カウンター', base: 172, max: 200, play: bar2, note: '平日・華金' },
+    { name: 'ローズ・オーバードライブ', base: 192, max: 216, play: bar3, note: '平日・華金・戦国時代' },
+    { name: '書架のトッカータ', base: 200, max: 224, play: bar4, bars: 24, note: 'サウンドテストだけ' },   // 2026-12-26 からゲームでは流さない
+    { name: '禁書庫の門番', base: 200, max: 224, play: gbarA, bars: 24, note: '華金・戦国時代' },   // 2026-12-26 書架のトッカータのかわり
+    { name: '書架に眠る軍記', base: 184, max: 208, play: gbarB, bars: 24, note: '戦国時代だけ' },
+    TITLE_LILLY   // いちばん最後：タイトル画面
   ];
+  // モードごとの曲（この中から毎回ランダム）。番号は上の並び
+  var POOLS = TD.T && TD.T.ui === 'dreamy' ? { easy: [0, 1, 2], busy: [1, 2, 3], sengoku: [3, 4, 2] } : { easy: [0, 1, 2], busy: [1, 2, 4], sengoku: [4, 5, 2] };
+  A.pools = POOLS;
   var BASE_BPM = 136;
   var bgm = { on: false, timer: null, next: 0, step: 0, loop: 0, track: 0, factor: 1, e8: 60 / BASE_BPM / 2 };
   function setE8() { var tr = TRACKS[bgm.track]; bgm.e8 = 60 / Math.min(tr.max, tr.base * bgm.factor) / 2; }
@@ -544,7 +751,8 @@
     var c = A.ctx(); if (!c) return;
     if (bgm.on && !fromTop) return;
     if (bgm.on) { clearInterval(bgm.timer); }
-    pool = pool || [0, 1, 2];
+    if (typeof pool === 'string') pool = POOLS[pool];
+    pool = pool || POOLS.easy;
     if (fromTop || bgm.track == null) bgm.track = pool[Math.floor(Math.random() * pool.length)];
     setE8();
     bgm.on = true; bgm.next = c.currentTime + 0.12; bgm.step = 0; bgm.loop = 0;

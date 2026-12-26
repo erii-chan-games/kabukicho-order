@@ -1,9 +1,8 @@
-// sound.js : タイトルの「サウンドテスト」。5曲（ゲーム中の4曲とタイトル画面の曲）をそれぞれのもとのテンポで聞ける
+// sound.js : タイトルの「サウンドテスト」。ゲーム中の曲（サウンドテストだけの曲もふくむ）とタイトル画面の曲を、それぞれのもとのテンポで聞ける
 (function () {
   'use strict';
   var TD = window.TD, A = TD.A;
   var $ = function (id) { return document.getElementById(id); };
-  var NOTE = ['平日', '平日・華金', '平日・華金', '華金だけ', 'タイトル画面'];
   var cur = -1;
   function mark() {
     var bs = $('sound-list').children;
@@ -26,7 +25,7 @@
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'diff';
       var name = document.createElement('span'); name.textContent = (i + 1) + '. ' + tr.name;
-      var bpm = document.createElement('span'); bpm.className = 'bpm'; bpm.textContent = 'BPM ' + tr.base + '（' + NOTE[i] + '）';
+      var bpm = document.createElement('span'); bpm.className = 'bpm'; bpm.textContent = 'BPM ' + tr.base + '（' + (tr.title ? 'タイトル画面' : tr.note) + '）';
       b.appendChild(name); b.appendChild(bpm);
       b.addEventListener('click', function () { playTrack(i); });
       box.appendChild(b);

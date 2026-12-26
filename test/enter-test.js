@@ -91,6 +91,12 @@ A.bgmStart(true, [0, 1, 2]); ok(A.bgmOn() && !A.titleOn(), 'starting a game repl
 A.bgmStop(); A.testing = true; A.titleStart(); ok(!A.bgmOn(), 'not during the sound test'); A.testing = false;
 A = audio('?dreamy'); A.unlock(); A.titleStart(); ok(A.titleOn() && A._tracks[A._bgm.track].name === 'ゆめのいりぐち', 'どりちゅみ: ' + A._tracks[A._bgm.track].name);
 A = audio('', true); A.unlock(); A.titleStart(); ok(!A.bgmOn(), 'muted: no title music');
-ok(A._tracks.length === 5 && A._tracks[4].title, 'sound test lists 5 songs (4 in-game + title)');
+{ const T = A._tracks, P = A.pools, nm = (l) => l.map((i) => T[i].name).join('・');
+  ok(T.length === 7 && T[6].title && T[3].name === '書架のトッカータ' && T[3].note === 'サウンドテストだけ', 'リリロゼ: sound test lists 7 songs (toccata only there, title last)');
+  ok(!P.easy.concat(P.busy, P.sengoku).includes(3) && P.busy.includes(4) && P.sengoku.length === 3 && P.sengoku.includes(5), 'リリロゼ pools: 華金 ' + nm(P.busy) + ' / 戦国時代 ' + nm(P.sengoku));
+  A.bgmStart(true, 'sengoku'); ok(P.sengoku.includes(A._bgm.track), 'a mode name picks from its pool'); A.bgmStop(); }
+{ const D = audio('?dreamy'), T = D._tracks, P = D.pools, nm = (l) => l.map((i) => T[i].name).join('・');
+  ok(T.length === 6 && T[5].title && T[4].name === '雲上の夢見城', 'どりちゅみ: 6 songs (戦国時代 song + title last)');
+  ok(P.sengoku.length === 3 && P.sengoku.includes(4) && P.busy.join() === '1,2,3', 'どりちゅみ pools: 華金 ' + nm(P.busy) + ' / 戦国時代 ' + nm(P.sengoku)); }
 console.log(fails ? 'FAILED ' + fails : 'ALL OK');
 process.exit(fails ? 1 : 0);

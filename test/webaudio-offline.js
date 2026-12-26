@@ -1,5 +1,5 @@
 // webaudio-offline.js : audio.js の曲を音のファイルに書き出すための、小さな WebAudio のまねっこ（テスト用・ゲームには入らない）
-// 使っている機能だけ：Gain / Oscillator / BufferSource / BiquadFilter / AudioParam の予約（set・linear・exponential・target）
+// 使っている機能だけ：Gain / Oscillator / BufferSource / BiquadFilter / WaveShaper / AudioParam の予約（set・linear・exponential・target）
 'use strict';
 const BS = 128;
 
@@ -138,6 +138,21 @@ class Biquad extends Node {
     return (this.cached = b);
   }
 }
+// ひずみ（WaveShaper）：curve で1サンプルずつ形を変える。入力がないときも0を出して消えない（曲のあいだずっと使う部品なので）
+class Shaper extends Node {
+  constructor(ctx) { super(ctx); this.curve = null; this.oversample = 'none'; }
+  _out(t0, ctx) {
+    if (this.stamp === t0) return this.cached;
+    this.stamp = t0;
+    this._sumInputs(t0, ctx);
+    const b = this.buf, c = this.curve;
+    if (c && c.length > 1) {
+      const m = c.length - 1;
+      for (let i = 0; i < BS; i++) { const x = Math.max(-1, Math.min(1, b[i])), f = (x + 1) / 2 * m, k = Math.floor(f), r = f - k; b[i] = k >= m ? c[m] : c[k] * (1 - r) + c[k + 1] * r; }
+    }
+    return (this.cached = b);
+  }
+}
 class Panner extends Gain { constructor(ctx) { super(ctx); this.pan = new Param(0); } }
 class Dest extends Node { _out(t0, ctx) { this._sumInputs(t0, ctx); return this.buf; } }
 
@@ -148,6 +163,7 @@ class OfflineCtx {
   createBufferSource() { return new Src(this); }
   createBiquadFilter() { return new Biquad(this); }
   createStereoPanner() { return new Panner(this); }
+  createWaveShaper() { return new Shaper(this); }
   createBuffer(ch, len, sr) { const data = new Float32Array(len); return { sampleRate: sr, length: len, data, getChannelData: () => data }; }
   resume() {} suspend() {}
   render(seconds) {
