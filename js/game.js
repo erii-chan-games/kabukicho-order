@@ -1279,7 +1279,11 @@
   };
 
   function endGame() {
-    st.closing = true; endHold(); st.closing = false;   // 閉店で手をはなした作業：大成功・成功はそのまま点に、失敗はなかったことに（点も回数もてきぱきもベルも変えない）
+    st.closing = true; endHold();
+    // 閉店のしゅんかんの作業（cook.js の close）：提供の演出の途中だったものは決まっていた結果で、開いていた注文はその時点で提供したとして判定
+    st.tasks.slice().forEach(function (T) { if (!T.done && T.def.close && !T.def.jam) T.def.close(T, api, group(T), false); });
+    var Tc = selTask(); if (Tc && !Tc.done && Tc.def.close && !Tc.def.jam) Tc.def.close(Tc, api, group(Tc), true);
+    st.closing = false;   // 閉店で手をはなした作業：大成功・成功はそのまま点に、失敗はなかったことに（点も回数もてきぱきもベルも変えない）
     st.mode = 'end'; st.endT = 0; st.shown = false;
     A.sfx('end');
     if (st.M.online && G.net && G.net.ended) G.net.ended();

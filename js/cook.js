@@ -2593,4 +2593,45 @@
     text(x, ph.grade === 'great' ? TD.T.hero.sign : (ph.grade === 'good' ? 'ぱちっ…？' : 'あれ？'), 0, h / 2 - 14, 13, '#e0507e', 'center', 'middle');
     x.restore();
   };
+
+  // ================= 閉店のしゅんかんの判定 =================
+  // close(T, api, grp, inHand)：閉店したとき、その時点で提供したらどうなるかで判定する（game.js の endGame から）。
+  // 大成功・成功だけが点になり、失敗は game.js 側でなかったことにする。inHand は開いていた注文（とそのまとめ）のときだけ true。
+  // 提供の演出の途中（ビールの泡、カード・ハイローのめくり、クレーンのつかみ）は、開いていてもいなくても、決まっていた結果で出す
+  D.beer.close = function (T, api, grp, inHand) {
+    var s = T.s;
+    if (s.serve) { var list = s.serve.list; s.serve = null; list.forEach(function (it) { if (!it.m.done) api.finish(it.m, it.g[0], it.g[1]); }); return; }
+    if (!inHand) return;
+    (grp || [T]).forEach(function (m) { if (!m.done && !(m.s && m.s.serve) && m.s.fill >= C.beer.minPour) { var g = beerGrade(m.s.fill); api.finish(m, g[0], g[1]); } });
+  };
+  [D.lemon, D.midori, D.oolong].forEach(function (d) {
+    d.close = function (T, api, grp, inHand) { if (inHand && T.s.a + T.s.b >= C.sour.serve) this.judge(T, api); };
+  });
+  [D.greentea, D.cola, D.oolongtea].forEach(function (d) {
+    d.close = function (T, api, grp, inHand) {
+      var s = T.s; if (!inHand) return;
+      if (s.v >= C.soft.full) api.finish(T, 'good', 'いれすぎ！');
+      else if (s.v >= C.soft.serve) api.finish(T, 'great', 'ちょうどいい！');
+    };
+  });
+  D.otoshi.close = function (T, api, grp, inHand) {
+    if (!inHand) return;
+    (grp || [T]).forEach(function (m) {
+      var n = m.s.n, c = C.otoshi;
+      if (m.done || !n) return;
+      if (n === c.great) api.finish(m, 'great', 'ちょうどいい量！');
+      else if (n >= c.good[0] && n <= c.good[1]) api.finish(m, 'good', n < c.great ? 'ちょっと少なめ' : 'ちょっと多め');
+    });
+  };
+  D.cardgame.close = function (T, api) { var s = T.s; if (s.play >= 0) { s.t = 1; this.update(T, 0, api); } };
+  D.hilo.close = function (T, api) { var s = T.s; if (s.pick && !s.done) { s.t = 1; this.update(T, 0, api); } };
+  D.crane.close = function (T, api, grp, inHand) {
+    var s = T.s;
+    if (s.ph === 'move' && inHand) this.drop(T, api);
+    if ((s.ph === 'drop' || s.ph === 'close' || s.ph === 'lift') && s.res === 'got' && !T.done) {
+      var P = PRIZES[s.got], nm = s.got === 'ashige' && !(TD.T && TD.T.pets === 'usagi') ? 'しらたま' : P.name;
+      if (s.got === 'ashige') T.plus = { v: 60, label: nm };
+      api.finish(T, s.got === 'usagi' ? 'great' : 'good', nm + 'をゲット！');
+    }
+  };
 })();

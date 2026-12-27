@@ -46,6 +46,12 @@ function mk(menu) {
   const def = K.defs[menu], T = { id: ++uidN, menu, def, seat: 0, cust: c, life: 60, max: 60, born: 0 };
   def.init(T); c.task = T; st.tasks.push(T); st.cust.push(c); return T;
 }
+function mkKeep(menu, seat) {
+  const c = { id: ++uidN, look: TD.S.randomLook(), seat, x: 0, state: 'sit', t: 0, mood: 'idle', want: 99, done: 0, strikes: 0, orderT: 999, orders: 1 };
+  c.spr = TD.S.personSprites(c.look);
+  const def = K.defs[menu], T = { id: ++uidN, menu, def, seat, cust: c, life: 60, max: 60, born: 0 };
+  def.init(T); c.task = T; st.tasks.push(T); st.cust.push(c); return T;
+}
 function slotX(T) { const i = st.tasks.indexOf(T); return 5 + i * 52 + 20; }
 // えさ（長おし）の途中で閉店
 function closeWhileFeeding(mode, sec) {
@@ -65,11 +71,55 @@ for (const mode of ['easy', 'busy', 'vsEasy', 'sengoku']) {
   const g = closeWhileFeeding(mode, 2.0);   // ちょうどいい（大成功）
   ok(g.mode === 'end' && g.score > 1000 && g.d.great === 1, mode + ': closing mid-pour in the green → 大成功 counts (' + g.score + ')');
 }
-// 長おしでない注文（お通しを盛りかけ）は今までどおり消えるだけ
+function openTask(menu) {
+  G.start('easy'); run(4); st.spawnT = 999; st.cust.forEach((c) => { c.orderT = 999; });
+  const T = mk(menu); G.input('down', slotX(T), CY); run(0.2); G.input('up', slotX(T), CY); st.score = 500;
+  return T;
+}
+function closeNow() { const s0 = JSON.parse(JSON.stringify(st.stats)), sc0 = st.score; st.left = 0.001; run(0.05); const d = {}; ['great', 'good', 'fail', 'miss'].forEach((g) => { d[g] = (st.stats[g] || 0) - (s0[g] || 0); }); return { gain: st.score - sc0, d }; }
+// お通し：5こ盛って「提供する」の前に閉店 → 大成功。2こ（少なすぎ）なら何もなし
+let T = openTask('otoshi'); T.s.n = 5; let r = closeNow();
+ok(T.done && r.d.great === 1 && r.gain > 0, 'お通し with 5 plated, not yet served → 大成功 counts ' + JSON.stringify(r));
+T = openTask('otoshi'); T.s.n = 4; r = closeNow(); ok(r.d.good === 1 && r.gain > 0, 'お通し with 4 plated → 成功 counts');
+T = openTask('otoshi'); T.s.n = 2; r = closeNow(); ok(r.gain === 0 && r.d.fail === 0 && r.d.good === 0, 'お通し with 2 plated → nothing counted');
+// お通しのまとめ盛り（3まい）：5・5・2 → 2まいが大成功、1まいは数えない
 G.start('easy'); run(4); st.spawnT = 999;
-const T = mk('otoshi'); G.input('down', slotX(T), CY); run(0.2); G.input('up', slotX(T), CY); T.s.n = 2; st.score = 500;
-const s1 = JSON.parse(JSON.stringify(st.stats)); st.left = 0.001; run(0.05);
-ok(st.score === 500 && JSON.stringify(st.stats) === JSON.stringify(s1), 'half-scooped お通し at closing: nothing counted, as before');
+{ st.tasks = st.tasks.filter((t) => t.staff); const ts = [mk('otoshi')]; ts.push(mkKeep('otoshi', 1)); ts.push(mkKeep('otoshi', 2));
+  G.input('down', slotX(ts[0]), CY); run(0.2); G.input('up', slotX(ts[0]), CY);
+  ts[0].s.n = 5; ts[1].s.n = 5; ts[2].s.n = 2; st.score = 500; r = closeNow();
+  ok(r.d.great === 2 && r.d.fail === 0, 'batched お通し 5/5/2 → two 大成功, the short one not counted ' + JSON.stringify(r)); }
+// ビール：はなして泡があがっている途中に閉店 → 決まっていた判定で出る
+T = openTask('beer'); T.s.fill = 0.76; T.s.hold = true; K.defs.beer.up(T, { pour() {}, sfx() {} }, [T]); run(0.1); r = closeNow();
+ok(T.done && r.d.great === 1, 'beer released just before closing, foam still rising → 大成功 counts ' + JSON.stringify(r));
+T = openTask('beer'); T.s.fill = 0.4; T.s.hold = true; K.defs.beer.up(T, { pour() {}, sfx() {} }, [T]); run(0.1); r = closeNow();
+ok(r.gain === 0 && r.d.fail === 0, 'beer released too short just before closing → nothing counted');
+T = openTask('beer'); T.s.fill = 0.65; r = closeNow(); ok(r.d.good === 1, 'beer at 65% not held (pour stopped) → 成功 counts');
+// サワー：9わり以上でちょうどいいわりあい、押したまま閉店 → 大成功
+T = openTask('lemon'); T.s.a = 0.24; T.s.b = 0.7; T.s.hold = 'b'; r = closeNow();
+ok(r.d.great + r.d.good === 1 && r.gain > 0, 'sour held at 94% with the right ratio → counts ' + JSON.stringify(r));
+T = openTask('lemon'); T.s.a = 0.6; T.s.b = 0.35; T.s.hold = 'b'; r = closeNow();
+ok(r.gain === 0 && r.d.fail === 0, 'sour with a wrong ratio → nothing counted');
+// ソフトドリンク：9わり以上ではなす前に閉店 → 大成功、半分なら何もなし
+T = openTask('greentea'); T.s.v = 0.93; r = closeNow(); ok(r.d.great === 1, 'soft drink at 93% → 大成功 counts');
+T = openTask('greentea'); T.s.v = 0.5; r = closeNow(); ok(r.gain === 0 && r.d.fail === 0, 'soft drink at 50% → nothing counted');
+// カードあわせ：出したカードがめくれる途中に閉店
+T = openTask('cardgame'); { const k = T.s.hand.findIndex((h) => h.c === T.s.top.c || h.n === T.s.top.n); T.s.play = k; T.s.t = 0; } r = closeNow();
+ok(r.d.great === 1, 'card already played (right card) → 大成功 counts');
+T = openTask('cardgame'); { const k = T.s.hand.findIndex((h) => !(h.c === T.s.top.c || h.n === T.s.top.n)); T.s.play = k; T.s.t = 0; } r = closeNow();
+ok(r.gain === 0 && r.d.fail === 0, 'card already played (wrong card) → nothing counted');
+T = openTask('cardgame'); r = closeNow(); ok(r.gain === 0, 'card game not played yet → nothing');
+// ハイロー：えらんだあと、めくれる前に閉店
+T = openTask('hilo'); T.s.hid = 3; T.s.open = 8; T.s.pick = 'lo'; T.s.t = 0; r = closeNow(); ok(r.d.great === 1, 'hi-lo picked right → 大成功 counts');
+T = openTask('hilo'); T.s.hid = 3; T.s.open = 8; T.s.pick = 'hi'; T.s.t = 0; r = closeNow(); ok(r.gain === 0 && r.d.miss === 0, 'hi-lo picked wrong → nothing counted');
+// クレーン：つかんで持ち上げている途中に閉店
+T = openTask('crane'); T.s.ph = 'lift'; T.s.res = 'got'; T.s.got = 'usagi'; T.s.t = 0; r = closeNow(); ok(r.d.great === 1, 'crane lifting the rabbit → 大成功 counts');
+T = openTask('crane'); T.s.ph = 'lift'; T.s.res = 'slip'; T.s.got = 'usagi'; T.s.t = 0; r = closeNow(); ok(r.gain === 0 && r.d.fail === 0, 'crane slipping → nothing counted');
+// 開いていない注文は今までどおり：5こ盛ったお通しでも、ほかのカードを開いていたら数えない
+G.start('easy'); run(4); st.spawnT = 999;
+{ const a = mk('otoshi'); const b = mkKeep('greentea', 1); a.s.n = 5; G.input('down', slotX(b), CY); run(0.2); G.input('up', slotX(b), CY); st.score = 500; r = closeNow();
+  ok(r.gain === 0, 'a plated お通し that is not the open card → not counted'); }
+// 妨害（皿洗い）は今までどおり消えるだけ
+T = openTask('dish'); r = closeNow(); ok(r.gain === 0, 'dish task at closing → nothing, as before');
 // ふだんの失敗は今までどおり
 G.start('easy'); run(4); st.spawnT = 999;
 const T2 = mk('shar'); G.input('down', slotX(T2), CY); run(0.2); G.input('up', slotX(T2), CY); const f0 = st.stats.fail || 0;
