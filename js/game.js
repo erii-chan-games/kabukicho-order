@@ -640,6 +640,7 @@
   G._dogBark = dogBark;   // テスト用
   function finish(T, grade, note) {
     if (T.done) return;
+    if (st.closing && grade !== 'great' && grade !== 'good') { T.done = true; A.pour(false); return; }   // 閉店のしゅんかんの失敗は数えない
     if (st.M && st.M.practice) { practiceFinish(T, grade, note); return; }
     if (T.gift) { giftOpen(T, note); return; }
     T.done = true;
@@ -1278,7 +1279,7 @@
   };
 
   function endGame() {
-    endHold();
+    st.closing = true; endHold(); st.closing = false;   // 閉店で手をはなした作業：大成功・成功はそのまま点に、失敗はなかったことに（点も回数もてきぱきもベルも変えない）
     st.mode = 'end'; st.endT = 0; st.shown = false;
     A.sfx('end');
     if (st.M.online && G.net && G.net.ended) G.net.ended();
