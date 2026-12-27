@@ -307,6 +307,7 @@
     V.counter = buildCounter();
     V.stoolLegs = stoolLegs; V.stoolSeat = stoolSeat; V.stoolBack = stoolBack;
     V.drawDoor = drawDoor; V.drawChandelier = drawMoonLight; V.drawTV = drawCloudMobile; V.partyX = V.partyXDreamy;
+    V.CAL = { x: 188, y: 37, band: '#5aa2d2', page: '#ffffff', ink: '#2a3a5a', ring: '#8aa8c8' };   // 壁のカレンダー（額の下）
     S.chekiBg = chekiBg;
     // 内勤さん（黒服）はそのまま入れて、架空のキャストさん5人と出入りする
     var naikin = S.CASTS.filter(function (c) { return c.style === 'suit'; });

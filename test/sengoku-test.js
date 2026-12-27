@@ -112,8 +112,8 @@ ok(/位/.test(els['r-comment'].textContent) && /いちご城/.test(els['r-best']
   // 中身の割合・麻雀なし
   const cnt = (noMj) => { const c = {}; for (let i = 0; i < 20000; i++) { const lsv = win.localStorage.getItem('eto_nomahjong'); win.localStorage.setItem('eto_nomahjong', noMj ? '1' : '0'); const k = K.giftRoll(); c[k] = (c[k] || 0) + 1; } return c; };
   const c1 = cnt(false), c2 = cnt(true);
-  ok(Math.abs(c1.bell / 20000 - 0.85) < 0.02 && Math.abs(c1.bell3 / 20000 - 0.13) < 0.015 && c1.mahjong > 100 && c1.demae > 100, 'contents ~85/13/1/1: ' + JSON.stringify(c1));
-  ok(!c2.mahjong && Math.abs(c2.bell / 20000 - 0.86) < 0.02, '麻雀なし: no 麻雀牌 (goes to bell): ' + JSON.stringify(c2));
+  ok(Math.abs(c1.bell / 20000 - 0.81) < 0.02 && Math.abs(c1.bell3 / 20000 - 0.13) < 0.015 && c1.mahjong > 100 && c1.demae > 100 && Math.abs(c1.lo / 20000 - 0.03) < 0.008 && Math.abs(c1.hi / 20000 - 0.01) < 0.005, 'contents ~81/13/1/1 + 点だけ3/1: ' + JSON.stringify(c1));
+  ok(!c2.mahjong && Math.abs(c2.bell / 20000 - 0.82) < 0.02, '麻雀なし: no 麻雀牌 (goes to bell): ' + JSON.stringify(c2));
   // 1位のときは来ない・最低30秒あく
   let n1 = 0; for (let i = 0; i < 50; i++) { G.toTitle(); G.start('sengoku'); run(4); st.cpus.forEach((c) => { c.cfg.arrive = [99, 99]; }); for (let f = 0; f < 60 * 170; f++) { st.score = 99999; G.step(1 / 60); } n1 += st.giftN || 0; }
   ok(n1 === 0, '1st place: no gift (' + n1 + ')');

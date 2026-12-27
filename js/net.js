@@ -24,6 +24,35 @@ let fb = null, me = null, room = null, offs = [], offset = 0;
 let joining = false, joinGen = 0;   // 「入る」の二度押しで監視が2つ付かないように
 const seenEv = new Set();   // 同じ合図を2回読まない
 let mjLove = false;   // 麻雀大好きモード（ホストが決める）
+const HC_H = '1bdb17d0617d7aedc710b772a423406e20b21d5375a1948f36126597cd587c31';
+let hcOn = false, hcVal = 0;
+async function hcCheck() {
+  try {
+    const ks = String((window.location && window.location.search) || '').replace(/^\?/, '').split('&').map((q) => q.split('=')[0]).filter(Boolean);
+    for (const k of ks) {
+      const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('tk-hc:' + k));
+      if (Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('') === HC_H) { hcOn = true; hcUi(); refreshLobby(); return; }
+    }
+  } catch (e) {}
+}
+function hcUi() {
+  if ($('net-hc') || !document.createElement) return;
+  const row = document.createElement('div'); row.id = 'net-hc'; row.className = 'diffs'; row.style.display = 'none';
+  const mk = (id, t) => { const b = document.createElement('button'); b.id = id; b.type = 'button'; b.className = 'diff vs'; b.textContent = t; return b; };
+  const m = mk('net-hc-m', '−'), v = document.createElement('span'), pl = mk('net-hc-p', '＋');
+  v.id = 'net-hc-v'; v.className = 'net-status'; v.style.minWidth = '4em'; v.style.alignSelf = 'center';
+  row.appendChild(m); row.appendChild(v); row.appendChild(pl);
+  const st = $('net-start'); if (st && st.parentNode && st.parentNode.insertBefore) st.parentNode.insertBefore(row, st); else return;
+  const set = (d) => { hcVal = Math.max(0, Math.min(11, hcVal + d)); hcShow(); if (fb && room && me) fb.D.update(R(`players/${me}`), { hc: hcVal }).catch(() => {}); };
+  m.addEventListener('click', () => set(-1)); pl.addEventListener('click', () => set(1));
+}
+function hcShow() {
+  const row = $('net-hc'); if (!row) return;
+  row.style.display = hcOn && room ? '' : 'none';
+  const v = $('net-hc-v'); if (v) v.textContent = (hcVal + 1) + '月';
+}
+// はじめるときの値：部屋のだれかが決めた値（いちばん大きい値）
+function hcPick(ids) { let h = 0; ids.forEach((k) => { const v = Math.floor(+(players[k] && players[k].hc) || 0); if (v > h) h = v; }); return Math.min(11, h); }
 let players = {}, host = false, peer = null, mode = 'onBusy', match = null, timer = null, peerSeen = false;
 const G = () => window.TD && window.TD.G;
 // プレイヤー名：6文字まで。初期値は犬種、自分で書きかえた名前だけをこの端末に保存して次からの初期値に。入室したら変えられない
@@ -147,7 +176,7 @@ function refreshLobbyMulti() {
   else $('net-mode').textContent = (waitN ? '結果画面を見ている人を待っています（' + waitN + '人）' : '部屋を作った人が「はじめる」を押すのを待っています') + (players[order[0]] && players[order[0]].mj ? '（麻雀大好きモード）' : '');
 }
 function refreshLobby() {
-  if (MULTI) return refreshLobbyMulti();
+  if (MULTI) { refreshLobbyMulti(); hcShow(); return; }
   const ids = Object.keys(players);
   const others = ids.filter((k) => k !== me);
   // ホスト＝いちばん先に入った人（同時なら番号の小さいほう）
@@ -197,6 +226,7 @@ function onEvent(snap) {
     const g = G(); if (!g) return;
     try { window.TD.A.unlock(); } catch (e) {}
     g.mjLove = !!ev.mj;
+    g.netHc = Math.max(0, Math.min(11, Math.floor(+ev.hc || 0)));
     g.start(ev.mode);
     startSync();
     return;
@@ -213,7 +243,7 @@ async function leave(inJoin) {
   seenEv.clear();
   offs.forEach((f) => { try { f(); } catch (e) {} }); offs = [];
   if (fb && room && me) { try { await fb.D.remove(R(`players/${me}`)); } catch (e) {} }
-  room = null; match = null; peer = null; players = {}; host = false; peerSeen = false; parts = null; gone = new Set(); freshJoin = false; oldMsg = '';
+  room = null; match = null; peer = null; players = {}; host = false; peerSeen = false; parts = null; gone = new Set(); freshJoin = false; oldMsg = '';  hcShow();
   { const g = G(); if (g) { g.netMulti = null; g.netMyName = null; } }
   $('net-name').disabled = false;
   mjLove = false; $('net-mj').style.display = 'none';
@@ -263,6 +293,7 @@ async function join() {
     $('net-name').disabled = true;
     await D.set(myRef, { on: true, at: D.serverTimestamp(), v: 2, nm: myName });   // nm：プレイヤー名   // v：再戦で「もういちど」を待つ版（前の版のページの人は待たない）
     if (gen !== joinGen) { D.remove(myRef).catch(() => {}); return; }   // 入ったとたんに「もどる」：すぐ抜ける
+    if (hcOn && hcVal) D.update(myRef, { hc: hcVal }).catch(() => {});
     status('入りました。相手を待っています…');
     if (MULTI) peekOld4(word, gen);
     offs.push(D.onValue(R('players'), (snap) => { players = snap.val() || {}; refreshLobby(); }, (e) => status('読めませんでした：' + why(e))));
@@ -314,7 +345,7 @@ $('net-start').addEventListener('click', () => {
     if (!host) return;
     const ids = Object.keys(players).sort((a, b) => ((players[a].at || 0) - (players[b].at || 0)) || (a < b ? -1 : 1)).slice(0, MAX);
     if (ids.length < 2 || waitingFor(ids).length) return;   // 結果画面を見ている人がいたら始めない
-    send({ type: 'start', mode: mode, mj: mjLove, id: Math.random().toString(36).slice(2, 10), ps: ids });
+    send({ type: 'start', mode: mode, mj: mjLove, id: Math.random().toString(36).slice(2, 10), ps: ids, hc: hcPick(ids) });
     return;
   }
   if (!host || !peer) return;
@@ -328,3 +359,4 @@ $('net-mj').addEventListener('click', () => {
 });
 setMode('onBusy');
 fillName();
+hcCheck();
