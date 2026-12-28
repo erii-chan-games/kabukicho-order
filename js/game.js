@@ -565,7 +565,7 @@
 
   // ================= 注文練習 =================
   // 一覧に出す順（お店ごとに名前と絵はテーマでかわる）
-  var PRACTICE = ['otoshi', 'beer', 'lemon', 'midori', 'oolong', 'greentea', 'oolongtea', 'cola', 'cheki', 'cardgame', 'hilo', 'dogfind', 'shot', 'chacha', 'shar', 'champ', 'brandy', 'omurice', 'crane', 'dish', 'gift', 'jamdog', 'jamdish', 'mahjong', 'chuka'];
+  var PRACTICE = ['otoshi', 'beer', 'lemon', 'greentea', 'midori', 'oolongtea', 'oolong', 'cola', 'cheki', 'cardgame', 'hilo', 'dogfind', 'shot', 'chacha', 'shar', 'champ', 'brandy', 'omurice', 'crane', 'dish', 'gift', 'jamdog', 'jamdish', 'mahjong', 'chuka'];
   G.PRACTICE = PRACTICE;
   var STAFF_MENUS = { dish: 1, gift: 1, jamdog: 1, jamdish: 1, mahjong: 1, chuka: 1 };
   function practiceRect(i) {   // お店の絵の場所に 7×4 のカード
