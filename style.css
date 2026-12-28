@@ -74,7 +74,7 @@ tr.em th, tr.em td { color: #ffe07a; font-size: 20px; }
 .note { margin: 4px 0 2px; font-size: 14px; color: #b8c4ff; }
 .menu { display: grid; grid-template-columns: auto auto auto; justify-content: space-between; gap: 3px 4px; margin: 0 0 8px; font-size: min(12px, 3vw); color: #e8e0f0; text-align: left; }
 .menu span { white-space: nowrap; }
-.menu .pair { grid-column: span 2; display: grid; grid-template-columns: auto auto; grid-template-columns: subgrid; column-gap: inherit; box-shadow: 0 0 0 1px rgba(232,224,240,0.55); border-radius: 4px; margin: 0 -2px; padding: 0 2px; }
+.menu .pair { grid-column: span 2; display: grid; grid-template-columns: auto auto; grid-template-columns: subgrid; column-gap: inherit; outline: 1px solid rgba(232,224,240,0.55); outline-offset: 1px; border-radius: 4px; }
 .menu .rare { color: #ffe07a; }
 #pic-erii { width: 90px; image-rendering: pixelated; }
 .lead2 { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: #e8e0f0; }
