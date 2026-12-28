@@ -7,7 +7,7 @@
     lilly: {
       id: 'lilly', ready: true, label: 'リリロゼ',
       title: 'リリロゼてんてこまい', shopShort: 'リリロゼ', shopSign: 'Lilly＊Roserium',
-      modeEasy: 'ゆったり平日のリリロゼ', modeBusy: 'いそがし華金休日のリリロゼ', modeSub: 'のリリロゼ',
+      modeEasy: 'ゆったり平日のリリロゼ', modeBusy: 'いそがし華金週末のリリロゼ', modeSub: 'のリリロゼ',
       rankTop: 'リリロゼの看板店員', bigDay: 'リリロゼ大繁盛の日！',
       champLabel: 'Lilly*',
       hero: { name: 'えりい', sign: 'えりい ♡', angry: 'えりいちゃん、おこっちゃった！' },
@@ -26,7 +26,7 @@
     haruna: {
       id: 'haruna', ready: true, label: 'どりちゅみ',
       title: 'どりちゅみてんてこまい', shopShort: 'どりちゅみ', shopSign: 'Dreamy chuume',
-      modeEasy: 'ゆったり平日のどりちゅみ', modeBusy: 'いそがし華金休日のどりちゅみ', modeSub: 'のどりちゅみ',
+      modeEasy: 'ゆったり平日のどりちゅみ', modeBusy: 'いそがし華金週末のどりちゅみ', modeSub: 'のどりちゅみ',
       rankTop: 'どりちゅみの看板店員', bigDay: 'どりちゅみ大繁盛の日！',
       champLabel: 'Dreamy',
       hero: { name: 'はるな', sign: 'はるな ♡', angry: 'はるなちゃん、おこっちゃった！', look: 'haruna' },
